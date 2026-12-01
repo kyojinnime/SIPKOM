@@ -2,11 +2,10 @@
 
 namespace App\Http\Requests;
 
-use App\Models\DosenWali;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-/** Validasi pembaruan profil sendiri (nama, email, telepon, NIP). */
+/** Validasi pembaruan profil sendiri (nama, email, telepon). NIP hanya diubah admin. */
 class ProfilRequest extends FormRequest
 {
     public function authorize(): bool
@@ -40,23 +39,6 @@ class ProfilRequest extends FormRequest
             ];
         }
 
-        if (in_array($role, ['dosen_wali', 'pengawas'], true)) {
-            $aturan['nip'] = $this->aturanNip($role, $user->id);
-        }
-
-        return $aturan;
-    }
-
-    /** Aturan NIP: 8-30 digit angka, boleh kosong; unik hanya untuk dosen wali. */
-    private function aturanNip(string $role, int $userId): array
-    {
-        $aturan = ['nullable', 'digits_between:8,30'];
-
-        if ($role === 'dosen_wali') {
-            $dosenId = DosenWali::where('user_id', $userId)->value('id');
-            $aturan[] = Rule::unique('dosen_wali', 'nip')->ignore($dosenId);
-        }
-
         return $aturan;
     }
 
@@ -70,8 +52,6 @@ class ProfilRequest extends FormRequest
             'email.max'          => 'Email maksimal 50 karakter.',
             'email.unique'       => 'Email sudah dipakai akun lain.',
             'telepon.max'        => 'Telepon maksimal 20 karakter.',
-            'nip.digits_between' => 'NIP harus 8 sampai 30 digit angka.',
-            'nip.unique'         => 'NIP sudah dipakai dosen wali lain.',
         ];
     }
 }

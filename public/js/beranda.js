@@ -1,5 +1,7 @@
 /* =====================================================================
-   beranda.js - skrip khusus Beranda: panah carousel Lokasi Kompen
+   beranda.js - panah carousel Lokasi Kompensasi di Beranda
+   Pencarian jam tidak lagi di sini: formulir cek jam mengirim GET ke
+   halaman Data Kompensasi publik.
    ===================================================================== */
 
 (function () {

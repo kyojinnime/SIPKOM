@@ -1,7 +1,17 @@
 # === FOLDER NON-PRODUKSI ANDA ===
 **/konteks/
+/Konteks/
 **/graphify-out/
 **/tasks/
+/.commandcode/
+
+# Catatan di akar repo (kecuali README) bukan bagian aplikasi
+/*.md
+!/README.md
+
+# Berkas hasil salah simpan di akar repo
+/--width
+/first*
 
 # === CORE LARAVEL ===
 /vendor/

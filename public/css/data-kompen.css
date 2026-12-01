@@ -5,6 +5,18 @@
         lencana status, navigasi halaman, tampilan kartu di smartphone
    ===================================================================== */
 
+/* ===== BAGIAN: Label mode dan catatan halaman ===== */
+.mode-halaman {
+    display: inline-block; margin-bottom: 8px; padding: 4px 12px;
+    border: 1px solid rgba(255, 255, 255, .35); border-radius: 999px;
+    background: rgba(255, 255, 255, .18); font-size: .72rem; font-weight: 700;
+    letter-spacing: .06em; text-transform: uppercase;
+}
+.catatan-halaman {
+    margin: 0 0 16px; padding: 10px 14px; border-left: 4px solid var(--hijau);
+    border-radius: 8px; background: var(--hijau-pucat); color: var(--hijau-tua); font-size: .82rem;
+}
+
 /* ===== BAGIAN: Kartu perhatian di kepala ===== */
 .ringkas__item--perhatian { background: rgba(255, 220, 220, .26); border-color: rgba(255, 220, 220, .6); }
 
@@ -68,12 +80,14 @@
 /* ===== BAGIAN: Keadaan kosong dengan tombol ===== */
 .kosong .btn { margin-top: 6px; }
 
-/* ===== BAGIAN: Navigasi halaman ===== */
-.halaman { display: flex; justify-content: center; align-items: center; gap: 16px; margin: 18px 0 10px; font-size: .85rem; }
-.halaman__tombol { padding: 6px 14px; border-radius: 999px; background: var(--hijau-terang); color: var(--putih); text-decoration: none; }
-.halaman__tombol:hover { background: var(--hijau); }
-.halaman__tombol--mati { background: #cfd8d3; }
-.halaman__tombol--mati:hover { background: #cfd8d3; }
+/* Tombol unduh form pada baris publik: teks pengganti bila belum selesai */
+.form-mati { font-size: .76rem; color: var(--abu); white-space: nowrap; }
+
+/* Kolom Form: tombol berlabel rata kiri, sejajar judul kolomnya.
+   Selector digabung dengan .tindakan agar menang atas aturan dasar di bawah. */
+.tindakan.tindakan--form { justify-content: flex-start; }
+
+/* Navigasi halaman memakai gaya bersama di app.css (.halaman). */
 
 /* ===== BAGIAN: Layar sempit (<= 720px): baris menjadi kartu ===== */
 @media (max-width: 720px) {
@@ -166,8 +180,7 @@
 .catatan-kuning { margin: 0 0 12px; padding: 10px 14px; border-left: 4px solid #d9a21b; border-radius: 8px; background: #fbf0cf; color: #7a5b0c; font-size: .83rem; }
 
 /* ===== Halaman detail ===== */
-.kembali { display: inline-block; margin-bottom: 10px; font-size: .85rem; color: var(--putih); text-decoration: none; opacity: .92; }
-.kembali:hover { text-decoration: underline; }
+/* .kembali memakai komponen bersama di kelola-akun.css */
 .ringkas__angka--teks { font-size: 1.1rem; padding-top: 4px; }
 
 .detail { padding-bottom: 20px; }
@@ -186,21 +199,11 @@
 .periode-baris__info small { font-size: .76rem; }
 .periode-baris--batal .periode-baris__info strong { color: var(--abu); text-decoration: line-through; }
 
-/* Riwayat kompensasi */
-.rel-bungkus { overflow-x: auto; margin-top: 4px; }
-.rel { width: 100%; border-collapse: collapse; font-size: .84rem; }
-.rel th { background: var(--hijau-pucat); color: var(--hijau-tua); text-align: left; padding: 10px 12px; font-weight: 600; white-space: nowrap; }
-.rel td { padding: 10px 12px; border-top: 1px solid #eef3f0; }
+/* Tabel riwayat: gaya di app.css (komponen bersama). */
 
 @media (max-width: 720px) {
     .periode-baris { grid-template-columns: minmax(0, 1fr) auto; row-gap: 8px; }
     .periode-baris .tindakan { grid-column: 1 / -1; }
-    .rel thead { display: none; }
-    .rel, .rel tbody, .rel tr, .rel td { display: block; width: 100%; }
-    .rel tr { padding: 8px 0; border-top: 1px solid #eef3f0; }
-    .rel tr:first-child { border-top: 0; }
-    .rel td { display: flex; justify-content: space-between; gap: 12px; border: 0; padding: 3px 4px; text-align: right; }
-    .rel td::before { content: attr(data-label); font-weight: 600; color: var(--teks-redup); text-align: left; }
 }
 
 /* [BARU] Langkah 12: baris akun login di halaman detail */

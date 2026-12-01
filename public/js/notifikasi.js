@@ -136,12 +136,10 @@
                 var akunTombol = document.querySelector('[data-akun-tombol]');
                 if (akunTombol) { akunTombol.setAttribute('aria-expanded', 'false'); }
             }
-            var navMenu = document.querySelector('[data-nav-dropdown-menu]');
-            if (navMenu) {
-                navMenu.setAttribute('hidden', '');
-                var navTombol = document.querySelector('[data-nav-dropdown-tombol]');
-                if (navTombol) { navTombol.setAttribute('aria-expanded', 'false'); }
-            }
+            var navMenus = document.querySelectorAll('[data-nav-dropdown-menu]');
+            navMenus.forEach(function (m) { m.setAttribute('hidden', ''); });
+            var navTombols = document.querySelectorAll('[data-nav-dropdown-tombol]');
+            navTombols.forEach(function (t) { t.setAttribute('aria-expanded', 'false'); });
 
             terbuka = true;
             panel.hidden = false;

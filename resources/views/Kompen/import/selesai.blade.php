@@ -83,17 +83,17 @@
                     </article>
                 @endforeach
 
-                {{-- Unduh daftar baris yang tidak disimpan --}}
+                {{-- Pratinjau daftar baris yang tidak disimpan; CSV diunduh dari halaman itu --}}
                 @if (!empty($ringkasan['galat']))
                     <div class="galat-unduh">
-                        <p><strong>{{ count($ringkasan['galat']) }} baris tidak disimpan.</strong> Unduh daftarnya beserta alasan untuk diperbaiki.</p>
-                        <a href="{{ route('kompen.import.galat', $token) }}" class="btn btn--bahaya">Unduh Daftar (CSV)</a>
+                        <p><strong>{{ count($ringkasan['galat']) }} baris tidak disimpan.</strong> Periksa daftarnya beserta alasan, lalu unduh untuk diperbaiki.</p>
+                        <a href="{{ route('kompen.import.galat.pratinjau', $token) }}" class="btn btn--bahaya">Pratinjau Daftar Galat</a>
                     </div>
                 @endif
 
                 <div class="impor__aksi">
                     <a href="{{ route('kompen.import') }}" class="btn btn--garis">Import Lagi</a>
-                    <a href="{{ route('kompen.index') }}" class="btn btn--solid">Ke Data Kompen</a>
+                    <a href="{{ route('kompen.index') }}" class="btn btn--solid">Ke Data Kompensasi</a>
                 </div>
             </div>
         </div>

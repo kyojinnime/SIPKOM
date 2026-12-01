@@ -34,10 +34,11 @@
                 @else
                     {{-- Petunjuk singkat; isinya berbeda untuk admin dan dosen wali --}}
                     <div class="info-password">
+                        Periode dibaca otomatis dari kode semester di file. Pilih periode secara manual hanya bila kode itu tidak terbaca atau belum ada di Data Master.
                         @if ($admin)
                             Sebagai admin, Anda bisa mengimpor file dari dosen wali mana pun dan memilih periode lain untuk data lama.
                         @else
-                            Impor memakai periode yang sedang aktif.
+                            Impor memakai periode yang sedang aktif; file untuk periode lain ditolak.
                         @endif
                         Hanya kolom Alpa (A) yang dibaca. Sakit dan Izin diabaikan.
                     </div>
@@ -46,12 +47,13 @@
                           data-form-impor novalidate>
                         @csrf
 
-                        {{-- Pilihan periode --}}
+                        {{-- Pilihan periode: kosong = dibaca otomatis dari kode semester di file --}}
                         <div class="field {{ $errors->has('periode_id') ? 'field--galat' : '' }}">
                             <label for="periode_id">Periode</label>
                             <select id="periode_id" name="periode_id">
+                                <option value="">Otomatis dari file</option>
                                 @foreach ($daftarPeriode as $p)
-                                    <option value="{{ $p->id }}" @selected((int) $periodeDipilih === $p->id)>
+                                    <option value="{{ $p->id }}" @selected((string) $periodeDipilih === (string) $p->id)>
                                         {{ ucfirst($p->semester) }} {{ $p->tahun_ajaran }}{{ $p->aktif ? ' (aktif)' : '' }}
                                     </option>
                                 @endforeach

@@ -17,7 +17,7 @@
 @endphp
 
 <li class="baris {{ $aktif ? '' : 'baris--nonaktif' }}" data-baris data-id="{{ $item->id }}"
-    data-nama="{{ $nama }}" data-email="{{ $item->user->email }}"
+    data-nama="{{ $nama }}" data-email="{{ $item->user->email }}" data-nip="{{ $item->nip }}"
     data-cari="{{ mb_strtolower($nama . ' ' . $email) }}">
 
     {{-- Identitas: lingkaran inisial, nama, email --}}
@@ -26,6 +26,9 @@
         <div class="identitas__teks">
             <strong class="identitas__nama">{{ $nama }}</strong>
             <span class="identitas__email">{{ $email }}</span>
+            @if ($item->nip)
+                <span class="identitas__email">NIP {{ $item->nip }}</span>
+            @endif
         </div>
     </div>
 

@@ -19,6 +19,18 @@ class JumlahKompenPolicy
         return in_array($user->role, ['admin', 'dosen_wali'], true);
     }
 
+    /** Boleh menambah kewajiban baru (admin, atau dosen wali). */
+    public function create(User $user): bool
+    {
+        return $this->viewAny($user);
+    }
+
+    /** Boleh menghapus satu baris kewajiban. */
+    public function delete(User $user, JumlahKompen $baris): bool
+    {
+        return $this->dalamCakupan($user, $baris);
+    }
+
     /** Boleh melihat satu baris (detail progres). */
     public function view(User $user, JumlahKompen $baris): bool
     {

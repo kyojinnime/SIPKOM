@@ -1,0 +1,112 @@
+/* =====================================================================
+   pratinjau.css - pratinjau rekap Excel dan laporan PDF sebelum diunduh
+   Meniru tampilan dokumen cetak: kop, judul tengah, tabel bergaris.
+   ===================================================================== */
+
+.panel--pratinjau { padding-bottom: 18px; }
+
+/* ===== Pratinjau dokumen asli (PDF) di iframe ===== */
+.pratinjau-iframe {
+    display: block;
+    width: 100%;
+    height: 78vh;
+    min-height: 480px;
+    margin-top: 14px;
+    border: 1px solid #e3ece7;
+    border-radius: 8px;
+    background: #f4f7f5;
+}
+
+/* ===== Tombol unduh berbentuk ikon ===== */
+.btn--ikon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--hijau-pucat);
+    color: var(--hijau-tua);
+    text-decoration: none;
+    transition: background .15s, color .15s;
+}
+.btn--ikon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.btn--ikon:hover { background: var(--hijau-terang); color: var(--putih); }
+.btn--ikon.btn--solid { background: var(--hijau-terang); color: var(--putih); }
+.btn--ikon.btn--solid:hover { background: var(--hijau); }
+.btn--ikon.btn--garis { background: transparent; border: 1px solid var(--hijau-kartu); }
+.btn--ikon.btn--garis:hover { background: var(--hijau-pucat); color: var(--hijau-tua); }
+.btn--ikon:focus-visible { outline: 2px solid var(--hijau-terang); outline-offset: 2px; }
+
+/* Varian berlabel: pil dengan teks di kanan ikon, dipakai di kepala panel */
+.btn--ikon--teks {
+    width: auto;
+    height: 38px;
+    padding: 0 18px 0 15px;
+    border-radius: 999px;
+    font-size: .84rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+}
+.btn--ikon__teks { display: inline; }
+
+/* Di dalam tabel rel, ikon tetap ukuran tombol kecil */
+.rel .btn--ikon { width: 32px; height: 32px; }
+.rel .btn--ikon svg { width: 16px; height: 16px; }
+
+.pratinjau-dokumen {
+    margin-top: 16px;
+    padding: 24px 20px;
+    background: #fff;
+    border: 1px solid #e3ece7;
+    border-radius: 8px;
+}
+
+/* ===== Kop surat ===== */
+.kop { display: flex; align-items: center; gap: 18px; }
+.kop__logo { flex: 0 0 72px; }
+.kop__logo img { width: 64px; height: auto; }
+.kop__teks { flex: 1; text-align: center; line-height: 1.3; font-size: .82rem; }
+.kop__institusi { font-size: 1.05rem; font-weight: 700; }
+.kop__garis { margin: 8px 0 16px; border-top: 3px double #1d2b24; }
+
+/* ===== Judul dokumen ===== */
+.pratinjau-judul { display: flex; flex-direction: column; gap: 2px; text-align: center; font-size: .88rem; }
+.pratinjau-judul strong { font-size: .95rem; }
+
+.pratinjau-keterangan {
+    margin: 10px 0 12px;
+    text-align: center;
+    font-size: .8rem;
+    font-style: italic;
+    color: var(--teks-redup);
+}
+
+/* ===== Tabel dokumen ===== */
+.pratinjau-gulir { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.pratinjau-tabel { width: 100%; border-collapse: collapse; font-size: .82rem; }
+.pratinjau-tabel th,
+.pratinjau-tabel td { border: 1px solid #b7c4bd; padding: 6px 8px; vertical-align: middle; }
+.pratinjau-tabel th {
+    background: #c3d69b;
+    color: #1d2b24;
+    font-weight: 700;
+    text-align: center;
+    font-size: .76rem;
+    line-height: 1.25;
+}
+.pratinjau-tabel tbody tr:nth-child(even) { background: #f7faf3; }
+.pratinjau-tabel .tengah { text-align: center; }
+
+@media (max-width: 720px) {
+    .pratinjau-dokumen { padding: 16px 12px; }
+    .kop { gap: 10px; }
+    .kop__logo { flex-basis: 48px; }
+    .kop__logo img { width: 44px; }
+    .kop__teks { font-size: .68rem; }
+    .kop__institusi { font-size: .82rem; }
+    .pratinjau-tabel { min-width: 640px; }
+}

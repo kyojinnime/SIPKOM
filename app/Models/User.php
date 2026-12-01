@@ -54,6 +54,12 @@ class User extends Authenticatable
         ];
     }
 
+    /** Kirim tautan reset password memakai email berbahasa Indonesia. */
+    public function sendPasswordResetNotification(#[\SensitiveParameter] $token)
+    {
+        $this->notify(new \App\Notifications\ResetPasswordSipkom($token));
+    }
+
     /**
      * URL foto profil; null bila belum ada foto atau filenya sudah tidak ada
      * (tampilan memakai inisial sebagai cadangan, bukan gambar rusak).

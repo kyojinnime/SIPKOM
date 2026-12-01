@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Periode;
+use Illuminate\Support\Carbon;
 
 /**
  * Hitungan semester dan angkatan. Dibuat terpisah dari model Kelas karena
@@ -11,6 +12,27 @@ use App\Models\Periode;
  */
 class SemesterHelper
 {
+    /**
+     * Semester berjalan menurut bulan, dipakai label statistik Beranda.
+     * Agustus sampai Januari = Ganjil, Februari sampai Juli = Genap.
+     * Tahun mengikuti tahun kalender saat ini (bukan "2026/2027").
+     *
+     * @return array{semester:string, tahun:int}
+     */
+    public static function semesterBerjalan(?Carbon $tanggal = null): array
+    {
+        $tgl = $tanggal ?? Carbon::now();
+        $bulan = (int) $tgl->month;
+
+        // 8..12 (Agustus-Desember) dan 1 (Januari) termasuk semester ganjil
+        $ganjil = $bulan >= 8 || $bulan === 1;
+
+        return [
+            'semester' => $ganjil ? 'Ganjil' : 'Genap',
+            'tahun' => (int) $tgl->year,
+        ];
+    }
+
     /**
      * Angkatan dari NIM: NIM 10 digit, digit ke-5 dan ke-6 = dua digit tahun.
      * Contoh: 6304240058 -> 2024. NIM yang bukan 10 digit angka -> null.

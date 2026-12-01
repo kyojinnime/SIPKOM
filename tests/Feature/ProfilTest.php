@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Pengawas;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -14,23 +13,24 @@ class ProfilTest extends TestCase
 {
     use RefreshDatabase, SiapkanData;
 
-    public function test_dosen_wali_memperbarui_profil_dan_nip_sendiri(): void
+    public function test_dosen_wali_memperbarui_profil_tanpa_mengubah_nip(): void
     {
         $dosen = $this->buatDosen('Eva Yumami', 'eva');
+        $dosen->update(['nip' => '11112222']);
         $this->actingAs($dosen->user);
 
         $this->putJson(route('profil.perbarui'), [
             'nama'    => 'Eva Baru',
             'email'   => 'eva.baru@uji.test',
             'telepon' => '081234567890',
-            'nip'     => '12345678',
+            'nip'     => '12345678',   // dikirim, tetapi harus diabaikan
         ])->assertOk();
 
         $this->assertSame('Eva Baru', $dosen->user->fresh()->name);
         $this->assertSame('eva.baru@uji.test', $dosen->user->fresh()->email);
         $this->assertSame('eva.baru@uji.test', $dosen->user->fresh()->username); // username ikut email
         $this->assertSame('Eva Baru', $dosen->fresh()->nama_dosen);
-        $this->assertSame('12345678', $dosen->fresh()->nip);
+        $this->assertSame('11112222', $dosen->fresh()->nip);   // NIP hanya diubah admin
     }
 
     public function test_email_bentrok_ditolak(): void
@@ -43,42 +43,6 @@ class ProfilTest extends TestCase
             'nama'  => 'Dosen A',
             'email' => 'b@uji.test', // sudah dipakai Dosen B
         ])->assertStatus(422)->assertJsonValidationErrors('email');
-    }
-
-    public function test_nip_dosen_duplikat_ditolak(): void
-    {
-        $dosenA = $this->buatDosen('Dosen A', 'a');
-        $dosenA->update(['nip' => '12345678']);
-
-        $dosenB = $this->buatDosen('Dosen B', 'b');
-        $this->actingAs($dosenB->user);
-
-        $this->putJson(route('profil.perbarui'), [
-            'nama'  => 'Dosen B',
-            'email' => 'b@uji.test',
-            'nip'   => '12345678',
-        ])->assertStatus(422)->assertJsonValidationErrors('nip');
-    }
-
-    public function test_nip_pengawas_duplikat_diperbolehkan(): void
-    {
-        Pengawas::forceCreate([
-            'user_id'       => $this->buatAkun('pengawas', 'p1', 'Pengawas A')->id,
-            'nama_pengawas' => 'Pengawas A',
-            'nip'           => '12345678',
-        ]);
-
-        $pengawasB = Pengawas::forceCreate([
-            'user_id'       => $this->buatAkun('pengawas', 'p2', 'Pengawas B')->id,
-            'nama_pengawas' => 'Pengawas B',
-        ]);
-        $this->actingAs($pengawasB->user);
-
-        $this->putJson(route('profil.perbarui'), [
-            'nama'  => 'Pengawas B',
-            'email' => 'p2@uji.test',
-            'nip'   => '12345678',
-        ])->assertOk();
     }
 
     public function test_mahasiswa_tidak_bisa_mengubah_nama(): void

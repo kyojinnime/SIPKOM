@@ -28,7 +28,8 @@ class UnggahImportRequest extends FormRequest
             : array_filter([Periode::yangAktif()?->id]);
 
         return [
-            'periode_id' => ['required', 'integer', Rule::in($periodeBoleh)],
+            // Opsional: bila kosong, periode dibaca otomatis dari kode semester di file
+            'periode_id' => ['nullable', 'integer', Rule::in($periodeBoleh)],
             // Dua pemeriksaan: ekstensi dan isi file (MIME). Ukuran dalam KB.
             'berkas' => ['required', 'file', 'mimes:pdf', 'mimetypes:application/pdf', 'max:' . (self::MAKS_MB * 1024)],
         ];
@@ -38,7 +39,6 @@ class UnggahImportRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'periode_id.required' => 'Pilih periode terlebih dahulu.',
             'periode_id.integer'  => 'Periode tidak valid.',
             'periode_id.in'       => 'Periode yang dipilih tidak tersedia untuk Anda.',
             'berkas.required'     => 'Pilih file PDF terlebih dahulu.',

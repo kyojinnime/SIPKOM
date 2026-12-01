@@ -3,6 +3,7 @@
 namespace Tests;
 
 use App\Services\CakupanKompen;
+use App\Services\CakupanRuang;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use ReflectionProperty;
 use RuntimeException;
@@ -29,7 +30,9 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
-        // CakupanKompen menyimpan data dosen wali per akun secara statis; kosongkan agar tidak bocor antar uji
+        // CakupanKompen dan CakupanRuang menyimpan data per akun secara statis;
+        // kosongkan agar tidak bocor antar uji
         (new ReflectionProperty(CakupanKompen::class, 'cacheDosen'))->setValue(null, []);
+        (new ReflectionProperty(CakupanRuang::class, 'cachePengawas'))->setValue(null, []);
     }
 }

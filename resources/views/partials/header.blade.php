@@ -1,19 +1,100 @@
-{{-- Header: logo, menu, tombol Login/Registrasi. Menu selain Beranda abu-abu sampai login. --}}
+{{-- Header: logo, menu per peran, lonceng, dan dropdown akun. --}}
 @php
-    // Daftar menu; 'aktif' = bisa diklik tanpa login
-        // Jumlah notifikasi belum dibaca untuk badge lonceng (satu COUNT terindeks; 0 untuk tamu)
+    // Jumlah notifikasi belum dibaca untuk badge lonceng (0 untuk tamu)
     $jumlahNotif = auth()->check() ? app(\App\Services\NotifikasiService::class)->jumlahBelumDibaca(auth()->id()) : 0;
 
-    // Role yang sudah bisa membuka Data Kompen (Sprint 2: dosen wali dan admin)
-    $bisaDataKompen = auth()->check() && in_array(auth()->user()->role, ['admin', 'dosen_wali'], true);
+    $peran = auth()->check() ? auth()->user()->role : null;
 
-    // Daftar menu; 'aktif' = bisa diklik; 'pola' = pola nama rute agar hanya menu yang sedang dibuka yang menyala
-    $menu = [
-        ['nama' => 'Beranda', 'url' => route('beranda'), 'aktif' => true, 'pola' => 'beranda'],
-        ['nama' => 'Data Kompen', 'url' => $bisaDataKompen ? route('kompen.index') : null, 'aktif' => $bisaDataKompen, 'pola' => 'kompen.*'],
-        ['nama' => 'Lokasi Kompen', 'url' => null, 'aktif' => false, 'pola' => 'lokasi.*'],
-        ['nama' => 'Tentang Sipkom', 'url' => null, 'aktif' => false, 'pola' => 'tentang.*'],
-    ];
+    // Menu dikelompokkan per domain agar header tidak meluber.
+    // 'pola' = daftar pola nama rute (array, karena routeIs butuh argumen terpisah),
+    // dipakai agar hanya menu yang sedang dibuka yang menyala.
+    // 'kecuali' = pola yang tidak boleh ikut menyalakan menu ini.
+    // 'anak' = submenu; induk menyala bila salah satu anaknya aktif.
+    $menu = [];
+
+    // Jumlah pesan konsultasi yang belum dibaca (hanya ditampilkan ke admin)
+    $pesanBaru = $peran === 'admin'
+        ? \App\Models\PesanKonsultasi::where('sudah_dibaca', false)->count()
+        : 0;
+
+    if ($peran === null) {
+        // Tamu: halaman publik. Semua hanya untuk melihat; aksi tetap butuh login.
+        $menu = [
+            ['nama' => 'Beranda', 'url' => route('beranda'), 'pola' => 'beranda'],
+            ['nama' => 'Data Kompensasi', 'url' => route('publik.data'), 'pola' => 'publik.data'],
+            ['nama' => 'Lokasi Kompensasi', 'url' => route('publik.lokasi'), 'pola' => 'publik.lokasi'],
+            ['nama' => 'Galeri Kompensasi', 'url' => route('publik.galeri'), 'pola' => 'publik.galeri'],
+            ['nama' => 'Tentang Sipkom', 'url' => route('tentang'), 'pola' => 'tentang'],
+        ];
+    } elseif ($peran === 'mahasiswa') {
+        $menu = [
+            ['nama' => 'Beranda', 'url' => route('beranda'), 'pola' => 'beranda'],
+            ['nama' => 'Kompensasi Saya', 'url' => route('kompen-saya'), 'pola' => 'kompen-saya'],
+            ['nama' => 'Ajukan Kompensasi', 'url' => route('mahasiswa.lokasi'), 'pola' => 'mahasiswa.lokasi*'],
+            ['nama' => 'Laporan', 'url' => route('mahasiswa.laporan'), 'pola' => 'mahasiswa.laporan*'],
+        ];
+    } elseif ($peran === 'dosen_wali') {
+        $menu = [
+            ['nama' => 'Beranda', 'url' => route('beranda'), 'pola' => 'beranda'],
+            ['nama' => 'Pemantauan', 'url' => route('kompen.pemantauan'), 'pola' => 'kompen.pemantauan'],
+            ['nama' => 'Data Kompensasi', 'url' => route('kompen.index'), 'pola' => 'kompen.*', 'kecuali' => 'kompen.pemantauan'],
+        ];
+    } elseif ($peran === 'pengawas') {
+        $menu = [
+            ['nama' => 'Beranda', 'url' => route('beranda'), 'pola' => 'beranda'],
+            ['nama' => 'Dashboard', 'url' => route('pengawas.dashboard'), 'pola' => 'pengawas.dashboard'],
+            ['nama' => 'Ruang Saya', 'url' => route('pengawas.lokasi'), 'pola' => 'pengawas.lokasi*'],
+            [
+                'nama' => 'Pengawasan',
+                'pola' => ['pengawas.pengawasan*', 'pengawas.pengajuan*'],
+                'anak' => [
+                    
+                    ['nama' => 'Pengajuan Masuk', 'url' => route('pengawas.pengajuan'), 'pola' => 'pengawas.pengajuan*'],
+                    ['nama' => 'Data Diawasi', 'url' => route('pengawas.pengawasan'), 'pola' => 'pengawas.pengawasan*'],
+                ],
+            ],
+            // ['nama' => 'Laporan', 'url' => route('pengawas.laporan'), 'pola' => 'pengawas.laporan*'],
+        ];
+    } elseif ($peran === 'admin') {
+        $menu = [
+            ['nama' => 'Beranda', 'url' => route('beranda'), 'pola' => 'beranda'],
+            ['nama' => 'Dashboard', 'url' => route('admin.dashboard'), 'pola' => 'admin.dashboard'],
+            ['nama' => 'Data Kompensasi', 'url' => route('kompen.index'), 'pola' => 'kompen.*', 'kecuali' => 'kompen.pemantauan'],
+            [
+                'nama' => 'Monitoring',
+                'pola' => ['kompen.pemantauan', 'pengawas.pengawasan*', 'pengawas.pengajuan*'],
+                'anak' => [
+                    ['nama' => 'Pemantauan', 'url' => route('kompen.pemantauan'), 'pola' => 'kompen.pemantauan'],
+                    ['nama' => 'Pengawasan', 'url' => route('pengawas.pengawasan'), 'pola' => 'pengawas.pengawasan*'],
+                    ['nama' => 'Pengajuan', 'url' => route('pengawas.pengajuan'), 'pola' => 'pengawas.pengajuan*'],
+                    // ['nama' => 'Laporan', 'url' => route('pengawas.laporan'), 'pola' => 'pengawas.laporan*'],
+                ],
+            ],
+            [
+                'nama' => 'Data Master',
+                'pola' => ['admin.prodi.*', 'admin.kelas.*', 'admin.periode.*', 'admin.ruang.*'],
+                'anak' => [
+                    ['nama' => 'Program Studi', 'url' => route('admin.prodi.index'), 'pola' => 'admin.prodi.*'],
+                    ['nama' => 'Kelas', 'url' => route('admin.kelas.index'), 'pola' => 'admin.kelas.*'],
+                    ['nama' => 'Periode', 'url' => route('admin.periode.index'), 'pola' => 'admin.periode.*'],
+                    ['nama' => 'Ruang Kompensasi', 'url' => route('admin.ruang.index'), 'pola' => 'admin.ruang.*'],
+                ],
+            ],
+            [
+                'nama' => 'Akun',
+                'pola' => ['admin.akun*', 'admin.pesan*'],
+                'anak' => [
+                    ['nama' => 'Kelola Akun', 'url' => route('admin.akun'), 'pola' => 'admin.akun*'],
+                    [
+                        'nama' => 'Pesan Masuk' . ($pesanBaru > 0 ? " ({$pesanBaru})" : ''),
+                        'url'  => route('admin.pesan.index'),
+                        'pola' => 'admin.pesan*',
+                    ],
+                ],
+            ],
+        ];
+    }
+
     $labelRole = [
         'admin' => 'Admin',
         'dosen_wali' => 'Dosen Wali',
@@ -26,8 +107,11 @@
     <div class="header__isi kontainer">
         {{-- Logo dan nama sistem --}}
         <a href="{{ route('beranda') }}" class="brand">
-            <img src="{{ asset('images/logo-sipkom.png') }}" alt="Logo SIPKOM" class="brand__logo">
-            <span class="brand__nama">SISTEM PENGELOLAAN<br>KOMPENSASI MAHASISWA</span>
+            <img src="{{ asset('images/logo-sipkom-ikon.png') }}" alt="Logo SIPKOM" class="brand__logo">
+            <span class="brand__nama">
+                <span class="brand__sub">SISTEM PENGELOLAAN KOMPENSASI MAHASISWA</span>
+                <span class="brand__sipkom">SIPKOM</span>
+            </span>
         </a>
 
         {{-- Tombol hamburger: hanya tampil di layar kecil --}}
@@ -40,46 +124,49 @@
         <div class="header__panel" id="menuPanel">
             <nav class="nav" aria-label="Menu utama">
                 @foreach ($menu as $m)
-                    @if ($m['aktif'])
-                        <a href="{{ $m['url'] }}" 
-                           class="nav__link {{ request()->routeIs($m['pola']) ? 'nav__link--aktif' : '' }}">                            
-                           {{ $m['nama'] }}
-                        </a>
-                    @else
-                        {{-- Menu nonaktif: abu-abu, memunculkan pesan "login dulu" saat disentuh --}}
-                        <span class="nav__link nav__link--nonaktif" role="link" aria-disabled="true" tabindex="0"
-                            data-butuh-login>{{ $m['nama'] }}</span>
-                    @endif
-                @endforeach
-                {{-- [BARU] Menu khusus admin: tidak dirender untuk role lain, jadi tidak ada link-nya sama sekali --}}
-                @auth
-                    @if (auth()->user()->role === 'admin')
-                        <a href="{{ route('admin.akun') }}"
-                            class="nav__link nav__link--admin {{ request()->routeIs('admin.akun') ? 'nav__link--aktif' : '' }}">Kelola
-                            Akun</a>
-                        {{-- Dropdown Kelola Data --}}
+                    @if (!empty($m['anak']))
+                        {{-- Menu berkelompok: tombol membuka daftar anaknya --}}
+                        @php $indukAktif = request()->routeIs($m['pola']); @endphp
                         <div class="nav-dropdown" data-nav-dropdown>
-                            <button type="button" class="nav__link nav__link--dropdown {{ request()->routeIs('admin.prodi.*', 'admin.kelas.*', 'admin.periode.*', 'admin.ruang.*') ? 'nav__link--aktif' : '' }}" data-nav-dropdown-tombol
-                                    aria-haspopup="true" aria-expanded="false">
-                                Kelola Data
+                            <button type="button"
+                                    class="nav__link nav__link--dropdown {{ $indukAktif ? 'nav__link--aktif' : '' }}"
+                                    data-nav-dropdown-tombol aria-haspopup="true" aria-expanded="false">
+                                {{ $m['nama'] }}
                             </button>
                             <div class="nav-dropdown__menu" data-nav-dropdown-menu hidden>
-                                <a href="{{ route('admin.prodi.index') }}" class="nav-dropdown__item">Program Studi</a>
-                                <a href="{{ route('admin.kelas.index') }}" class="nav-dropdown__item">Kelas</a>
-                                <a href="{{ route('admin.periode.index') }}" class="nav-dropdown__item">Periode</a>
-                                <a href="{{ route('admin.ruang.index') }}" class="nav-dropdown__item">Ruang Kompen</a>
+                                @foreach ($m['anak'] as $anak)
+                                    <a href="{{ $anak['url'] }}"
+                                       class="nav-dropdown__item {{ request()->routeIs($anak['pola']) ? 'nav-dropdown__item--aktif' : '' }}">
+                                        {{ $anak['nama'] }}
+                                    </a>
+                                @endforeach
                             </div>
                         </div>
+                    @elseif ($m['url'] === null)
+                        {{-- Menu tanpa halaman tujuan: tidak bisa diklik --}}
+                        <span class="nav__link nav__link--nonaktif" role="link" aria-disabled="true" tabindex="0"
+                            data-butuh-login>{{ $m['nama'] }}</span>
+                    @else
+                        @php
+                            // Menu dengan 'kecuali' tidak menyala di halaman yang dikecualikan.
+                            // 'pola' null = tautan ke bagian halaman (mis. #lokasi-kompen), tidak pernah menyala.
+                            $nyala = !empty($m['pola']) && request()->routeIs($m['pola'])
+                                && (empty($m['kecuali']) || !request()->routeIs($m['kecuali']));
+                        @endphp
+                        <a href="{{ $m['url'] }}"
+                           class="nav__link {{ $nyala ? 'nav__link--aktif' : '' }}">
+                            {{ $m['nama'] }}
+                        </a>
                     @endif
-                @endauth
+                @endforeach
             </nav>
 
-            {{-- Login dan Registrasi --}}
+            {{-- Login dan menu akun --}}
             <div class="auth">
                 @guest
                     <a href="{{ route('login') }}" class="btn btn--kecil" id="tombolLogin">Login</a>
                 @endguest
-                
+
                 @auth
                     {{-- Lonceng notifikasi: badge dari server, daftar dimuat saat dibuka (notifikasi.js) --}}
                     <div class="lonceng" data-lonceng

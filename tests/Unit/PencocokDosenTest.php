@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Models\DosenWali;
 use App\Services\Impor\PencocokDosen;
 use PHPUnit\Framework\TestCase;
 
@@ -23,5 +24,19 @@ class PencocokDosenTest extends TestCase
     {
         $this->assertSame('m putra', PencocokDosen::normalisasi('M. PUTRA'));
         $this->assertSame('', PencocokDosen::normalisasi(null));
+    }
+
+    /** Kepemilikan kelas hanya dari kesamaan nama DPA, bukan dari NIP di footer file. */
+    public function test_cocok_nama_hanya_lewat_nama(): void
+    {
+        $dosen = new DosenWali(['nama_dosen' => 'Eva Yumami', 'nip' => '0018048907']);
+        $pencocok = new PencocokDosen();
+
+        $this->assertTrue($pencocok->cocokNama($dosen, 'EVA YUMAMI, S.Kom., M.T.'));
+        $this->assertFalse($pencocok->cocokNama($dosen, 'SRI MAWARNI, S.Si., M.Si.'));
+
+        // NIP yang sama tidak membuat kelas dosen lain menjadi miliknya
+        $this->assertTrue($pencocok->cocok($dosen, 'SRI MAWARNI', '0018048907'));
+        $this->assertFalse($pencocok->cocokNama($dosen, 'SRI MAWARNI'));
     }
 }

@@ -159,6 +159,9 @@
 /* Peringatan lembut: kelas belum punya dosen wali */
 .meta--kosong { color: #a33a46; font-weight: 500; }
 
+/* Lencana kecil di baris kelas: dosen walinya nonaktif */
+.baris .lencana-besar { margin-top: 4px; }
+
 /* Pratinjau semester di bawah baris angkatan dan huruf kelas */
 .pratinjau { display: block; min-height: 1.2em; margin: -4px 0 14px; font-size: .78rem; color: var(--hijau-tua); }
 

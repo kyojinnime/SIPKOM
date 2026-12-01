@@ -50,7 +50,7 @@ class DataKompenController extends Controller
 
         // Kondisi yang membuat halaman tidak bisa menampilkan data
         $pesanBlokir = null;
-        if (!$admin && CakupanKompen::dosenWali($user) === null) {
+        if (! $admin && CakupanKompen::dosenWali($user) === null) {
             $pesanBlokir = 'Data dosen wali untuk akun Anda belum terdaftar. Hubungi admin.';
         } elseif ($daftarPeriode->isEmpty()) {
             $pesanBlokir = $admin
@@ -70,13 +70,13 @@ class DataKompenController extends Controller
             ->orderByDesc('angkatan')->orderBy('nama_kelas')
             ->get()
             ->mapWithKeys(fn (Kelas $k) => [
-                $k->id => $this->labelKelas($k, $periode)['kode'] . ' - ' . ($k->prodi->nama_prodi ?? '-'),
+                $k->id => $this->labelKelas($k, $periode)['kode'].' - '.($k->prodi->nama_prodi ?? '-'),
             ]);
 
         // Filter dosen wali hanya untuk admin
         $daftarDosen = $admin
             ? DosenWali::whereHas('penugasan', fn ($q) => $q
-                    ->when($periodeId, fn ($w) => $w->where('periode_id', $periodeId)))
+                ->when($periodeId, fn ($w) => $w->where('periode_id', $periodeId)))
                 ->orderBy('nama_dosen')->pluck('nama_dosen', 'id')
             : collect();
 
@@ -97,6 +97,8 @@ class DataKompenController extends Controller
             ->when($dosenId, fn ($qr) => $qr->whereHas('mahasiswa.kelas.penugasan', fn ($p) => $p
                 ->where('dosen_wali_id', $dosenId)
                 ->when($periodeId, fn ($w) => $w->where('periode_id', $periodeId))))
+            // Hitung realisasi termasuk yang sudah dihapus: penghapusan kewajiban harus ditahan bila ada riwayat
+            ->withCount(['kompen as kompen_count' => fn ($k) => $k->withTrashed()])
             ->with('mahasiswa.kelas.prodi')
             ->get();
 
@@ -140,23 +142,39 @@ class DataKompenController extends Controller
             ['path' => $request->url()]
         ))->withQueryString();
 
+        // Pilihan mahasiswa untuk popup tambah kewajiban: seluruh mahasiswa dalam cakupan akun.
+        // Cakupan periode tetap diperiksa lagi oleh TambahKewajibanRequest.
+        $daftarMahasiswa = CakupanKompen::mahasiswa($user, null)
+            ->with('kelas.prodi')
+            ->orderBy('nama_mahasiswa')
+            ->get();
+
+        // Pilihan kelas untuk mahasiswa baru di popup yang sama (dosen wali: kelasnya sendiri)
+        $daftarKelasKewajiban = CakupanKompen::kelas($user, $periodeId)
+            ->with('prodi')
+            ->orderByDesc('angkatan')->orderBy('nama_kelas')
+            ->get()
+            ->mapWithKeys(fn (Kelas $k) => [$k->id => $this->labelKelas($k, $periode)['kode'].' - '.($k->prodi->nama_prodi ?? '-')]);
+
         return view('kompen.index', [
-            'pesanBlokir'   => null,
-            'admin'         => $admin,
-            'periode'       => $periode,            // null = semua periode
+            'pesanBlokir' => null,
+            'daftarMahasiswa' => $daftarMahasiswa,
+            'daftarKelasKewajiban' => $daftarKelasKewajiban,
+            'admin' => $admin,
+            'periode' => $periode,            // null = semua periode
             'daftarPeriode' => $daftarPeriode,
-            'daftarKelas'   => $daftarKelas,
-            'daftarDosen'   => $daftarDosen,
-            'kelasId'       => $kelasId,
-            'dosenId'       => $dosenId,
-            'statusAktif'   => $statusAktif,
-            'q'             => trim((string) $request->query('q', '')),
-            'kartu'         => $kartu,
-            'daftar'        => $daftar,
-            'totalPeriode'  => $semua->count(),
-            'hitungSemua'   => $disaring->count(),
-            'hitungStatus'  => $hitungStatus,
-            'adaFilter'     => $kelasId || $dosenId || $q !== '' || $statusAktif !== 'semua',
+            'daftarKelas' => $daftarKelas,
+            'daftarDosen' => $daftarDosen,
+            'kelasId' => $kelasId,
+            'dosenId' => $dosenId,
+            'statusAktif' => $statusAktif,
+            'q' => trim((string) $request->query('q', '')),
+            'kartu' => $kartu,
+            'daftar' => $daftar,
+            'totalPeriode' => $semua->count(),
+            'hitungSemua' => $disaring->count(),
+            'hitungStatus' => $hitungStatus,
+            'adaFilter' => $kelasId || $dosenId || $q !== '' || $statusAktif !== 'semua',
         ]);
     }
 
@@ -177,29 +195,33 @@ class DataKompenController extends Controller
         $status = $aktif->isEmpty() ? KompenHitung::DIBATALKAN : $r['status'];
 
         return [
-            'nim'            => $m->nim,
-            'nama'           => $m->nama_mahasiswa,
-            'inisial'        => mb_strtoupper(mb_substr($m->nama_mahasiswa, 0, 1)),
-            'kelas'          => $m->kelas ? $this->labelKelas($m->kelas, $periode) : ['kode' => '-', 'prodi' => null],
-            'jam_wajib'      => $periode ? (int) $rows->first()->jumlah_jam : (int) $r['wajib'],
-            'ket'            => $periode ? $rows->first()->keterangan : null,   // mis. "SP II"; tidak ditampilkan di semua periode
+            'nim' => $m->nim,
+            'nama' => $m->nama_mahasiswa,
+            'inisial' => mb_strtoupper(mb_substr($m->nama_mahasiswa, 0, 1)),
+            'kelas' => $m->kelas ? $this->labelKelas($m->kelas, $periode) : ['kode' => '-', 'prodi' => null],
+            'jam_wajib' => $periode ? (int) $rows->first()->jumlah_jam : (int) $r['wajib'],
+            'ket' => $periode ? $rows->first()->keterangan : null,   // mis. "SP II"; tidak ditampilkan di semua periode
             'jumlah_periode' => $rows->count(),
-            'mahasiswa_id'   => $m->id,
+            'mahasiswa_id' => $m->id,
             // Aksi ubah/batal hanya di mode satu periode (satu baris = satu kewajiban); di semua periode lewat halaman detail
-            'jumlah_id'      => ($periode && $aktif->isNotEmpty()) ? $rows->first()->id : null,
-            'jam_min'        => ($periode && $aktif->isNotEmpty())
+            'jumlah_id' => ($periode && $aktif->isNotEmpty()) ? $rows->first()->id : null,
+            // Hapus manual hanya di mode satu periode dan bila belum ada realisasi (termasuk yang di-soft-delete)
+            'bisa_hapus' => $periode !== null && $aktif->count() === 1
+                && (int) ($aktif->first()->kompen_count ?? 0) === 0,
+            'hapus_id' => $periode !== null && $aktif->isNotEmpty() ? $aktif->first()->id : null,
+            'jam_min' => ($periode && $aktif->isNotEmpty())
                 ? max(1, KompenHitung::hitungJamMinimum($r['terlaksana'], $r['wajib'], (int) $rows->first()->jumlah_jam))
                 : 1,
-            'terlaksana'     => $r['terlaksana'],           // total semua periode
-            'wajib_total'    => $r['wajib'],                // total semua periode (termasuk sisa terbawa)
-            'sisa'           => $r['sisa'],
-            'persen'         => $r['wajib'] > 0 ? min(100, (int) round($r['terlaksana'] / $r['wajib'] * 100)) : 0,
-            'status'         => $status,
-            'label'          => KompenHitung::label($status),
+            'terlaksana' => $r['terlaksana'],           // total semua periode
+            'wajib_total' => $r['wajib'],                // total semua periode (termasuk sisa terbawa)
+            'sisa' => $r['sisa'],
+            'persen' => $r['wajib'] > 0 ? min(100, (int) round($r['terlaksana'] / $r['wajib'] * 100)) : 0,
+            'status' => $status,
+            'label' => KompenHitung::label($status),
             // Tanda merah (F16): ada kewajiban aktif yang mencapai ambang
-            'besar'          => $aktif->contains(fn ($b) => (int) $b->jumlah_jam >= $ambang),
-            'urut'           => mb_strtolower($m->nama_mahasiswa),
-            'cari'           => mb_strtolower($m->nama_mahasiswa . ' ' . $m->nim),
+            'besar' => $aktif->contains(fn ($b) => (int) $b->jumlah_jam >= $ambang),
+            'urut' => mb_strtolower($m->nama_mahasiswa),
+            'cari' => mb_strtolower($m->nama_mahasiswa.' '.$m->nim),
         ];
     }
 
@@ -210,8 +232,8 @@ class DataKompenController extends Controller
     private function labelKelas(Kelas $k, ?Periode $periode): array
     {
         $kode = $periode
-            ? SemesterHelper::hitungTampil((int) $k->angkatan, $periode) . $k->nama_kelas
-            : 'Angkatan ' . $k->angkatan . ' ' . $k->nama_kelas;
+            ? SemesterHelper::hitungTampil((int) $k->angkatan, $periode).$k->nama_kelas
+            : 'Angkatan '.$k->angkatan.' '.$k->nama_kelas;
 
         return ['kode' => $kode, 'prodi' => $k->prodi->nama_prodi ?? null];
     }

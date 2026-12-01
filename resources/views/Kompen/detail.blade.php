@@ -13,7 +13,7 @@
 {{-- ===== Kepala: identitas dan ringkasan ===== --}}
 <section class="kelola-kepala">
     <div class="kontainer">
-        <a href="{{ route('kompen.index') }}" class="kembali">&lsaquo; Data Kompen</a>
+        <a href="{{ route('kompen.index') }}" class="kembali">&lsaquo; Data Kompensasi</a>
         <h1>{{ $mahasiswa->nama_mahasiswa }}</h1>
         <p>NIM {{ $mahasiswa->nim }} | {{ $mahasiswa->kelas?->label ?? 'Kelas tidak tercatat' }}</p>
         <div class="ringkas">

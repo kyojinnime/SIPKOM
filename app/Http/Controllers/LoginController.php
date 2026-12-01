@@ -30,6 +30,7 @@ class LoginController extends Controller
         $data = $request->validate([
             'username' => ['required', 'string', 'max:50'],
             'password' => ['required', 'string', 'max:100'],
+            'remember' => ['nullable', 'boolean'],
         ], [
             'username.required' => 'NIM atau email wajib diisi.',
             'password.required' => 'Password wajib diisi.',
@@ -73,9 +74,10 @@ class LoginController extends Controller
             return $this->gagal($request, 'Akun Anda dinonaktifkan. Hubungi admin.');
         }
 
-        // Berhasil: bersihkan hitungan gagal, buat sesi baru (cegah session fixation)
+        // Berhasil: bersihkan hitungan gagal, buat sesi baru (cegah session fixation).
+        // 'Ingat saya' memakai cookie remember Laravel agar tetap masuk walau browser ditutup.
         RateLimiter::clear($kunci);
-        Auth::login($user);
+        Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
 
         // Ke halaman tujuan semula bila ada, kalau tidak ke Beranda.

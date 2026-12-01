@@ -183,8 +183,8 @@ class ImportValidator
 
             $this->periksaPenugasan($hasil, $kelas, $ctx, $b);
 
-            // Versi file hanya bisa dibandingkan bila kelas sudah ada
-            if ($kelas !== null) {
+            // Versi file hanya bisa dibandingkan bila kelas sudah ada dan blok belum ditolak
+            if ($kelas !== null && empty($hasil['galat'])) {
                 $versi = $this->periksaVersi($hasil, $kelas, $ctx);
                 $hasil['versi'] = $versi;
             }
@@ -234,7 +234,12 @@ class ImportValidator
     // Bagian-bagian pemeriksaan
     // =====================================================================
 
-    /** Penugasan dosen wali untuk (kelas, periode): info dan peringatan, tidak pernah memblokir. */
+    /**
+     * Penugasan dosen wali untuk (kelas, periode).
+     * Admin: kelas yang belum bertuan ditetapkan dari DPA di file.
+     * Dosen wali: hanya boleh mengimpor kelas dengan DPA namanya sendiri dan bukan milik dosen lain;
+     * blok lain ditolak supaya simpan tidak mengubah apa pun.
+     */
     private function periksaPenugasan(array &$hasil, ?Kelas $kelas, array $ctx, array $b): void
     {
         /** @var DosenWali|null $dosen */
@@ -245,37 +250,48 @@ class ImportValidator
                 ->where('kelas_id', $kelas->id)->where('periode_id', $ctx['periode']->id)->first()
             : null;
 
-        if ($penugasan) {
-            $nama = $penugasan->dosenWali?->nama_dosen;
-            $hasil['penugasan'] = ['aksi' => 'sudah_ada', 'dosen_id' => (int) $penugasan->dosen_wali_id, 'dosen_nama' => $nama];
+        $namaDpa = $b['dpa'] ?: 'tidak terbaca';
+        $namaPemilik = $penugasan?->dosenWali?->nama_dosen;
 
-            if ($dosen && (int) $penugasan->dosen_wali_id !== (int) $dosen->id) {
-                $hasil['peringatan'][] = "Kelas ini ditugaskan kepada {$nama} pada periode ini. Penugasan tidak diubah, "
-                    . 'dan kelas ini tidak akan tampil di daftar Anda.';
-            } else {
-                $hasil['info'][] = "Dosen wali kelas ini: {$nama}.";
+        if ($dosen) {
+            // Kelas milik dosen ini hanya bila DPA di file adalah namanya sendiri
+            if (!$this->pencocok->cocokNama($dosen, $b['dpa'])) {
+                $hasil['galat'][] = "DPA di file ({$namaDpa}) bukan nama Anda. Kelas ini tidak dapat Anda impor.";
+                return;
             }
-        } elseif ($dosen) {
-            // Dosen wali yang mengimpor: kelas yang belum bertuan ditugaskan kepadanya
-            $hasil['penugasan'] = ['aksi' => 'importir', 'dosen_id' => (int) $dosen->id, 'dosen_nama' => $dosen->nama_dosen];
-            $hasil['info'][] = 'Kelas ini akan ditugaskan kepada Anda pada periode ini.';
-        } else {
-            // Admin: dosen dicari dari nama DPA (dan NIP bila terisi)
-            $cari = $this->pencocok->cari($b['dpa'], $ctx['id_wali']);
-            if ($cari['status'] === 'cocok') {
-                $hasil['penugasan'] = ['aksi' => 'cocok', 'dosen_id' => (int) $cari['dosen']->id, 'dosen_nama' => $cari['dosen']->nama_dosen];
-                $hasil['info'][] = "Dosen wali akan ditetapkan: {$cari['dosen']->nama_dosen} (dari DPA di file).";
-            } else {
-                $hasil['penugasan'] = ['aksi' => 'kosong', 'dosen_id' => null, 'dosen_nama' => null];
-                $sebab = $cari['status'] === 'ganda' ? 'cocok dengan lebih dari satu dosen wali' : 'tidak ditemukan di data dosen wali';
-                $hasil['peringatan'][] = 'DPA "' . ($b['dpa'] ?: 'tidak terbaca') . "\" {$sebab}. "
-                    . 'Kelas tetap dibuat tanpa dosen wali. Atur di Kelola Data, Kelas.';
+
+            if ($penugasan && (int) $penugasan->dosen_wali_id !== (int) $dosen->id) {
+                $hasil['galat'][] = "Kelas ini ditugaskan kepada {$namaPemilik} pada periode ini, bukan kepada Anda. "
+                    . 'Hubungi admin bila penugasan perlu diubah.';
+                return;
             }
+
+            if ($penugasan) {
+                $hasil['penugasan'] = ['aksi' => 'sudah_ada', 'dosen_id' => (int) $penugasan->dosen_wali_id, 'dosen_nama' => $namaPemilik];
+                $hasil['info'][] = "Dosen wali kelas ini: {$namaPemilik}.";
+            } else {
+                $hasil['penugasan'] = ['aksi' => 'importir', 'dosen_id' => (int) $dosen->id, 'dosen_nama' => $dosen->nama_dosen];
+                $hasil['info'][] = 'Kelas ini akan ditugaskan kepada Anda pada periode ini.';
+            }
+            return;
         }
 
-        // Dosen wali pengimpor: DPA di file sebaiknya namanya sendiri
-        if ($dosen && !$this->pencocok->cocok($dosen, $b['dpa'], $ctx['id_wali'])) {
-            $hasil['peringatan'][] = 'DPA di file (' . ($b['dpa'] ?: 'tidak terbaca') . ') berbeda dengan nama Anda.';
+        if ($penugasan) {
+            $hasil['penugasan'] = ['aksi' => 'sudah_ada', 'dosen_id' => (int) $penugasan->dosen_wali_id, 'dosen_nama' => $namaPemilik];
+            $hasil['info'][] = "Dosen wali kelas ini: {$namaPemilik}.";
+            return;
+        }
+
+        // Admin: kelas yang belum bertuan dicarikan dosen dari nama DPA (dan NIP bila terisi)
+        $cari = $this->pencocok->cari($b['dpa'], $ctx['id_wali']);
+        if ($cari['status'] === 'cocok') {
+            $hasil['penugasan'] = ['aksi' => 'cocok', 'dosen_id' => (int) $cari['dosen']->id, 'dosen_nama' => $cari['dosen']->nama_dosen];
+            $hasil['info'][] = "Dosen wali akan ditetapkan: {$cari['dosen']->nama_dosen} (dari DPA di file).";
+        } else {
+            $hasil['penugasan'] = ['aksi' => 'kosong', 'dosen_id' => null, 'dosen_nama' => null];
+            $sebab = $cari['status'] === 'ganda' ? 'cocok dengan lebih dari satu dosen wali' : 'tidak ditemukan di data dosen wali';
+            $hasil['peringatan'][] = 'DPA "' . $namaDpa . "\" {$sebab}. "
+                . 'Kelas tetap dibuat tanpa dosen wali. Atur di Kelola Data, Kelas.';
         }
     }
 

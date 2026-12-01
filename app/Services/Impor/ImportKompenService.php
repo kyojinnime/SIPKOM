@@ -260,7 +260,7 @@ class ImportKompenService
                     'jenis'   => 'kompen_wajib',
                     'judul'   => "Anda memiliki kewajiban kompensasi {$jam} jam",
                     'isi'     => "Kewajiban kompensasi {$jam} jam" . ($ket ? " ({$ket})" : '')
-                        . " tercatat untuk periode {$ctx['periode_label']}. Buka Lokasi Kompen di Beranda dan ajukan kompensasi ke ruang yang tersedia.",
+                        . " tercatat untuk periode {$ctx['periode_label']}. Buka Lokasi Kompensasi di Beranda dan ajukan kompensasi ke ruang yang tersedia.",
                     'tautan'  => route('beranda') . '#lokasi-kompen',
                 ];
             }

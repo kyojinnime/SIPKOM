@@ -38,14 +38,16 @@ class KelasController extends Controller
         $idAktif = $aktif?->id;
 
         $kelas = Kelas::with([
-                'prodi',
-                'penugasan' => fn ($q) => $q->where('periode_id', $idAktif)->with('dosenWali'),
-            ])
+            'prodi',
+            'penugasan' => fn ($q) => $q->where('periode_id', $idAktif)->with('dosenWali.user'),
+        ])
             ->withCount('mahasiswa')
             ->orderByDesc('angkatan')->orderBy('prodi_id')->orderBy('nama_kelas')
             ->get();
 
-        foreach ($kelas as $k) { $this->lengkapi($k, $aktif); }
+        foreach ($kelas as $k) {
+            $this->lengkapi($k, $aktif);
+        }
 
         return $kelas;
     }
@@ -60,14 +62,22 @@ class KelasController extends Controller
         $mentah = $aktif ? ($aktif->tahunMulai() - $k->angkatan) * 2 + $aktif->getSemesterIndex() : null;
 
         $k->semester_aktif = $mentah === null ? null : max(1, $mentah);
-        $k->sudah_lulus    = $mentah !== null && $mentah > $this->batasSemester($k->prodi?->nama_prodi);
+        $k->sudah_lulus = $mentah !== null && $mentah > $this->batasSemester($k->prodi?->nama_prodi);
         $k->setRelation('dosen_aktif', $k->penugasan->first()?->dosenWali);
+
+        // Dosen wali ada tetapi akunnya nonaktif: kelas butuh pengganti.
+        // Penugasan biasanya sudah dilepas saat akun dinonaktifkan, ini jaring untuk data lama.
+        $dosen = $k->dosen_aktif;
+        $k->wali_nonaktif = $dosen !== null && ! $dosen->user?->is_active;
     }
 
     /** Batas semester per jenjang, dibaca dari awalan nama prodi: D3 = 6, D4 dan lainnya = 8. */
     private function batasSemester(?string $namaProdi): int
     {
-        if ($namaProdi && preg_match('/^\s*D\s*-?\s*3\b/i', $namaProdi)) { return 6; }
+        if ($namaProdi && preg_match('/^\s*D\s*-?\s*3\b/i', $namaProdi)) {
+            return 6;
+        }
+
         return 8;
     }
 
@@ -77,8 +87,8 @@ class KelasController extends Controller
         $aktif = $kelas->where('sudah_lulus', false);
 
         return [
-            'aktif'      => $aktif->count(),
-            'lulus'      => $kelas->count() - $aktif->count(),
+            'aktif' => $aktif->count(),
+            'lulus' => $kelas->count() - $aktif->count(),
             'tanpaDosen' => $aktif->filter(fn ($k) => $k->dosen_aktif === null)->count(),
         ];
     }
@@ -98,12 +108,12 @@ class KelasController extends Controller
         return [
             'prodi_id' => ['required', 'integer', Rule::exists('prodi', 'id')],
             // Angkatan baru paling akhir adalah tahun mulai periode aktif (semester 1)
-            'angkatan' => ['required', 'integer', 'min:2000', 'max:' . $aktif->tahunMulai()],
+            'angkatan' => ['required', 'integer', 'min:2000', 'max:'.$aktif->tahunMulai()],
             // Unik per kombinasi (prodi, angkatan, huruf)
             'nama_kelas' => ['required', 'string', 'max:10', 'regex:/^[A-Z0-9]+$/',
                 Rule::unique('kelas', 'nama_kelas')
                     ->where(fn ($q) => $q->where('prodi_id', $request->input('prodi_id'))
-                                         ->where('angkatan', $request->input('angkatan')))
+                        ->where('angkatan', $request->input('angkatan')))
                     ->ignore($lama?->id)],
             // Dosen wali boleh kosong; bail agar closure hanya jalan bila id valid
             'dosen_wali_id' => ['bail', 'nullable', 'integer', Rule::exists('dosen_wali', 'id'),
@@ -112,10 +122,12 @@ class KelasController extends Controller
                     $sekarang = $lama
                         ? PenugasanDosenWali::where('kelas_id', $lama->id)->where('periode_id', $aktif->id)->value('dosen_wali_id')
                         : null;
-                    if ((int) $sekarang === (int) $nilai) { return; }
+                    if ((int) $sekarang === (int) $nilai) {
+                        return;
+                    }
                     // Kelas tidak boleh diserahkan ke dosen wali yang akunnya nonaktif
                     $d = DosenWali::with('user')->find($nilai);
-                    if ($d && !$d->user?->is_active) {
+                    if ($d && ! $d->user?->is_active) {
                         $gagal('Akun dosen wali ini nonaktif. Pilih dosen wali lain.');
                     }
                 }],
@@ -126,17 +138,17 @@ class KelasController extends Controller
     private function pesan(): array
     {
         return [
-            'prodi_id.required'     => 'Program studi wajib dipilih.',
-            'prodi_id.exists'       => 'Program studi yang dipilih tidak valid.',
-            'angkatan.required'     => 'Angkatan wajib diisi.',
-            'angkatan.integer'      => 'Angkatan harus berupa angka.',
-            'angkatan.min'          => 'Angkatan minimal 2000.',
-            'angkatan.max'          => 'Angkatan tidak boleh melewati tahun mulai periode aktif (:max).',
-            'nama_kelas.required'   => 'Huruf kelas wajib diisi.',
-            'nama_kelas.max'        => 'Huruf kelas maksimal 10 karakter.',
-            'nama_kelas.regex'      => 'Huruf kelas hanya boleh huruf dan angka, tanpa spasi.',
-            'nama_kelas.unique'     => 'Kelas ini sudah ada di prodi dan angkatan yang sama.',
-            'dosen_wali_id.exists'  => 'Dosen wali yang dipilih tidak valid.',
+            'prodi_id.required' => 'Program studi wajib dipilih.',
+            'prodi_id.exists' => 'Program studi yang dipilih tidak valid.',
+            'angkatan.required' => 'Angkatan wajib diisi.',
+            'angkatan.integer' => 'Angkatan harus berupa angka.',
+            'angkatan.min' => 'Angkatan minimal 2000.',
+            'angkatan.max' => 'Angkatan tidak boleh melewati tahun mulai periode aktif (:max).',
+            'nama_kelas.required' => 'Huruf kelas wajib diisi.',
+            'nama_kelas.max' => 'Huruf kelas maksimal 10 karakter.',
+            'nama_kelas.regex' => 'Huruf kelas hanya boleh huruf dan angka, tanpa spasi.',
+            'nama_kelas.unique' => 'Kelas ini sudah ada di prodi dan angkatan yang sama.',
+            'dosen_wali_id.exists' => 'Dosen wali yang dipilih tidak valid.',
         ];
     }
 
@@ -165,7 +177,9 @@ class KelasController extends Controller
     public function store(Request $request): JsonResponse
     {
         $aktif = Periode::yangAktif();
-        if (!$aktif) { return $this->tanpaPeriode(); }
+        if (! $aktif) {
+            return $this->tanpaPeriode();
+        }
 
         $this->rapikan($request);
         $valid = $request->validate($this->aturan($request, $aktif), $this->pesan());
@@ -173,6 +187,7 @@ class KelasController extends Controller
         $kelas = DB::transaction(function () use ($valid, $aktif) {
             $kelas = Kelas::create(Arr::only($valid, ['prodi_id', 'angkatan', 'nama_kelas']));
             $this->simpanDosen($kelas, $aktif, $valid['dosen_wali_id'] ?? null);
+
             return $kelas;
         });
 
@@ -183,7 +198,9 @@ class KelasController extends Controller
     public function update(Request $request, int $id): JsonResponse
     {
         $aktif = Periode::yangAktif();
-        if (!$aktif) { return $this->tanpaPeriode(); }
+        if (! $aktif) {
+            return $this->tanpaPeriode();
+        }
 
         $kelas = Kelas::withCount('mahasiswa')->findOrFail($id);
         $this->rapikan($request);

@@ -1,7 +1,7 @@
-{{-- Data Kompen untuk dosen wali dan admin: ringkasan, filter, daftar mahasiswa. --}}
+{{-- Data Kompensasi untuk dosen wali dan admin: ringkasan, filter, daftar mahasiswa. --}}
 @extends('layouts.app')
 
-@section('judul', 'Data Kompen')
+@section('judul', 'Data Kompensasi')
 
 @push('css')
         {{-- kelola-akun.css: kepala, panel, tab, baris. data-kompen.css: khusus halaman ini (sudah memuat gaya dropdown dan nomor) --}}
@@ -42,7 +42,7 @@
             {{ $periode ? 'pada periode ' . ucfirst($periode->semester) . ' ' . $periode->tahun_ajaran : 'pada semua periode' }}.
         </p>
         <div class="ringkas">
-            <div class="ringkas__item"><span class="ringkas__angka">{{ $kartu['berkompen'] }}</span><span class="ringkas__label">Mahasiswa berkompen</span></div>
+            <div class="ringkas__item"><span class="ringkas__angka">{{ $kartu['berkompen'] }}</span><span class="ringkas__label">Mahasiswa berkompensasi</span></div>
             <div class="ringkas__item"><span class="ringkas__angka">{{ $kartu['selesai'] }}</span><span class="ringkas__label">Selesai</span></div>
             <div class="ringkas__item"><span class="ringkas__angka">{{ $kartu['belum'] }}</span><span class="ringkas__label">Belum selesai</span></div>
             <div class="ringkas__item"><span class="ringkas__angka">{{ $kartu['sisa'] }}</span><span class="ringkas__label">Total sisa jam</span></div>
@@ -78,18 +78,38 @@
                 </div>
 
                 <div class="panel__alat">
-                    {{-- Rekap sisa jam (Excel): mengikuti periode, kelas, dan dosen wali yang sedang dipilih.
-                         Rekap butuh satu periode, jadi nonaktif saat "Semua periode". --}}
+                    {{-- Tambah kewajiban manual: untuk mahasiswa yang belum punya baris pada suatu periode --}}
+                    <button type="button" class="btn btn--garis btn--tambah" data-tambah-kewajiban>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        Tambah Kewajiban
+                    </button>
+
+                    {{-- Rekap sisa jam dan laporan PDF dibuka sebagai pratinjau dulu; unduhan ada di halaman itu.
+                         Keduanya butuh satu periode, jadi nonaktif saat "Semua periode". --}}
                     @if ($periode)
-                        <a href="{{ route('kompen.rekap', array_filter(['periode' => $periode->id, 'kelas' => $kelasId, 'dosen' => $dosenId])) }}"
+                        <a href="{{ route('kompen.rekap.pratinjau', array_filter(['periode' => $periode->id, 'kelas' => $kelasId, 'dosen' => $dosenId])) }}"
                            class="btn btn--garis btn--tambah">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>
-                            Unduh Rekap
+                            Rekap Sisa
                         </a>
                     @else
-                        <button type="button" class="btn btn--garis btn--tambah" disabled title="Pilih satu periode untuk mengunduh rekap">
+                        <button type="button" class="btn btn--garis btn--tambah" disabled title="Pilih satu periode untuk membuka rekap">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>
-                            Unduh Rekap
+                            Rekap Sisa
+                        </button>
+                    @endif
+
+                    {{-- Laporan PDF seluruh mahasiswa perwalian (selesai dan belum), lewat pratinjau --}}
+                    @if ($periode)
+                        <a href="{{ route('kompen.laporan.perwalian.pratinjau', array_filter(['periode' => $periode->id, 'kelas' => $kelasId, 'dosen' => $dosenId])) }}"
+                           class="btn btn--garis btn--tambah">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/></svg>
+                            Laporan PDF
+                        </a>
+                    @else
+                        <button type="button" class="btn btn--garis btn--tambah" disabled title="Pilih satu periode untuk membuka laporan">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/></svg>
+                            Laporan PDF
                         </button>
                     @endif
 
@@ -222,6 +242,14 @@
                                     @if ($i['jumlah_id'])
                                         @include('kompen._aksi', ['id' => $i['jumlah_id'], 'nama' => $i['nama'], 'nim' => $i['nim'], 'jam' => $i['jam_wajib'], 'min' => $i['jam_min'], 'terlaksana' => $i['terlaksana']])
                                     @endif
+                                    @if ($i['bisa_hapus'])
+                                        <button type="button" class="aksi-ikon aksi-ikon--hapus" data-aksi="hapus"
+                                                data-id="{{ $i['hapus_id'] }}" data-nama="{{ $i['nama'] }}"
+                                                data-jam="{{ $i['jam_wajib'] }}"
+                                                aria-label="Hapus kewajiban {{ $i['nama'] }}" title="Hapus kewajiban (belum ada realisasi)">
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>
+                                        </button>
+                                    @endif
                                 </div>
                             </li>
                         @endforeach
@@ -254,6 +282,7 @@
 
 {{-- Popup ubah jam dan batalkan kewajiban (dipakai tombol di tiap baris) --}}
 @include('kompen._dialog')
+@include('kompen._dialog-kewajiban')
 @endif
 
 @endsection

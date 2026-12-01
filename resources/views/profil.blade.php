@@ -103,11 +103,11 @@
                     </div>
 
                     @if (in_array($user->role, ['dosen_wali', 'pengawas'], true))
+                        {{-- NIP dikunci: hanya admin yang boleh mengubah lewat Kelola Akun --}}
                         <div class="field">
                             <label for="nip">NIP</label>
-                            <input type="text" id="nip" name="nip" value="{{ old('nip', $profil?->nip) }}"
-                                   inputmode="numeric" placeholder="8-30 digit, opsional">
-                            <span class="galat" data-galat="nip"></span>
+                            <input type="text" id="nip" value="{{ $profil?->nip ?: '-' }}" readonly>
+                            <small>NIP dikunci. Hubungi admin bila perlu diubah.</small>
                         </div>
                     @endif
 

@@ -34,6 +34,10 @@
     var dlgBatal = document.getElementById('modal-batal');
     if (!dlgUbah || !dlgBatal) { return; }   // halaman tanpa popup
 
+    // Popup tambah/hapus kewajiban hanya ada di halaman daftar Data Kompen
+    var dlgTambah = document.getElementById('modal-tambah-kewajiban');
+    var dlgHapus = document.getElementById('modal-hapus-kewajiban');
+
     var metaCsrf = document.querySelector('meta[name="csrf-token"]');
     var csrf = metaCsrf ? metaCsrf.content : '';
 
@@ -198,6 +202,64 @@
             return null;
         });
 
+    // ----- Popup tambah kewajiban manual -----
+    if (dlgTambah) {
+        pasangDialog(dlgTambah);
+
+        var formTambah = dlgTambah.querySelector('form');
+        var pilihMahasiswa = formTambah.elements['mahasiswa_id'];
+        var blokBaru = dlgTambah.querySelector('[data-baru]');
+
+        /** Tampilkan isian mahasiswa baru hanya saat pilihan mahasiswa dikosongkan. */
+        function aturModeMahasiswa() {
+            if (!blokBaru) { return; }
+            blokBaru.hidden = pilihMahasiswa.value !== '';
+            formTambah.elements['nim'].required = pilihMahasiswa.value === '';
+            formTambah.elements['nama_mahasiswa'].required = pilihMahasiswa.value === '';
+            formTambah.elements['kelas_id'].required = pilihMahasiswa.value === '';
+        }
+        pilihMahasiswa.addEventListener('change', aturModeMahasiswa);
+
+        pasangKirim(dlgTambah, 'POST', 'Menyimpan...',
+            function (form) {
+                var data = {
+                    mahasiswa_id: form.elements['mahasiswa_id'].value,
+                    periode_id: form.elements['periode_id'].value,
+                    jumlah_jam: form.elements['jumlah_jam'].value.trim(),
+                    keterangan: form.elements['keterangan'].value.trim()
+                };
+
+                // Data mahasiswa baru hanya dikirim bila tidak memilih mahasiswa terdaftar
+                if (data.mahasiswa_id === '') {
+                    data.nim = form.elements['nim'].value.trim();
+                    data.nama_mahasiswa = form.elements['nama_mahasiswa'].value.trim();
+                    data.kelas_id = form.elements['kelas_id'].value;
+                }
+
+                return data;
+            },
+            function (d) {
+                if (d.mahasiswa_id === '') {
+                    if (d.nim === '') { return { nim: ['NIM wajib diisi untuk mahasiswa baru.'] }; }
+                    if (!/^\d+$/.test(d.nim)) { return { nim: ['NIM harus berupa angka.'] }; }
+                    if (d.nama_mahasiswa === '') { return { nama_mahasiswa: ['Nama mahasiswa wajib diisi.'] }; }
+                    if (d.kelas_id === '') { return { kelas_id: ['Kelas wajib dipilih untuk mahasiswa baru.'] }; }
+                }
+                if (!d.periode_id) { return { periode_id: ['Periode wajib dipilih.'] }; }
+                if (d.jumlah_jam === '') { return { jumlah_jam: ['Jam wajib harus diisi.'] }; }
+                if (!/^\d+$/.test(d.jumlah_jam)) { return { jumlah_jam: ['Jam wajib harus bilangan bulat.'] }; }
+                var n = Number(d.jumlah_jam);
+                if (n < 1 || n > 999) { return { jumlah_jam: ['Jam wajib antara 1 dan 999 jam.'] }; }
+                return null;
+            });
+    }
+
+    // ----- Popup hapus kewajiban (hanya bila belum ada realisasi) -----
+    if (dlgHapus) {
+        pasangDialog(dlgHapus);
+        pasangKirim(dlgHapus, 'DELETE', 'Menghapus...', function () { return {}; }, function () { return null; });
+    }
+
     /** Buka popup ubah jam dari tombol yang diklik. */
     function bukaUbah(tombol) {
         idAktif = tombol.getAttribute('data-id');
@@ -248,13 +310,50 @@
         dlgReset.querySelector('[data-tutup]').focus();   // fokus awal di Batal agar tidak tertekan tak sengaja
     }
 
+    /** Buka popup tambah kewajiban manual. */
+    function bukaTambahKewajiban() {
+        if (!dlgTambah) { return; }
+
+        var form = dlgTambah.querySelector('form');
+        form.reset();
+
+        // Default: periode yang sedang dipilih di halaman (atau periode aktif)
+        var periode = dlgTambah.getAttribute('data-periode');
+        if (periode) { form.elements['periode_id'].value = periode; }
+
+        // Kembali ke mode "pilih mahasiswa terdaftar"
+        var blokBaru = dlgTambah.querySelector('[data-baru]');
+        if (blokBaru) { blokBaru.hidden = true; }
+        form.elements['nim'].required = false;
+        form.elements['nama_mahasiswa'].required = false;
+        form.elements['kelas_id'].required = false;
+
+        dlgTambah.showModal();
+        form.elements['mahasiswa_id'].focus();
+    }
+
+    /** Buka konfirmasi hapus kewajiban dari tombol baris. */
+    function bukaHapusKewajiban(tombol) {
+        if (!dlgHapus) { return; }
+
+        idAktif = tombol.getAttribute('data-id');
+        dlgHapus.querySelector('[data-sub]').textContent =
+            'Hapus kewajiban ' + tombol.getAttribute('data-nama') + ' (' + tombol.getAttribute('data-jam') + ' jam)?';
+        dlgHapus.showModal();
+        var batal = dlgHapus.querySelector('[data-tutup]');
+        if (batal) { batal.focus(); }
+    }
+
     // Satu pendengar klik untuk semua tombol aksi
     document.addEventListener('click', function (e) {
+        if (e.target.closest('[data-tambah-kewajiban]')) { bukaTambahKewajiban(); return; }
+
         var tombol = e.target.closest('[data-aksi]');
         if (!tombol) { return; }
         var aksi = tombol.getAttribute('data-aksi');
         if (aksi === 'ubah') { bukaUbah(tombol); }
         if (aksi === 'batal') { bukaBatal(tombol); }
+        if (aksi === 'hapus') { bukaHapusKewajiban(tombol); }
         if (aksi === 'reset' && dlgReset) { bukaReset(tombol); }
     });
 })();

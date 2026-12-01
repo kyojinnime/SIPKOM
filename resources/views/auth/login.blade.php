@@ -1,96 +1,90 @@
-<!DOCTYPE html>
-<html lang="id">
+@extends('auth.layout')
 
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Login - SIPKOM</title>
+@section('judul', 'Masuk')
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/login.css') }}">
-</head>
+@section('kiri')
+    <img src="{{ asset('images/logo-polbeng-misi.png') }}" alt="Politeknik Negeri Bengkalis"
+        class="kartu-login__logo">
 
-<body>
+    <h1 class="kartu-login__judul">Masuk ke SIPKOM</h1>
+    <p class="kartu-login__subjudul">Silakan Login untuk mengakses sistem</p>
 
-    {{-- Halaman login tanpa header, mengikuti desain Figma --}}
-    <main class="login">
-        <div class="login__isi kontainer">
+    {{-- data-kunci: sisa detik terkunci dari server, dipakai JS untuk hitung mundur --}}
+    <form method="POST" action="{{ route('login.proses') }}" id="form-login" novalidate
+        data-kunci="{{ (int) session('kunci_detik', 0) }}">
+        @csrf
 
-            {{-- Kolom kiri: judul dan kartu login --}}
-            <div class="login__kiri">
-                <h1>SIPKOM</h1>
-                <h2>SISTEM PENGELOLAAN KOMPENSASI MAHASISWA</h2>
+        {{-- Satu pesan galat (umum) di atas kolom --}}
+        @if ($errors->any())
+            <div class="galat-umum" role="alert" data-galat>{{ $errors->first() }}</div>
+        @endif
 
-                <div class="kartu-login">
-                    <img src="{{ asset('images/logo-sipkom.png') }}" alt="Logo SIPKOM" class="kartu-login__logo">
-                    <h3>Log In</h3>
-
-                    {{-- data-kunci: sisa detik terkunci dari server, dipakai JS untuk hitung mundur --}}
-                    <form method="POST" action="{{ route('login.proses') }}" id="form-login" novalidate
-                        data-kunci="{{ (int) session('kunci_detik', 0) }}">
-                        @csrf
-
-                        {{-- Satu pesan galat (umum) di atas kolom --}}
-                        @if ($errors->any())
-                            <div class="galat-umum" role="alert" data-galat>{{ $errors->first() }}</div>
-                        @endif
-
-                        <div class="kolom">
-                            <label class="sr-only" for="username">NIM, email, atau username</label>
-                            <input type="text" id="username" name="username" value="{{ old('username') }}"
-                                placeholder="Masukkan NIM, email, atau username..." maxlength="50"
-                                autocomplete="username" autofocus required>
-                        </div>
-
-                        <div class="kolom">
-                            <label class="sr-only" for="password">Password</label>
-                            <input type="password" id="password" name="password" placeholder="Masukkan password..."
-                                maxlength="100" autocomplete="current-password" required>
-
-                            {{-- Tombol mata: tampilkan / sembunyikan password --}}
-                            <button type="button" class="kolom__mata" data-mata aria-label="Tampilkan password"
-                                aria-pressed="false">
-                                <svg class="ikon-mata" viewBox="0 0 24 24" aria-hidden="true">
-                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                                    <circle cx="12" cy="12" r="3" />
-                                </svg>
-                                <svg class="ikon-mata-coret" viewBox="0 0 24 24" aria-hidden="true">
-                                    <path
-                                        d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
-                                    <line x1="1" y1="1" x2="23" y2="23" />
-                                </svg>
-                            </button>
-                        </div>
-
-                        <button type="submit" class="login__kirim" data-kirim>Submit</button>
-                    </form>
-
-                    <div class="tautan">
-                        {{-- Fitur lupa password dibuat di tahap berikutnya; sementara tampil toast --}}
-                        <a href="#" data-lupa>Lupa Password</a>
-                    </div>
-                </div>
-
-                <a href="{{ route('beranda') }}" class="kembali">&lsaquo; Kembali ke Beranda</a>
-            </div>
-
-            {{-- Kolom kanan: foto gedung --}}
-            <div class="login__kanan">
-                <img src="{{ asset('images/hero.png') }}" alt="Mahasiswa di depan gedung Politeknik Negeri Bengkalis">
-            </div>
+        <label class="kolom__label" for="username">Username, Email, atau NIM</label>
+        <div class="kolom">
+            <span class="kolom__ikon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                    stroke-linejoin="round">
+                    <circle cx="12" cy="8" r="4" />
+                    <path d="M4 20c0-3.3 3.6-6 8-6s8 2.7 8 6" />
+                </svg>
+            </span>
+            <input type="text" id="username" name="username" value="{{ old('username') }}"
+                placeholder="Masukkan NIM, Email atau Username" maxlength="50"
+                autocomplete="username" autofocus required>
         </div>
-    </main>
 
-    @include('partials.footer')
+        <label class="kolom__label" for="password">Password</label>
+        <div class="kolom">
+            <span class="kolom__ikon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                    stroke-linejoin="round">
+                    <rect x="4" y="10" width="16" height="11" rx="2" />
+                    <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+                    <circle cx="12" cy="15.5" r="1.2" />
+                </svg>
+            </span>
+            <input type="password" id="password" name="password" placeholder="Masukkan Password"
+                maxlength="100" autocomplete="current-password" required>
 
-    {{-- Toast dipakai untuk pesan "Lupa Password" sementara --}}
-    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+            {{-- Tombol mata: tampilkan / sembunyikan password --}}
+            <button type="button" class="kolom__mata" data-mata aria-label="Tampilkan password"
+                aria-pressed="false">
+                <svg class="ikon-mata" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                    <circle cx="12" cy="12" r="3" />
+                </svg>
+                <svg class="ikon-mata-coret" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                        d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                    <line x1="1" y1="1" x2="23" y2="23" />
+                </svg>
+            </button>
+        </div>
 
-    <script src="{{ asset('js/app.js') }}"></script>
+        <div class="login__baris">
+            <label class="ingat">
+                <input type="checkbox" name="remember" value="1" @checked(old('remember'))>
+                <span>Ingat saya</span>
+            </label>
+
+            <a href="{{ route('password.request') }}" class="login__lupa">Lupa password?</a>
+        </div>
+
+        <button type="submit" class="login__kirim" data-kirim>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 4h6v6" />
+                <path d="M20 4L9 15" />
+                <path d="M9 15v5" />
+                <path d="M9 15H4" />
+            </svg>
+            <span>Submit</span>
+        </button>
+    </form>
+
+    <a href="{{ route('beranda') }}" class="kembali">&lsaquo; Kembali ke Beranda</a>
+@endsection
+
+@push('js')
     <script src="{{ asset('js/login.js') }}"></script>
-</body>
-
-</html>
+@endpush

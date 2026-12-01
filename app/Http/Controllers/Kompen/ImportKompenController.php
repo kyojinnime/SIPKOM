@@ -7,16 +7,16 @@ use App\Http\Requests\Kompen\UnggahImportRequest;
 use App\Models\JumlahKompen;
 use App\Models\Periode;
 use App\Services\CakupanKompen;
+use App\Services\Impor\ImportKompenService;
+use App\Services\Impor\ImportValidator;
 use App\Services\Impor\PdfSiakadParser;
 use App\Services\Impor\PdfTidakValidException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
-use Illuminate\View\View;
-use App\Services\Impor\ImportValidator;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
-use App\Services\Impor\ImportKompenService;
+use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
@@ -40,7 +40,7 @@ class ImportKompenController extends Controller
 
         // Kondisi yang membuat form tidak boleh tampil
         $pesanBlokir = null;
-        if (!$admin && CakupanKompen::dosenWali($user) === null) {
+        if (! $admin && CakupanKompen::dosenWali($user) === null) {
             $pesanBlokir = 'Data dosen wali untuk akun Anda belum terdaftar. Hubungi admin.';
         } elseif ($daftarPeriode->isEmpty()) {
             $pesanBlokir = $admin
@@ -49,11 +49,12 @@ class ImportKompenController extends Controller
         }
 
         return view('kompen.import.unggah', [
-            'admin'          => $admin,
-            'daftarPeriode'  => $daftarPeriode,
-            'periodeDipilih' => old('periode_id', $periodeAktif?->id ?? $daftarPeriode->first()?->id),
-            'pesanBlokir'    => $pesanBlokir,
-            'maksMb'         => UnggahImportRequest::MAKS_MB,
+            'admin' => $admin,
+            'daftarPeriode' => $daftarPeriode,
+            // Kosong = otomatis dari kode semester di file
+            'periodeDipilih' => old('periode_id'),
+            'pesanBlokir' => $pesanBlokir,
+            'maksMb' => UnggahImportRequest::MAKS_MB,
         ]);
     }
 
@@ -61,7 +62,7 @@ class ImportKompenController extends Controller
      * Langkah 1 ke 2: validasi berkas, lalu baca PDF.
      * SEMENTARA: hasil bacaan hanya ditampilkan sebagai ringkasan. Diganti halaman pratinjau di Langkah 8.
      */
-        /**
+    /**
      * Langkah 1 ke 2: validasi berkas, baca PDF, periksa terhadap database,
      * simpan rencana di cache 30 menit, lalu buka halaman pratinjau.
      */
@@ -70,12 +71,11 @@ class ImportKompenController extends Controller
         $user = $request->user();
 
         // Akun dosen wali tanpa data dosen wali tidak boleh mengimpor
-        if (!CakupanKompen::semua($user) && CakupanKompen::dosenWali($user) === null) {
+        if (! CakupanKompen::semua($user) && CakupanKompen::dosenWali($user) === null) {
             return back()->withErrors(['berkas' => 'Data dosen wali untuk akun Anda belum terdaftar. Hubungi admin.']);
         }
 
         $berkas = $request->file('berkas');
-        $periode = Periode::findOrFail($request->validated('periode_id'));
 
         // Baca PDF; galat apa pun menjadi pesan ramah di bawah kolom berkas
         try {
@@ -84,6 +84,28 @@ class ImportKompenController extends Controller
             return back()
                 ->withInput($request->only('periode_id'))
                 ->withErrors(['berkas' => $e->getMessage()]);
+        }
+
+        // Periode: pilihan manual, atau otomatis dari kode semester di footer file
+        $periode = $request->validated('periode_id')
+            ? Periode::find($request->validated('periode_id'))
+            : Periode::dariKodeSiakad($hasil['meta']['id_semester']);
+
+        if ($periode === null) {
+            $kode = $hasil['meta']['id_semester'];
+
+            return back()
+                ->withInput($request->only('periode_id'))
+                ->withErrors(['periode_id' => $kode === null
+                    ? 'Kode semester tidak terbaca dari file. Pilih periode secara manual.'
+                    : "Periode untuk kode semester {$kode} belum ada di Data Master. Buat dulu atau pilih periode secara manual."]);
+        }
+
+        // Dosen wali hanya boleh mengimpor ke periode aktif, termasuk hasil deteksi otomatis
+        if (! CakupanKompen::semua($user) && ! $periode->aktif) {
+            return back()
+                ->withInput($request->only('periode_id'))
+                ->withErrors(['periode_id' => "File ini untuk {$periode->label()}, bukan periode aktif. Hubungi admin bila data lama perlu diimpor."]);
         }
 
         // Periksa terhadap database dan aturan bisnis; hasilnya "rencana" untuk pratinjau
@@ -101,11 +123,11 @@ class ImportKompenController extends Controller
 
         // Data mentah hasil baca PDF ikut disimpan: saat Simpan ditekan, pemeriksaan diulang
         // terhadap database terbaru memakai data ini
-        Cache::put($kunci . ':data', [
-            'hasil'       => $hasil,
-            'periode_id'  => $periode->id,
+        Cache::put($kunci.':data', [
+            'hasil' => $hasil,
+            'periode_id' => $periode->id,
             'nama_berkas' => $rencana['nama_berkas'],
-            'hash'        => $rencana['hash'],
+            'hash' => $rencana['hash'],
         ], now()->addMinutes(30));
 
         return redirect()->route('kompen.import.lihat', $token);
@@ -133,7 +155,7 @@ class ImportKompenController extends Controller
         return "impor_pratinjau:{$userId}:{$token}";
     }
 
-        /** Kunci cache ringkasan hasil simpan, terikat pada akun pengimpor. */
+    /** Kunci cache ringkasan hasil simpan, terikat pada akun pengimpor. */
     private function kunciRingkasan(int $userId, string $token): string
     {
         return "impor_ringkasan:{$userId}:{$token}";
@@ -146,7 +168,7 @@ class ImportKompenController extends Controller
 
         $user = $request->user();
         $kunci = $this->kunciCache($user->id, $token);
-        $data = Cache::get($kunci . ':data');
+        $data = Cache::get($kunci.':data');
 
         // Kedaluwarsa, sudah pernah disimpan, atau bukan milik akun ini
         if ($data === null) {
@@ -156,21 +178,21 @@ class ImportKompenController extends Controller
 
         // Centang dari form: nomor blok (timpa) dan id jumlah_kompen (nolkan)
         $input = $request->validate([
-            'timpa'    => ['nullable', 'array'],
-            'timpa.*'  => ['integer', 'min:0'],
-            'nolkan'   => ['nullable', 'array'],
+            'timpa' => ['nullable', 'array'],
+            'timpa.*' => ['integer', 'min:0'],
+            'nolkan' => ['nullable', 'array'],
             'nolkan.*' => ['integer', 'min:1'],
         ]);
 
         // Dosen wali hanya boleh mengimpor ke periode aktif (aturan yang sama dengan halaman unggah)
         $periode = Periode::findOrFail($data['periode_id']);
-        if (!CakupanKompen::semua($user) && !$periode->aktif) {
+        if (! CakupanKompen::semua($user) && ! $periode->aktif) {
             return back()->withErrors(['simpan' => 'Periode ini tidak lagi aktif. Unggah ulang file Anda.']);
         }
 
         // Kunci agar klik ganda atau dua tab tidak menyimpan dua kali
         $kunciSimpan = Cache::lock("impor_simpan:{$user->id}:{$token}", 120);
-        if (!$kunciSimpan->get()) {
+        if (! $kunciSimpan->get()) {
             return back()->withErrors(['simpan' => 'Import sedang diproses. Tunggu sebentar.']);
         }
 
@@ -181,6 +203,7 @@ class ImportKompenController extends Controller
             );
         } catch (Throwable $e) {
             report($e);   // galat lengkap masuk storage/logs/laravel.log
+
             return back()->withErrors(['simpan' => 'Penyimpanan gagal dan tidak ada data yang berubah. Coba lagi, atau hubungi admin bila terulang.']);
         } finally {
             $kunciSimpan->release();
@@ -189,7 +212,7 @@ class ImportKompenController extends Controller
         // Berhasil: simpan ringkasan 1 jam untuk halaman selesai, hapus pratinjau agar tidak bisa disimpan ulang
         Cache::put($this->kunciRingkasan($user->id, $token), $ringkasan, now()->addHour());
         Cache::forget($kunci);
-        Cache::forget($kunci . ':data');
+        Cache::forget($kunci.':data');
 
         return redirect()->route('kompen.import.selesai', $token);
     }
@@ -227,7 +250,23 @@ class ImportKompenController extends Controller
                     [$g['kelas'], $g['nim'], $g['nama'], $g['jam'], $g['alasan']]));
             }
             fclose($out);
-        }, 'galat-import-' . now()->format('Ymd-His') . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, 'galat-import-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /** Pratinjau daftar baris yang tidak disimpan, dengan isi yang sama seperti CSV-nya. */
+    public function galatPratinjau(Request $request, string $token): View
+    {
+        Gate::authorize('viewAny', JumlahKompen::class);
+
+        $ringkasan = Cache::get($this->kunciRingkasan($request->user()->id, $token));
+        abort_if($ringkasan === null || empty($ringkasan['galat']), 404);
+
+        return view('kompen.pratinjau-galat', [
+            'galat' => $ringkasan['galat'],
+            'periode_label' => $ringkasan['periode_label'] ?? null,
+            'unduhUrl' => route('kompen.import.galat', $token),
+            'kembaliUrl' => route('kompen.import.selesai', $token),
+        ]);
     }
 
     /**
@@ -237,6 +276,7 @@ class ImportKompenController extends Controller
     private function amankanSel(mixed $nilai): string
     {
         $teks = (string) $nilai;
-        return preg_match('/^[=+\-@\t\r]/', $teks) ? "'" . $teks : $teks;
+
+        return preg_match('/^[=+\-@\t\r]/', $teks) ? "'".$teks : $teks;
     }
 }

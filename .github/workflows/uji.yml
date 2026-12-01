@@ -1,0 +1,108 @@
+name: Uji
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  uji:
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: sipkom_test
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: sipkom_test
+      DB_USERNAME: root
+      DB_PASSWORD: root
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Siapkan PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_mysql, gd, zip, dom, fileinfo, xml, bcmath, curl
+          coverage: pcov
+
+      - name: Siapkan Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Cache Composer
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
+
+      - name: Pasang dependensi PHP
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Siapkan env
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+
+      - name: Pasang dependensi frontend
+        run: npm ci --no-audit --no-fund
+
+      - name: Build aset
+        run: npm run build
+
+      # Belum wajib: repo masih punya 127 pelanggaran format lama.
+      # Setelah `vendor/bin/pint` dijalankan sekali dan di-commit, hapus continue-on-error.
+      - name: Cek format (Pint)
+        continue-on-error: true
+        run: vendor/bin/pint --test
+
+      - name: Jalankan test
+        run: php artisan test --coverage --coverage-clover build/coverage.xml
+
+      - name: Simpan laporan coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: build/coverage.xml
+
+      - name: Siapkan env Dusk
+        run: |
+          cp .env .env.dusk.local
+          sed -i 's|^APP_URL=.*|APP_URL=http://127.0.0.1:8001|' .env.dusk.local
+          sed -i 's|^DB_DATABASE=.*|DB_DATABASE=sipkom_test|' .env.dusk.local
+
+      - name: Mulai server uji
+        run: php artisan serve --env=dusk.local --host=127.0.0.1 --port=8001 > storage/logs/dusk-server.log 2>&1 &
+
+      - name: Tunggu server uji
+        run: |
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:8001/login > /dev/null && exit 0
+            sleep 1
+          done
+          cat storage/logs/dusk-server.log
+          exit 1
+
+      - name: Pasang ChromeDriver
+        run: php artisan dusk:chrome-driver --detect
+
+      - name: Jalankan Dusk
+        run: php artisan dusk --without-tty

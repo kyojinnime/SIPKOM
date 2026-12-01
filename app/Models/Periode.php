@@ -17,6 +17,27 @@ class Periode extends Model
         return static::where('aktif', true)->first();
     }
 
+    /**
+     * Periode dari kode semester SIAKAD di footer PDF: tahun mulai + indeks semester.
+     * Contoh: 20252 = 2025/2026 genap, 20261 = 2026/2027 ganjil.
+     */
+    public static function dariKodeSiakad(?string $kode): ?self
+    {
+        if (!preg_match('/^(\d{4})([12])$/', trim((string) $kode), $m)) {
+            return null;
+        }
+
+        return static::where('tahun_ajaran', $m[1] . '/' . ((int) $m[1] + 1))
+            ->where('semester', (int) $m[2] === 1 ? 'ganjil' : 'genap')
+            ->first();
+    }
+
+    /** Label ringkas untuk pesan, mis. "Genap 2025/2026". */
+    public function label(): string
+    {
+        return ucfirst($this->semester) . ' ' . $this->tahun_ajaran;
+    }
+
     /** Tahun mulai dari "2026/2027" -> 2026. */
     public function tahunMulai(): int
     {

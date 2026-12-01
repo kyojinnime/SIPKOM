@@ -11,10 +11,21 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class JumlahKompen extends Model
 {
     protected $table = 'jumlah_kompen';
-    protected $fillable = ['mahasiswa_id', 'periode_id', 'jumlah_jam', 'keterangan', 'dibatalkan_pada', 'alasan_batal'];
 
-    /** dibatalkan_pada menjadi tanggal (Carbon); kosong = kewajiban masih berlaku. */
-    protected $casts = ['dibatalkan_pada' => 'datetime'];
+    protected $fillable = [
+        'mahasiswa_id', 'periode_id', 'jumlah_jam', 'keterangan',
+        'dibatalkan_pada', 'alasan_batal', 'mulai_dihitung_id',
+    ];
+
+    /**
+     * dibatalkan_pada menjadi tanggal (Carbon); kosong = kewajiban masih berlaku.
+     * mulai_dihitung_id: id realisasi terakhir saat baris ini diaktifkan kembali.
+     * Realisasi dengan id lebih kecil (sebelum aktivasi) tidak dihitung untuk baris ini.
+     */
+    protected $casts = [
+        'dibatalkan_pada' => 'datetime',
+        'mulai_dihitung_id' => 'integer',
+    ];
 
     public function mahasiswa(): BelongsTo
     {
@@ -38,7 +49,13 @@ class JumlahKompen extends Model
     public function scopeDenganJamTerlaksana(Builder $query): Builder
     {
         return $query->withSum(
-            ['kompen as jam_terlaksana' => fn ($k) => $k->where('status', 'selesai')->whereNotNull('divalidasi_pada')],
+            ['kompen as jam_terlaksana' => fn ($k) => $k
+                ->where('status', 'selesai')
+                ->whereNotNull('divalidasi_pada')
+                // Realisasi sebelum baris ini diaktifkan kembali tidak ikut dihitung
+                ->where(fn ($w) => $w
+                    ->whereNull('jumlah_kompen.mulai_dihitung_id')
+                    ->orWhereColumn('kompen.id', '>', 'jumlah_kompen.mulai_dihitung_id'))],
             'jumlah_jam_pelaksanaan'
         );
     }

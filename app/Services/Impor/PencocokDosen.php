@@ -53,11 +53,18 @@ class PencocokDosen
         return preg_replace('/\D/', '', (string) $s);
     }
 
+    /** True bila nama dosen sama dengan nama DPA di file (tanpa gelar dan tanda baca). */
+    public function cocokNama(DosenWali $dosen, ?string $namaDpa): bool
+    {
+        $target = self::normalisasi($namaDpa);
+
+        return $target !== '' && self::normalisasi($dosen->nama_dosen) === $target;
+    }
+
     /** True bila dosen ini cocok dengan DPA di file (lewat nama, atau lewat NIP bila terisi). */
     public function cocok(DosenWali $dosen, ?string $namaDpa, ?string $idWali): bool
     {
-        $target = self::normalisasi($namaDpa);
-        if ($target !== '' && self::normalisasi($dosen->nama_dosen) === $target) {
+        if ($this->cocokNama($dosen, $namaDpa)) {
             return true;
         }
 

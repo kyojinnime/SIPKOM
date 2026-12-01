@@ -50,42 +50,53 @@
         });
     });
 
-    // ===== BAGIAN: Dropdown Navigasi (Kelola Data) =====
-    // Integrasi dengan akun-menu.js untuk mutual exclusion
-    var navDropdown = document.querySelector('[data-nav-dropdown]');
-    if (navDropdown) {
-        var dropdownTombol = navDropdown.querySelector('[data-nav-dropdown-tombol]');
-        var dropdownMenu = navDropdown.querySelector('[data-nav-dropdown-menu]');
+    // ===== BAGIAN: Dropdown Navigasi (bisa lebih dari satu) =====
+    // Setiap tombol hanya mengontrol menu miliknya. Klik di luar menutup semua.
+    var navDropdowns = Array.prototype.slice.call(document.querySelectorAll('[data-nav-dropdown]'));
 
-        if (dropdownTombol && dropdownMenu) {
-            dropdownTombol.addEventListener('click', function (e) {
-                e.stopPropagation();
-                var buka = dropdownMenu.hasAttribute('hidden');
-                
-                // Tutup dropdown akun jika terbuka (koordinasi dengan akun-menu.js)
-                var akunMenu = document.querySelector('[data-akun-menu]');
-                if (akunMenu && !akunMenu.hasAttribute('hidden')) {
-                    akunMenu.setAttribute('hidden', '');
-                    var akunTombol = document.querySelector('[data-akun-tombol]');
-                    if (akunTombol) akunTombol.setAttribute('aria-expanded', 'false');
-                }
-
-                if (buka) {
-                    dropdownMenu.removeAttribute('hidden');
-                    dropdownTombol.setAttribute('aria-expanded', 'true');
-                } else {
-                    dropdownMenu.setAttribute('hidden', '');
-                    dropdownTombol.setAttribute('aria-expanded', 'false');
-                }
-            });
-
-            // Tutup dropdown saat klik di luar
-            document.addEventListener('click', function (e) {
-                if (!navDropdown.contains(e.target)) {
-                    dropdownMenu.setAttribute('hidden', '');
-                    dropdownTombol.setAttribute('aria-expanded', 'false');
-                }
-            });
-        }
+    /** Tutup semua dropdown navigasi kecuali yang dikecualikan. */
+    function tutupSemuaNav(kecuali) {
+        navDropdowns.forEach(function (item) {
+            if (item === kecuali) { return; }
+            var menu = item.querySelector('[data-nav-dropdown-menu]');
+            var tombol = item.querySelector('[data-nav-dropdown-tombol]');
+            if (menu) { menu.setAttribute('hidden', ''); }
+            if (tombol) { tombol.setAttribute('aria-expanded', 'false'); }
+        });
     }
+
+    navDropdowns.forEach(function (item) {
+        var tombol = item.querySelector('[data-nav-dropdown-tombol]');
+        var menu = item.querySelector('[data-nav-dropdown-menu]');
+        if (!tombol || !menu) { return; }
+
+        tombol.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var buka = menu.hasAttribute('hidden');
+
+            tutupSemuaNav(item);
+
+            // Dropdown akun di kanan header ditutup agar tidak bertumpuk (akun-menu.js)
+            var akunMenu = document.querySelector('[data-akun-menu]');
+            if (akunMenu && !akunMenu.hasAttribute('hidden')) {
+                akunMenu.setAttribute('hidden', '');
+                var akunTombol = document.querySelector('[data-akun-tombol]');
+                if (akunTombol) { akunTombol.setAttribute('aria-expanded', 'false'); }
+            }
+
+            if (buka) {
+                menu.removeAttribute('hidden');
+                tombol.setAttribute('aria-expanded', 'true');
+            } else {
+                menu.setAttribute('hidden', '');
+                tombol.setAttribute('aria-expanded', 'false');
+            }
+        });
+    });
+
+    // Klik di luar semua dropdown: tutup semuanya
+    document.addEventListener('click', function (e) {
+        var diDalam = navDropdowns.some(function (item) { return item.contains(e.target); });
+        if (!diDalam) { tutupSemuaNav(null); }
+    });
 })();

@@ -12,29 +12,204 @@
 .pesan-kosong { text-align: center; color: var(--teks-redup); padding: 20px 0; }
 
 /* ===== BAGIAN: Hero ===== */
-.hero { background: linear-gradient(110deg, #226b4b 0%, #4f9479 55%, #7ab2a0 100%); color: var(--putih); }
-.hero__isi {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 32px;
-    align-items: center; padding-top: 40px; padding-bottom: 40px;
+/* Panggung putih dengan foto diagonal penuh di sisi kanan, mengikuti desain baru. */
+.hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    min-height: 520px;
+    color: var(--teks);
+    background:
+        radial-gradient(720px 360px at 2% 0%, #e9f8ef 0%, rgba(233, 248, 239, 0) 72%),
+        var(--putih);
 }
-.hero__teks h1 { font-size: 2.2rem; margin-bottom: 4px; letter-spacing: 1px; }
-.hero__teks h2 { font-size: 1rem; font-weight: 600; margin-bottom: 14px; }
-.hero__teks p { font-size: .8rem; line-height: 1.7; text-align: justify; margin-bottom: 12px; }
-.hero__teks .btn { margin-top: 10px; }
-.hero__gambar img { width: 100%; border-radius: 0 0 0 80px; box-shadow: var(--bayangan); object-fit: cover; }
+
+.hero__isi {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    min-height: 520px;
+    padding-top: 52px;
+    padding-bottom: 96px;
+}
+.hero__teks { max-width: 44%; }
+
+/* Baris institusi dengan logo Polbeng dan garis emas */
+.hero__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 18px;
+    font-size: .68rem;
+    font-weight: 600;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--hijau);
+}
+.hero__eyebrow-logo { width: 76px; height: auto; }
+.hero__eyebrow::after {
+    content: '';
+    width: 34px;
+    height: 2px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #cf9b3c, #ecd79c);
+}
+
+.hero__teks h1 {
+    margin: 0 0 10px;
+    font-size: clamp(2.5rem, 4.6vw, 3.9rem);
+    line-height: 1;
+    letter-spacing: .05em;
+    font-weight: 700;
+    color: var(--hijau-tua);
+}
+.hero__teks h2 {
+    margin: 0 0 18px;
+    font-size: clamp(.76rem, 1.1vw, .92rem);
+    line-height: 1.5;
+    letter-spacing: .11em;
+    font-weight: 600;
+    color: var(--hijau);
+}
+.hero__ket {
+    max-width: 430px;
+    margin: 0;
+    font-size: .85rem;
+    line-height: 1.85;
+    color: var(--teks-redup);
+}
+
+/* Panel foto: penuh sampai tepi kanan, tepi kiri miring */
+.hero__foto {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1;
+    width: 58%;
+    margin: 0;
+    clip-path: polygon(15% 0, 100% 0, 100% 100%, 6% 100%);
+    filter: drop-shadow(-14px 0 0 #dcecdf);
+    /* Sudut transparan pada PNG menampilkan warna panel, bukan latar putih */
+    background: linear-gradient(160deg, #0b2f52 0%, #061a2e 100%);
+}
+.hero__foto img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 52% 28%;
+}
+/* Selubung gelap-biru agar tulisan gedung tetap terbaca dan foto menyatu dengan teks */
+.hero__foto::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+        radial-gradient(620px 320px at 100% 0%, rgba(23, 139, 88, .5), transparent 62%),
+        linear-gradient(112deg, rgba(6, 28, 54, .88) 0%, rgba(6, 28, 54, .42) 32%, rgba(6, 28, 54, .08) 60%),
+        linear-gradient(to top, rgba(4, 22, 42, .6) 0%, rgba(4, 22, 42, 0) 45%);
+}
+
+/* Gelombang hijau tipis di dasar hero, menimpa ujung bawah foto */
+.hero__gelombang {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    height: 82px;
+    background: linear-gradient(100deg, #1f6b4a 0%, #35855f 48%, #74b199 100%);
+    clip-path: polygon(0 100%, 0 66%, 20% 50%, 42% 64%, 64% 42%, 100% 70%, 100% 100%);
+    pointer-events: none;
+}
+
+/* ===== BAGIAN: Hero Beranda memakai template desain klien ===== */
+/* Rasio mengikuti gambar template (2136x856) agar foto, gelombang, dan
+   bar kontak di bagian bawah tetap sejajar. */
+.hero-beranda {
+    position: relative;
+    aspect-ratio: 2136 / 856;
+    overflow: hidden;
+    background: var(--putih) url('../images/hero-beranda.jpg') center top / 100% 100% no-repeat;
+}
+.hero-beranda__isi {
+    position: relative;
+    z-index: 1;
+    height: 100%;
+    padding: clamp(22px, 3.6vw, 72px) clamp(22px, 4.4vw, 88px) 0;
+}
+.hero-beranda__teks { width: min(41%, 720px); }
+
+/* Judul dan logo Polbeng berdampingan seperti pada desain referensi */
+.hero-beranda__kepala {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: clamp(12px, 1.6vw, 26px);
+}
+.hero-beranda__judul { min-width: 0; }
+.hero-beranda h1 {
+    margin: 0 0 4px;
+    font-size: clamp(2rem, 3.15vw, 3.5rem);
+    line-height: 1;
+    letter-spacing: .05em;
+    font-weight: 700;
+    color: var(--hijau-tua);
+}
+.hero-beranda h2 {
+    margin: 0;
+    font-size: clamp(.66rem, .85vw, .95rem);
+    line-height: 1.5;
+    letter-spacing: .1em;
+    font-weight: 600;
+    color: var(--hijau);
+}
+.hero-beranda__polbeng {
+    flex: 0 0 auto;
+    width: clamp(120px, 11vw, 210px);
+    height: auto;
+    margin-top: 2px;
+}
+.hero-beranda__ket {
+    max-width: 36vw;
+    margin: clamp(12px, 1.4vw, 22px) 0 0;
+    font-size: clamp(.72rem, .82vw, .9rem);
+    line-height: 1.75;
+    color: var(--teks-redup);
+}
+.hero-beranda__logo {
+    display: block;
+    width: clamp(170px, 16vw, 330px);
+    height: auto;
+    margin: clamp(14px, 1.7vw, 26px) auto 0;
+}
+
+/* Foto dan bar kontak hanya dipakai ketika template tidak tampil (layar kecil) */
+.hero-beranda__foto { display: none; }
+.hero-beranda__kontak { display: none; }
 
 /* ===== BAGIAN: Statistik ===== */
-.statistik__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.statistik__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
 .kartu-stat {
-    background: var(--hijau-kartu); color: var(--putih);
-    border-radius: 8px; padding: 24px 16px; text-align: center; box-shadow: var(--bayangan);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    background: var(--hijau-kartu);
+    color: var(--putih);
+    border-radius: 12px;
+    padding: 18px 20px;
+    box-shadow: var(--bayangan);
 }
-.kartu-stat h3 { font-size: 1.05rem; font-weight: 500; min-height: 3.2em; margin-bottom: 14px; }
-.kartu-stat p { margin: 14px 0 0; font-weight: 600; }
+.kartu-stat__teks { min-width: 0; }
+.kartu-stat h3 { font-size: .92rem; font-weight: 500; line-height: 1.45; margin: 0 0 2px; }
+.kartu-stat p { margin: 0; font-size: .72rem; opacity: .82; }
 .kartu-stat__angka {
     display: inline-flex; align-items: center; justify-content: center;
-    width: 84px; height: 84px; border-radius: 50%;
-    font-size: 1.9rem; font-weight: 700; color: var(--hijau-tua);
+    flex: 0 0 auto;
+    width: 62px; height: 62px; border-radius: 50%;
+    font-size: 1.4rem; font-weight: 700; color: var(--hijau-tua);
 }
 .kartu-stat__angka--putih { background: var(--putih); }
 .kartu-stat__angka--hijau { background: #cfeed9; }
@@ -64,16 +239,11 @@
     border-radius: 8px; overflow: hidden;
     box-shadow: 0 8px 24px rgba(0, 0, 0, .25);
 }
-.cek__label {
-    display: flex; align-items: center; padding: 0 22px;
-    color: var(--hijau); font-size: .85rem; font-weight: 500; white-space: nowrap;
-    border-right: 1px solid rgba(15, 138, 80, .25);
-}
 .cek__form select, .cek__form input {
     border: 0; background: transparent; font: inherit; font-size: .85rem;
     color: var(--hijau); padding: 16px 14px; min-width: 0;
 }
-.cek__form select { width: 130px; border-right: 1px solid rgba(15, 138, 80, .25); cursor: pointer; }
+.cek__form select { width: 160px; border-right: 1px solid rgba(15, 138, 80, .25); cursor: pointer; }
 .cek__form input { flex: 1; }
 .cek__form input::placeholder { color: var(--hijau); opacity: .75; }
 .cek__form select:focus, .cek__form input:focus { outline: 2px solid var(--hijau-terang); outline-offset: -2px; }
@@ -84,31 +254,85 @@
 }
 .cek__tombol:hover { background: var(--hijau-tua); }
 
-/* ===== BAGIAN: Hasil pencarian ===== */
-.hasil { padding-top: 32px; padding-bottom: 8px; }
-.tabel-bungkus { background: var(--putih); border-radius: var(--radius); box-shadow: var(--bayangan); overflow: hidden; }
-.tabel { width: 100%; border-collapse: collapse; font-size: .88rem; }
-.tabel th { background: var(--hijau-kartu); color: var(--putih); text-align: left; padding: 12px 14px; font-weight: 600; }
-.tabel td { padding: 12px 14px; border-top: 1px solid #e3ece7; vertical-align: top; }
-.tabel td small { display: block; color: var(--teks-redup); font-size: .75rem; }
-.lencana { display: inline-block; padding: 3px 12px; border-radius: 20px; font-size: .75rem; font-weight: 600; }
-.lencana--selesai { background: #cfeed9; color: var(--hijau-tua); }
-.lencana--belum { background: var(--merah-pucat); color: #a33a46; }
-.halaman { display: flex; justify-content: center; align-items: center; gap: 16px; margin-top: 16px; font-size: .85rem; }
-.halaman__tombol { padding: 6px 14px; border-radius: 20px; background: var(--hijau-terang); color: var(--putih); text-decoration: none; }
-.halaman__tombol--mati { background: #cfd8d3; }
-
 /* ===== BAGIAN: Galeri ===== */
 .galeri__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 28px; }
-.kartu-galeri { background: var(--putih); border-radius: var(--radius); overflow: hidden; box-shadow: var(--bayangan); }
-.kartu-galeri img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.kartu-galeri {
+    background: var(--putih); border-radius: var(--radius); overflow: hidden;
+    box-shadow: var(--bayangan);
+    transition: transform .22s ease, box-shadow .22s ease;
+}
+.kartu-galeri:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(15, 80, 50, .16); }
+
+/* Bingkai foto: satu foto terlihat penuh, sisanya bisa digeser */
+.kartu-galeri__foto {
+    position: relative;
+    overflow: hidden;
+    background: var(--hijau-pucat);
+    aspect-ratio: 4 / 3;
+}
+.kartu-galeri__jalur {
+    display: flex;
+    height: 100%;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-behavior: smooth;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+}
+.kartu-galeri__jalur::-webkit-scrollbar { display: none; }
+.kartu-galeri__jalur:focus-visible { outline: 2px solid var(--hijau-terang); outline-offset: -2px; }
+.kartu-galeri__panel {
+    flex: 0 0 100%;
+    width: 100%;
+    height: 100%;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    display: block;
+}
+.kartu-galeri__panel img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform .35s ease;
+}
+.kartu-galeri:hover .kartu-galeri__panel img { transform: scale(1.04); }
+.kartu-galeri__kosong {
+    display: flex; align-items: center; justify-content: center;
+    height: 100%; color: var(--teks-redup); font-size: .8rem;
+}
+
+/* Panah kiri/kanan di atas foto */
+.kartu-galeri__panah {
+    position: absolute; top: 50%; transform: translateY(-50%); z-index: 2;
+    width: 30px; height: 30px; border: 0; border-radius: 50%;
+    background: rgba(10, 50, 32, .6); color: var(--putih);
+    font-size: 1.3rem; line-height: 1; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background .2s, opacity .2s;
+}
+.kartu-galeri__panah:hover { background: rgba(10, 50, 32, .85); }
+.kartu-galeri__panah:disabled { opacity: 0; pointer-events: none; }
+.kartu-galeri__panah--kiri { left: 8px; }
+.kartu-galeri__panah--kanan { right: 8px; }
+
+/* Penghitung foto, mis. 1/3 */
+.kartu-galeri__hitung {
+    position: absolute; right: 10px; bottom: 10px; z-index: 2;
+    padding: 2px 9px; border-radius: 999px;
+    background: rgba(10, 50, 32, .65); color: var(--putih);
+    font-size: .7rem; font-weight: 600; letter-spacing: .02em;
+}
+
 .kartu-galeri__isi { padding: 12px 14px 16px; font-size: .78rem; }
 .kartu-galeri__isi h3 { font-size: .85rem; margin-bottom: 6px; }
 .kartu-galeri__nama { color: var(--hijau); margin-bottom: 4px; }
 .kartu-galeri__info { margin: 0; font-weight: 500; }
+/* Tombol menuju halaman Galeri Kompensasi lengkap */
+.galeri__kaki { display: flex; justify-content: center; margin-top: 28px; }
 
 /* ===== BAGIAN: Lokasi kompen (carousel) ===== */
-.lokasi__kepala { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 24px; }
+.lokasi__kepala { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 24px; }
+.lokasi__ket { margin: 4px 0 0; font-size: .84rem; color: var(--teks-redup); }
 .carousel { position: relative; }
 .carousel__jalur {
     display: flex; gap: 20px; overflow-x: auto;
@@ -121,22 +345,24 @@
     width: 38px; height: 38px; border: 0; border-radius: 50%;
     background: var(--hijau-terang); color: var(--putih);
     font-size: 1.6rem; line-height: 1; cursor: pointer; box-shadow: var(--bayangan);
+    transition: background .2s, transform .2s;
 }
+.carousel__panah:hover { background: var(--hijau-tua); }
 .carousel__panah--kiri { left: -14px; }
 .carousel__panah--kanan { right: -14px; }
 
 .kartu-lokasi {
-    flex: 0 0 min(300px, 82%);
+    flex: 0 0 min(320px, 84%);
     scroll-snap-align: start;
-    min-height: 280px; border-radius: var(--radius); overflow: hidden;
+    min-height: 320px; border-radius: var(--radius); overflow: hidden;
     background-size: cover; background-position: center; color: var(--putih);
     box-shadow: var(--bayangan);
 }
 .kartu-lokasi--tanpa-foto { background: linear-gradient(135deg, #2f7a5a, #6aa892); }
 .kartu-lokasi__lapisan {
     display: flex; flex-direction: column; justify-content: space-between;
-    min-height: 280px; padding: 14px;
-    background: linear-gradient(to top, rgba(10, 50, 32, .88) 25%, rgba(10, 50, 32, .15) 100%);
+    min-height: 320px; padding: 14px;
+    background: linear-gradient(to top, rgba(10, 50, 32, .94) 45%, rgba(10, 50, 32, .25) 100%);
 }
 .status { align-self: flex-start; font-size: .75rem; font-weight: 600; padding: 3px 10px; border-radius: 20px; background: rgba(255, 255, 255, .9); }
 .status::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
@@ -144,8 +370,20 @@
 .status--ada::before { background: var(--hijau-terang); }
 .status--penuh { color: #7a3a3a; }
 .status--penuh::before { background: #c0504d; }
-.kartu-lokasi h3 { font-size: 1rem; margin-bottom: 6px; }
-.kartu-lokasi ul { margin: 0 0 12px; padding-left: 18px; font-size: .78rem; }
+.kartu-lokasi h3 { font-size: 1.02rem; margin-bottom: 4px; }
+.kartu-lokasi__deskripsi { margin: 0 0 8px; font-size: .78rem; line-height: 1.55; opacity: .92; }
+.kartu-lokasi ul { margin: 0 0 10px; padding-left: 18px; font-size: .78rem; line-height: 1.6; }
+.kartu-lokasi__meta { display: flex; flex-direction: column; gap: 2px; margin: 0 0 12px; font-size: .75rem; opacity: .9; }
+
+/* ===== BAGIAN: Ajakan ke Tentang SIPKOM ===== */
+.ajakan { padding: 40px 0; }
+.ajakan__isi {
+    display: flex; align-items: center; justify-content: space-between; gap: 20px;
+    padding: 26px 28px; border-radius: var(--radius);
+    background: var(--hijau-pucat); border: 1px solid #cfe6da;
+}
+.ajakan__isi h2 { margin: 0 0 4px; font-size: 1.15rem; color: var(--hijau-tua); }
+.ajakan__isi p { margin: 0; font-size: .86rem; color: var(--teks-redup); }
 
 /* ===== BAGIAN: Konsultasi ===== */
 .konsultasi {
@@ -189,11 +427,103 @@
 .notif--sukses { background: #cfeed9; color: var(--hijau-tua); padding: 10px 14px; border-radius: 6px; font-size: .85rem; margin-bottom: 12px; }
 .galat { display: block; margin: -6px 0 10px; color: #b3343f; font-size: .78rem; }
 
+/* ===== BAGIAN: Hero Beranda di tablet dan HP ===== */
+/* Template latar penuh dipakai di desktop. Di layar kecil, susunan dibuat
+   bertumpuk: teks, logo besar, foto, lalu bar kontak. */
+@media (max-width: 1279px) {
+    .hero-beranda {
+        aspect-ratio: auto;
+        background: linear-gradient(180deg, #f2fbf6 0%, #ffffff 70%);
+    }
+    .hero-beranda__isi { height: auto; padding: 28px 20px 24px; }
+    .hero-beranda__teks { width: 100%; max-width: 620px; margin: 0 auto; }
+    .hero-beranda__kepala { align-items: flex-start; gap: 14px; }
+    .hero-beranda h1 { font-size: clamp(2rem, 7vw, 2.7rem); }
+    .hero-beranda h2 { font-size: clamp(.66rem, 1.5vw, .82rem); letter-spacing: .08em; }
+    .hero-beranda__polbeng { width: clamp(104px, 18vw, 150px); }
+    .hero-beranda__ket { max-width: none; font-size: clamp(.8rem, 1.7vw, .92rem); line-height: 1.7; }
+
+    /* Logo besar tidak perlu di layar kecil: logo sudah ada di header. */
+    .hero-beranda__logo { display: none; }
+
+    .hero-beranda__foto {
+        display: block;
+        position: relative;
+        height: clamp(220px, 42vw, 320px);
+        margin: 0;
+        background: linear-gradient(160deg, #0b2f52 0%, #061a2e 100%);
+        clip-path: polygon(0 8%, 100% 0, 100% 100%, 0 100%);
+        overflow: hidden;
+    }
+    .hero-beranda__foto img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 28%; }
+    .hero-beranda__foto::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(115deg, rgba(6, 28, 54, .6) 0%, rgba(6, 28, 54, .12) 55%, rgba(6, 28, 54, .25) 100%);
+    }
+
+    .hero-beranda__kontak {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 10px 18px;
+        padding: 14px 20px 16px;
+        background: #5e8475;
+        color: var(--putih);
+        font-size: .78rem;
+    }
+    .hero-beranda__web { display: inline-flex; align-items: center; gap: 8px; color: var(--putih); text-decoration: none; }
+    .hero-beranda__web svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+    .hero-beranda__pisah { width: 1px; height: 22px; background: rgba(255, 255, 255, .6); }
+    .hero-beranda__sosial { display: inline-flex; align-items: center; gap: 8px; }
+    .hero-beranda__ikon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        background: var(--putih);
+        color: #5e8475;
+    }
+    .hero-beranda__ikon svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+}
+
+@media (max-width: 640px) {
+    .hero-beranda__isi { padding: 22px 18px 20px; }
+    .hero-beranda__kepala { gap: 10px; }
+    .hero-beranda h1 { font-size: 2rem; }
+    .hero-beranda h2 { font-size: .62rem; }
+    .hero-beranda__polbeng { width: 96px; margin-top: 3px; }
+    .hero-beranda__ket { margin-top: 12px; font-size: .8rem; line-height: 1.65; }
+    .hero-beranda__foto { height: 200px; }
+    .hero-beranda__kontak { gap: 8px 12px; font-size: .72rem; }
+    .hero-beranda__pisah { display: none; }
+}
+
 /* ===== BAGIAN: Tablet (<= 992px) ===== */
 @media (max-width: 992px) {
-    .hero__isi { grid-template-columns: 1fr; }
-    .hero__gambar { order: -1; }                 /* foto di atas teks */
-    .hero__gambar img { border-radius: 0 0 0 48px; max-height: 320px; margin: 0 auto; }
+    /* Foto turun ke bawah teks, tepi atas dibuat miring */
+    .hero { min-height: 0; }
+    .hero__isi { display: block; min-height: 0; padding-top: 40px; padding-bottom: 34px; }
+    .hero__teks { max-width: 640px; }
+    .hero__ket { max-width: none; }
+    .hero__gelombang { display: none; }
+    .hero__ilustrasi { width: 132px; margin-top: 18px; }
+    .hero__foto {
+        position: relative;
+        top: auto;
+        right: auto;
+        bottom: auto;
+        width: 100%;
+        height: 320px;
+        clip-path: polygon(0 10%, 100% 0, 100% 100%, 0 100%);
+        filter: none;
+    }
+    .hero__foto img { object-position: 50% 30%; }
+
     .galeri__grid { grid-template-columns: repeat(2, 1fr); }
     .konsultasi__isi { grid-template-columns: 1fr; }
     .konsultasi__form { max-width: none; justify-self: stretch; }
@@ -205,28 +535,55 @@
 @media (max-width: 640px) {
     .bagian { padding: 40px 0; }
     .judul, .cek h2 { font-size: 1.4rem; }
-    .hero__teks h1 { font-size: 1.8rem; }
-    .hero__teks p { text-align: left; }
+    .hero__isi { padding-top: 30px; padding-bottom: 28px; }
+    .hero__eyebrow { margin-bottom: 14px; }
+    .hero__eyebrow-logo { width: 64px; }
+    .hero__teks h1 { font-size: 2.6rem; }
+    .hero__teks h2 { font-size: .74rem; letter-spacing: .08em; }
+    .hero__ket { font-size: .82rem; line-height: 1.75; }
+    .hero__foto { height: 230px; clip-path: polygon(0 12%, 100% 0, 100% 100%, 0 100%); }
     .statistik__grid { grid-template-columns: 1fr; gap: 16px; }
     .kartu-stat h3 { min-height: 0; }
     .galeri__grid { grid-template-columns: 1fr; }
     .konsultasi__teks h2 { font-size: 1.3rem; }
 
-    /* Formulir cek jam: ditumpuk ke bawah; label "Nama Mahasiswa" disembunyikan */
+    /* Formulir cek jam: ditumpuk ke bawah */
     .cek { min-height: 0; padding: 48px 0; }
     .cek__form { flex-direction: column; }
-    .cek__label { display: none; }
     .cek__form select { width: 100%; border-right: 0; border-bottom: 1px solid rgba(15, 138, 80, .25); }
     .cek__tombol { padding: 14px; font-size: 1.05rem; }
     .konsultasi { padding: 48px 0; }
     .konsultasi__form { padding: 24px 18px 20px; }
 
-    /* Tabel hasil berubah menjadi kartu per mahasiswa */
-    .tabel thead { display: none; }
-    .tabel, .tabel tbody, .tabel tr, .tabel td { display: block; width: 100%; }
-    .tabel tr { padding: 10px 0; border-top: 1px solid #e3ece7; }
-    .tabel tr:first-child { border-top: 0; }
-    .tabel td { border: 0; padding: 4px 14px; display: flex; justify-content: space-between; gap: 12px; }
-    .tabel td::before { content: attr(data-label); font-weight: 600; color: var(--teks-redup); }
-    .tabel td[data-label="Nama"] strong, .tabel td[data-label="Nama"] small { text-align: right; }
+    /* Lokasi: judul dan tombol ditumpuk agar tidak berdesakan */
+    .lokasi__kepala { flex-direction: column; align-items: stretch; }
+    .lokasi__kepala .btn { align-self: flex-start; }
+    .kartu-lokasi { flex-basis: min(280px, 86%); min-height: 300px; }
+    .kartu-lokasi__lapisan { min-height: 300px; }
+    .carousel__panah { width: 34px; height: 34px; font-size: 1.4rem; }
+
+    /* Ajakan ke Tentang SIPKOM ditumpuk */
+    .ajakan__isi { flex-direction: column; align-items: flex-start; padding: 20px; }
+    .ajakan__isi .btn { width: 100%; }
+}
+
+/* Layar sangat sempit: baris institusi dibuat turun baris bila perlu */
+@media (max-width: 480px) {
+    .hero__eyebrow {
+        flex-wrap: wrap;
+        row-gap: 8px;
+        font-size: .62rem;
+        letter-spacing: .12em;
+    }
+    .hero__eyebrow-logo { width: 56px; }
+    .hero__eyebrow::after { display: none; }
+}
+
+/* Animasi hanya untuk pengguna yang tidak meminta gerak dikurangi */
+@media (prefers-reduced-motion: reduce) {
+    .carousel__jalur { scroll-behavior: auto; }
+    .kartu-galeri, .kartu-galeri__panel img, .kartu-galeri__panah, .carousel__panah { transition: none; }
+    .kartu-galeri:hover { transform: none; }
+    .kartu-galeri:hover .kartu-galeri__panel img { transform: none; }
+    .kartu-galeri__jalur { scroll-behavior: auto; }
 }

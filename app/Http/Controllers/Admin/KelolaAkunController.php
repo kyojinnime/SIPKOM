@@ -2,16 +2,17 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Models\Periode;
 use App\Http\Controllers\Controller;
 use App\Models\DosenWali;
 use App\Models\Pengawas;
+use App\Models\Periode;
 use App\Models\User;
+use App\Services\PenugasanAkun;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
 
 class KelolaAkunController extends Controller
 {
@@ -23,7 +24,7 @@ class KelolaAkunController extends Controller
     {
         // withCount: jumlah penugasan kelas / ruang per orang dalam satu query, bukan satu query per baris
         $dosen = DosenWali::with('user')->withCount($this->hitungArg('dosen'))->orderBy('nama_dosen')->get();
-                // Hasil query disimpan ke $pengawas agar ikut terkirim lewat compact() ke view
+        // Hasil query disimpan ke $pengawas agar ikut terkirim lewat compact() ke view
         $pengawas = Pengawas::with('user')->withCount($this->hitungArg('pengawas'))->orderBy('nama_pengawas')->get();
 
         return view('admin.kelola-akun', compact('dosen', 'pengawas'));
@@ -35,7 +36,7 @@ class KelolaAkunController extends Controller
         return match ($tipe) {
             'dosen' => ['model' => DosenWali::class, 'kolomNama' => 'nama_dosen', 'role' => 'dosen_wali'],
             'pengawas' => ['model' => Pengawas::class,  'kolomNama' => 'nama_pengawas', 'role' => 'pengawas'],
-            default    => abort(404),
+            default => abort(404),
         };
     }
 
@@ -48,8 +49,10 @@ class KelolaAkunController extends Controller
     {
         if ($tipe === 'dosen') {
             $idAktif = Periode::yangAktif()?->id;
-            return ['penugasan' => fn($q) => $q->where('periode_id', $idAktif)];
+
+            return ['penugasan' => fn ($q) => $q->where('periode_id', $idAktif)];
         }
+
         return ['ruang', 'ruangKedua'];
     }
 
@@ -57,30 +60,42 @@ class KelolaAkunController extends Controller
      * [BARU] Aturan validasi popup. $userId diisi saat ubah agar email milik sendiri tidak dianggap bentrok.
      * Email = username (kolom username maksimal 50), jadi keduanya harus unik.
      */
-    private function aturan(?int $userId = null): array
+    private function aturan(string $tipe, ?int $userId = null, ?int $itemId = null): array
     {
-        return [
-            'nama'  => ['required', 'string', 'max:100'],
+        $aturan = [
+            'nama' => ['required', 'string', 'max:100'],
             'email' => [
                 'required',
                 'email:rfc',
                 'max:50',
                 Rule::unique('users', 'email')->ignore($userId),
-                Rule::unique('users', 'username')->ignore($userId)
+                Rule::unique('users', 'username')->ignore($userId),
             ],
+            // NIP hanya diisi admin. NIP adalah identitas orang, jadi tidak boleh dipakai dua akun
+            // pada jenis yang sama. Satu orang yang memegang dua peran (dosen + pengawas) tetap
+            // memerlukan dua akun karena peran hanya satu per akun.
+            'nip' => ['nullable', 'digits_between:8,30'],
         ];
+
+        $aturan['nip'][] = $tipe === 'dosen'
+            ? Rule::unique('dosen_wali', 'nip')->ignore($itemId)
+            : Rule::unique('pengawas', 'nip')->ignore($itemId);
+
+        return $aturan;
     }
 
     /** [BARU] Pesan error berbahasa Indonesia. */
     private function pesan(): array
     {
         return [
-            'nama.required'  => 'Nama wajib diisi.',
-            'nama.max'       => 'Nama maksimal 100 karakter.',
+            'nama.required' => 'Nama wajib diisi.',
+            'nama.max' => 'Nama maksimal 100 karakter.',
             'email.required' => 'Email wajib diisi.',
-            'email.email'    => 'Format email tidak valid.',
-            'email.max'      => 'Email maksimal 50 karakter.',
-            'email.unique'   => 'Email sudah dipakai akun lain.',
+            'email.email' => 'Format email tidak valid.',
+            'email.max' => 'Email maksimal 50 karakter.',
+            'email.unique' => 'Email sudah dipakai akun lain.',
+            'nip.digits_between' => 'NIP harus 8 sampai 30 digit angka.',
+            'nip.unique' => 'NIP ini sudah dipakai akun lain pada jenis akun yang sama.',
         ];
     }
 
@@ -88,31 +103,32 @@ class KelolaAkunController extends Controller
     public function simpan(Request $request, string $tipe): JsonResponse
     {
         $p = $this->profil($tipe);
-        $valid = $request->validate($this->aturan(), $this->pesan());
+        $valid = $request->validate($this->aturan($tipe), $this->pesan());
 
         $item = DB::transaction(function () use ($valid, $p) {
             // Akun login: username = email, password awal dari config, wajib ganti saat login pertama
             $user = User::create([
-                'name'                 => $valid['nama'],
-                'username'             => $valid['email'],
-                'email'                => $valid['email'],
-                'password'             => config('sipkom.password_awal'), // di-hash otomatis oleh cast 'hashed'
-                'role'                 => $p['role'],
-                'is_active'            => true,
+                'name' => $valid['nama'],
+                'username' => $valid['email'],
+                'email' => $valid['email'],
+                'password' => config('sipkom.password_awal'), // di-hash otomatis oleh cast 'hashed'
+                'role' => $p['role'],
+                'is_active' => true,
                 'must_change_password' => true,
             ]);
 
-            // Profil terhubung ke akun tadi; data lain diisi pemilik akun lewat halaman profil nanti
+            // Profil terhubung ke akun tadi; NIP diisi admin di sini
             return $p['model']::create([
-                'user_id'        => $user->id,
-                $p['kolomNama']  => $valid['nama'],
+                'user_id' => $user->id,
+                $p['kolomNama'] => $valid['nama'],
+                'nip' => $valid['nip'] ?? null,
             ]);
         });
 
         return $this->balasan(
             $tipe,
             $item,
-            "{$valid['nama']} ditambahkan. Password awal: " . config('sipkom.password_awal'),
+            "{$valid['nama']} ditambahkan. Password awal: ".config('sipkom.password_awal'),
             201
         );
     }
@@ -122,15 +138,18 @@ class KelolaAkunController extends Controller
     {
         $p = $this->profil($tipe);
         $item = $p['model']::with('user')->findOrFail($id);
-        $valid = $request->validate($this->aturan($item->user_id), $this->pesan());
+        $valid = $request->validate($this->aturan($tipe, $item->user_id, $item->id), $this->pesan());
 
         DB::transaction(function () use ($valid, $item, $p) {
             $item->user->update([
-                'name'     => $valid['nama'],
+                'name' => $valid['nama'],
                 'username' => $valid['email'],
-                'email'    => $valid['email'],
+                'email' => $valid['email'],
             ]);
-            $item->update([$p['kolomNama'] => $valid['nama']]);
+            $item->update([
+                $p['kolomNama'] => $valid['nama'],
+                'nip' => $valid['nip'] ?? null,
+            ]);
         });
 
         return $this->balasan($tipe, $item, 'Data akun diperbarui.');
@@ -143,19 +162,39 @@ class KelolaAkunController extends Controller
         $item = $p['model']::with('user')->findOrFail($id);
 
         // Balik status akun
-        $item->user->update(['is_active' => !$item->user->is_active]);
+        $item->user->update(['is_active' => ! $item->user->is_active]);
+        $aktifSekarang = $item->user->is_active;
 
-        $pesan = $item->user->is_active ? 'Akun diaktifkan kembali.' : 'Akun dinonaktifkan.';
+        // Dosen wali: kelas pada periode aktif dilepas saat nonaktif dan dipulihkan saat aktif lagi.
+        // Dengan begitu kelas tidak "tersandera" akun nonaktif dan muncul di dashboard admin.
+        $jumlahPenugasan = 0;
+        $dipulihkan = 0;
+        if ($tipe === 'dosen') {
+            if ($aktifSekarang) {
+                $dipulihkan = PenugasanAkun::pulihkan($item);
+            } else {
+                $jumlahPenugasan = PenugasanAkun::lepas($item);
+            }
+        }
 
-        // Peringatan: yang dinonaktifkan masih memegang kelas / ruang, perlu pengganti
-        // Dosen: hitung penugasan di periode aktif; pengawas: semua ruangnya
-        $jumlah = $tipe === 'dosen'
-            ? $item->penugasan()->where('periode_id', Periode::yangAktif()?->id)->count()
-            : $item->ruang()->count() + $item->ruangKedua()->count();
-        if (!$item->user->is_active && $jumlah > 0) {
-            $pesan .= $tipe === 'dosen'
-                ? " Masih memegang {$jumlah} kelas, tetapkan dosen wali pengganti."
-                : " Masih mengawasi {$jumlah} ruang, tetapkan pengawas pengganti.";
+        $pesan = $aktifSekarang
+            ? 'Akun diaktifkan kembali.'
+            : 'Akun dinonaktifkan.';
+
+        if ($tipe === 'dosen') {
+            if (! $aktifSekarang && $jumlahPenugasan > 0) {
+                $pesan .= " {$jumlahPenugasan} kelas dilepas dan kini tampil sebagai belum ada dosen wali. Tetapkan penggantinya di Kelola Kelas.";
+            } elseif ($aktifSekarang && $dipulihkan > 0) {
+                $pesan .= " {$dipulihkan} kelas yang masih kosong dikembalikan kepadanya.";
+            } elseif ($aktifSekarang) {
+                $pesan .= ' Kelas yang sudah punya dosen wali lain tidak diambil kembali.';
+            }
+        } else {
+            // Pengawas tidak punya penugasan periode; ruangnya tetap tercatat dan bisa dipindahkan admin
+            $jumlah = $item->ruang()->count() + $item->ruangKedua()->count();
+            if (! $aktifSekarang && $jumlah > 0) {
+                $pesan .= " Masih mengawasi {$jumlah} ruang, tetapkan pengawas pengganti.";
+            }
         }
 
         return $this->balasan($tipe, $item, $pesan);
@@ -168,12 +207,12 @@ class KelolaAkunController extends Controller
         $item = $p['model']::with('user')->findOrFail($id);
 
         $item->user->update([
-            'password'             => config('sipkom.password_awal'), // di-hash otomatis oleh cast 'hashed'
+            'password' => config('sipkom.password_awal'), // di-hash otomatis oleh cast 'hashed'
             'must_change_password' => true,
         ]);
 
         return response()->json([
-            'pesan' => 'Password ' . $item->{$p['kolomNama']} . ' direset ke password awal: ' . config('sipkom.password_awal'),
+            'pesan' => 'Password '.$item->{$p['kolomNama']}.' direset ke password awal: '.config('sipkom.password_awal'),
         ]);
     }
 
@@ -214,8 +253,8 @@ class KelolaAkunController extends Controller
 
         return response()->json([
             'pesan' => $pesan,
-            'id'    => $item->id,
-            'html'  => view('admin.partials.baris-akun', ['tipe' => $tipe, 'item' => $item])->render(),
+            'id' => $item->id,
+            'html' => view('admin.partials.baris-akun', ['tipe' => $tipe, 'item' => $item])->render(),
         ], $status);
     }
 }

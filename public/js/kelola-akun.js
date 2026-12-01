@@ -143,6 +143,7 @@
         if (mode === 'ubah' && baris) {
             form.elements['nama'].value = baris.getAttribute('data-nama') || '';
             form.elements['email'].value = baris.getAttribute('data-email') || '';
+            form.elements['nip'].value = baris.getAttribute('data-nip') || '';
         }
 
         modal.showModal();

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\JumlahKompen;
 use App\Models\Kompen;
 use App\Models\Mahasiswa;
+use Illuminate\Support\Collection;
 
 /**
  * Satu-satunya tempat menghitung jam wajib, jam terlaksana, sisa, dan status kompensasi.
@@ -18,18 +19,22 @@ class KompenHitung
 {
     // Kode status yang dipakai di seluruh aplikasi
     public const BELUM_MULAI = 'belum_mulai';
-    public const BERJALAN    = 'berjalan';
-    public const SELESAI     = 'selesai';
-    public const DIBATALKAN  = 'dibatalkan';
-    public const TIDAK_ADA   = 'tidak_ada';
+
+    public const BERJALAN = 'berjalan';
+
+    public const SELESAI = 'selesai';
+
+    public const DIBATALKAN = 'dibatalkan';
+
+    public const TIDAK_ADA = 'tidak_ada';
 
     // Teks untuk lencana di tampilan
     private const LABEL = [
         self::BELUM_MULAI => 'Belum Mulai',
-        self::BERJALAN    => 'Berjalan',
-        self::SELESAI     => 'Selesai',
-        self::DIBATALKAN  => 'Dibatalkan',
-        self::TIDAK_ADA   => 'Tidak ada kewajiban',
+        self::BERJALAN => 'Berjalan',
+        self::SELESAI => 'Selesai',
+        self::DIBATALKAN => 'Dibatalkan',
+        self::TIDAK_ADA => 'Tidak ada kewajiban',
     ];
 
     /** Teks tampilan untuk satu kode status. */
@@ -41,10 +46,10 @@ class KompenHitung
     /**
      * Menentukan status dari angka. Fungsi murni (tanpa database) agar mudah diuji.
      *
-     * @param int $wajib             total jam wajib dari baris yang tidak dibatalkan
-     * @param int $terlaksana        total jam terlaksana
-     * @param int $barisAktif        jumlah baris jumlah_kompen yang tidak dibatalkan
-     * @param int $barisDibatalkan   jumlah baris jumlah_kompen yang dibatalkan
+     * @param  int  $wajib  total jam wajib dari baris yang tidak dibatalkan
+     * @param  int  $terlaksana  total jam terlaksana
+     * @param  int  $barisAktif  jumlah baris jumlah_kompen yang tidak dibatalkan
+     * @param  int  $barisDibatalkan  jumlah baris jumlah_kompen yang dibatalkan
      */
     public static function tentukanStatus(int $wajib, int $terlaksana, int $barisAktif, int $barisDibatalkan): string
     {
@@ -84,8 +89,8 @@ class KompenHitung
      * Hasil: array berkunci id mahasiswa, tiap isinya:
      *   wajib, wajib_periode, terlaksana, sisa, status, label
      *
-     * @param int[]    $mahasiswaIds
-     * @param int|null $periodeId  bila diisi, wajib_periode = jam wajib pada periode itu saja
+     * @param  int[]  $mahasiswaIds
+     * @param  int|null  $periodeId  bila diisi, wajib_periode = jam wajib pada periode itu saja
      */
     public static function ringkasanBanyak(array $mahasiswaIds, ?int $periodeId = null): array
     {
@@ -108,32 +113,37 @@ class KompenHitung
             ->get()
             ->keyBy('mahasiswa_id');
 
-        // Query 2: jam terlaksana per mahasiswa (selesai + tervalidasi, soft delete otomatis dikecualikan)
+        // Query 2: jam terlaksana per mahasiswa (selesai + tervalidasi, soft delete otomatis dikecualikan).
+        // Realisasi sebelum baris kewajiban diaktifkan kembali (mulai_dihitung_id) tidak dihitung.
         $terlaksana = Kompen::tervalidasi()
-            ->whereIn('mahasiswa_id', $mahasiswaIds)
-            ->selectRaw('mahasiswa_id, SUM(jumlah_jam_pelaksanaan) AS jam')
-            ->groupBy('mahasiswa_id')
-            ->pluck('jam', 'mahasiswa_id');
+            ->join('jumlah_kompen', 'jumlah_kompen.id', '=', 'kompen.jumlah_kompen_id')
+            ->whereIn('kompen.mahasiswa_id', $mahasiswaIds)
+            ->where(fn ($q) => $q
+                ->whereNull('jumlah_kompen.mulai_dihitung_id')
+                ->orWhereColumn('kompen.id', '>', 'jumlah_kompen.mulai_dihitung_id'))
+            ->selectRaw('kompen.mahasiswa_id, SUM(kompen.jumlah_jam_pelaksanaan) AS jam')
+            ->groupBy('kompen.mahasiswa_id')
+            ->pluck('jam', 'kompen.mahasiswa_id');
 
         // Susun hasil; mahasiswa tanpa data mendapat nilai 0 dan status "tidak ada"
         $hasil = [];
         foreach ($mahasiswaIds as $id) {
             $w = $wajib->get($id);
 
-            $jamWajib   = (int) ($w->wajib ?? 0);
+            $jamWajib = (int) ($w->wajib ?? 0);
             $jamPeriode = (int) ($w->wajib_periode ?? 0);
             $jamLaksana = (int) ($terlaksana[$id] ?? 0);
-            $status     = self::tentukanStatus(
+            $status = self::tentukanStatus(
                 $jamWajib, $jamLaksana, (int) ($w->baris_aktif ?? 0), (int) ($w->baris_batal ?? 0)
             );
 
             $hasil[$id] = [
-                'wajib'         => $jamWajib,
+                'wajib' => $jamWajib,
                 'wajib_periode' => $jamPeriode,
-                'terlaksana'    => $jamLaksana,
-                'sisa'          => max(0, $jamWajib - $jamLaksana),
-                'status'        => $status,
-                'label'         => self::label($status),
+                'terlaksana' => $jamLaksana,
+                'sisa' => max(0, $jamWajib - $jamLaksana),
+                'status' => $status,
+                'label' => self::label($status),
             ];
         }
 
@@ -146,6 +156,32 @@ class KompenHitung
         $id = $mahasiswa instanceof Mahasiswa ? $mahasiswa->id : $mahasiswa;
 
         return self::ringkasanBanyak([$id], $periodeId)[$id];
+    }
+
+    /**
+     * Jam terlaksana per baris kewajiban, satu query.
+     * Menghormati mulai_dihitung_id: realisasi sebelum baris diaktifkan kembali tidak ikut.
+     *
+     * @param  int[]  $mahasiswaIds
+     * @return Collection<int, int> jumlah_kompen_id => jam
+     */
+    public static function terlaksanaPerKewajiban(array $mahasiswaIds)
+    {
+        $mahasiswaIds = array_values(array_unique(array_map('intval', $mahasiswaIds)));
+        if (empty($mahasiswaIds)) {
+            return collect();
+        }
+
+        return Kompen::tervalidasi()
+            ->join('jumlah_kompen', 'jumlah_kompen.id', '=', 'kompen.jumlah_kompen_id')
+            ->whereIn('kompen.mahasiswa_id', $mahasiswaIds)
+            ->where(fn ($q) => $q
+                ->whereNull('jumlah_kompen.mulai_dihitung_id')
+                ->orWhereColumn('kompen.id', '>', 'jumlah_kompen.mulai_dihitung_id'))
+            ->selectRaw('kompen.jumlah_kompen_id, SUM(kompen.jumlah_jam_pelaksanaan) AS jam')
+            ->groupBy('kompen.jumlah_kompen_id')
+            ->pluck('jam', 'kompen.jumlah_kompen_id')
+            ->map(fn ($jam) => (int) $jam);
     }
 
     /**

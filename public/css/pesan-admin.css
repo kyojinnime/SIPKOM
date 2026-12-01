@@ -1,0 +1,46 @@
+/* =====================================================================
+   pesan-admin.css - kotak masuk pesan konsultasi (admin)
+   Melengkapi .kelola-kepala, .panel, .tab, dan .status-akun dari kelola-akun.css.
+   ===================================================================== */
+
+.pesan-daftar { list-style: none; margin: 0; padding: 0; }
+
+.pesan-baris {
+    padding: 16px 8px;
+    border-bottom: 1px solid #eef3f0;
+    border-radius: 12px;
+    transition: background .15s;
+}
+.pesan-baris:last-child { border-bottom: 0; }
+.pesan-baris:hover { background: #f7fbf9; }
+
+/* Pesan yang belum dibaca: latar lembut dan garis kiri */
+.pesan-baris--baru { background: #f3fbf6; box-shadow: inset 3px 0 0 var(--hijau-terang); }
+
+.pesan-kepala { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pesan-titik {
+    width: 9px; height: 9px; flex: 0 0 9px; border-radius: 50%;
+    background: transparent;
+}
+.pesan-baris--baru .pesan-titik { background: var(--hijau-terang); }
+
+.pesan-email { font-weight: 600; color: var(--hijau-tua); text-decoration: none; word-break: break-all; }
+.pesan-email:hover { text-decoration: underline; }
+.pesan-waktu { margin-left: auto; font-size: .76rem; color: var(--teks-redup); }
+
+.pesan-isi {
+    margin: 10px 0 12px;
+    font-size: .88rem;
+    line-height: 1.7;
+    white-space: pre-line;   /* pertanyaan dari formulir boleh berbaris */
+    color: var(--teks);
+}
+
+.pesan-kaki { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pesan-balas { font-size: .8rem; font-weight: 500; color: var(--hijau); text-decoration: none; }
+.pesan-balas:hover { text-decoration: underline; }
+
+@media (max-width: 720px) {
+    .pesan-waktu { width: 100%; margin-left: 19px; }
+    .pesan-kaki .btn { flex: 1; }
+}

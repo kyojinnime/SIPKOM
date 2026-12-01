@@ -64,22 +64,17 @@ class ProfilController extends Controller
 
             $user->save();
 
-            // Profil per peran ikut diperbarui dalam transaksi yang sama
+            // Profil per peran ikut diperbarui dalam transaksi yang sama.
+            // NIP tidak diubah di sini: hanya admin lewat Kelola Akun.
             if ($user->role === 'dosen_wali') {
                 $profil = DosenWali::where('user_id', $user->id)->first();
                 if ($profil) {
-                    $profil->update([
-                        'nama_dosen' => $user->name,
-                        'nip'        => $data['nip'] ?? null,
-                    ]);
+                    $profil->update(['nama_dosen' => $user->name]);
                 }
             } elseif ($user->role === 'pengawas') {
                 $profil = Pengawas::where('user_id', $user->id)->first();
                 if ($profil) {
-                    $profil->update([
-                        'nama_pengawas' => $user->name,
-                        'nip'           => $data['nip'] ?? null,
-                    ]);
+                    $profil->update(['nama_pengawas' => $user->name]);
                 }
             }
 

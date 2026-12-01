@@ -2,21 +2,19 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
+/**
+ * Seeder aplikasi: akun admin awal dan data master dari Update SIPKOM.xlsx.
+ * Data contoh lama (dosen/pengawas/ruang dummy) sudah dihapus dan diganti DataMasterSeeder.
+ */
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
-    /**
-     * Seed the application's database.
-     */
-    // Fungsi: menjalankan seeder data contoh SIPKOM
     public function run(): void
     {
-        // [UBAH] mengganti isi bawaan dengan pemanggilan seeder SIPKOM
-        $this->call(SipkomSeeder::class);
+        $this->call([
+            AdminSeeder::class,
+            DataMasterSeeder::class,
+        ]);
     }
 }

@@ -116,6 +116,15 @@
                 <span class="galat" data-galat="email"></span>
             </div>
 
+            {{-- NIP hanya diisi admin; pemilik akun melihatnya baca-saja di profil --}}
+            <div class="field">
+                <label for="f-nip">NIP</label>
+                <input type="text" id="f-nip" name="nip" inputmode="numeric" maxlength="30"
+                       placeholder="8-30 digit, opsional" autocomplete="off">
+                <small>Unik untuk dosen wali. Boleh dikosongkan.</small>
+                <span class="galat" data-galat="nip"></span>
+            </div>
+
             {{-- Hanya tampil saat tambah --}}
             <p class="info-password" data-info-password>
                 Password awal: <strong>{{ config('sipkom.password_awal') }}</strong>.

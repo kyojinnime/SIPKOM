@@ -35,11 +35,7 @@ class ProgresMahasiswaController extends Controller
         $ring = KompenHitung::ringkasan($mahasiswa);
 
         // Jam terlaksana per kewajiban (per jumlah_kompen_id), satu query
-        $perKewajiban = Kompen::tervalidasi()
-            ->where('mahasiswa_id', $mahasiswa->id)
-            ->selectRaw('jumlah_kompen_id, SUM(jumlah_jam_pelaksanaan) AS jam')
-            ->groupBy('jumlah_kompen_id')
-            ->pluck('jam', 'jumlah_kompen_id');
+        $perKewajiban = KompenHitung::terlaksanaPerKewajiban([$mahasiswa->id]);
 
         // Kewajiban per periode, periode terbaru di atas (genap setelah ganjil pada tahun ajaran yang sama)
         $kewajiban = JumlahKompen::with('periode')

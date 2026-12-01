@@ -1,11 +1,26 @@
 <?php
 
 use App\Http\Controllers\BerandaController;
+use App\Http\Controllers\HalamanPublikController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\KelolaAkunController;
 use App\Http\Controllers\LoginController;
+use App\Http\Controllers\LupaPasswordController;
 use App\Http\Controllers\AkunController;
 use App\Http\Controllers\ProfilController;
+use App\Http\Controllers\Pengawas\BuktiController;
+use App\Http\Controllers\Pengawas\DashboardPengawasController;
+use App\Http\Controllers\Pengawas\LaporanRuangController;
+use App\Http\Controllers\Pengawas\LaporanSesiController;
+use App\Http\Controllers\Pengawas\LokasiSayaController;
+use App\Http\Controllers\Pengawas\PengajuanController;
+use App\Http\Controllers\Pengawas\PengawasanController;
+use App\Http\Controllers\Pengawas\RealisasiController;
+use App\Http\Controllers\Mahasiswa\DataKompenMahasiswaController;
+use App\Http\Controllers\Mahasiswa\FormKompensasiController;
+use App\Http\Controllers\Mahasiswa\LaporanMahasiswaController;
+use App\Http\Controllers\Mahasiswa\LokasiKompenController;
+use App\Http\Controllers\Mahasiswa\PengajuanMahasiswaController;
 use App\Http\Controllers\Kompen\DataKompenController;
 use App\Http\Controllers\Kompen\ImportKompenController;
 use App\Http\Controllers\Kompen\JamKompenController;
@@ -14,19 +29,50 @@ use App\Http\Controllers\Kompen\ResetPasswordMahasiswaController;
 use App\Http\Controllers\NotifikasiController;
 use App\Http\Controllers\Kompen\RekapSisaController;
 
-// Beranda publik; juga menangani pencarian jam kompensasi lewat query string (?q=&kelas=)
+// Beranda publik; statistik, daftar lokasi, dan galeri. Pencarian jam ada di halaman Data Kompensasi.
 Route::get('/', [BerandaController::class, 'index'])->name('beranda');
 
-// Kirim pertanyaan dari formulir konsultasi; dibatasi 5 kiriman per menit per pengguna
+// Halaman Tentang SIPKOM: penjelasan sistem dan formulir pesan ke admin
+Route::get('/tentang-sipkom', [BerandaController::class, 'tentang'])->name('tentang');
+
+// ===== Halaman publik (tanpa login): hanya melihat, tanpa form atau tombol ubah =====
+// Tamu, dosen, pengawas, mahasiswa, dan admin boleh membuka halaman ini;
+// aksinya tetap dibatasi route ber-middleware auth yang terpisah.
+Route::get('/data-kompensasi', [HalamanPublikController::class, 'data'])->name('publik.data');
+Route::get('/lokasi-kompensasi', [HalamanPublikController::class, 'lokasi'])->name('publik.lokasi');
+Route::get('/galeri-kompensasi', [HalamanPublikController::class, 'galeri'])->name('publik.galeri');
+
+// Form Kompensasi publik: siapa pun boleh mengunduh selama mahasiswa itu selesai (permintaan klien:
+// tanpa batas unduhan). Kunci memakai id mahasiswa, bukan NIM, agar NIM penuh tidak bocor di halaman publik.
+Route::get('/form-kompensasi/{mahasiswa}', [FormKompensasiController::class, 'publik'])
+    ->whereNumber('mahasiswa')->name('publik.form');
+Route::get('/form-kompensasi/{mahasiswa}/pratinjau', [\App\Http\Controllers\PratinjauController::class, 'formPublik'])
+    ->whereNumber('mahasiswa')->name('publik.form.pratinjau');
+
+// Foto galeri publik: hanya untuk pencatatan yang sudah selesai dan divalidasi.
+// Berkas aslinya ada di disk privat, jadi tanpa rute ini foto tidak bisa tampil di Beranda.
+Route::get('/galeri/bukti/{bukti}', [\App\Http\Controllers\GaleriController::class, 'bukti'])
+    ->whereNumber('bukti')->middleware('throttle:120,1')->name('galeri.bukti');
+
+// Kirim pertanyaan dari formulir pesan ke admin; dibatasi 5 kiriman per menit per pengguna
 Route::post('/konsultasi', [BerandaController::class, 'kirimKonsultasi'])
     ->middleware('throttle:5,1')
     ->name('konsultasi.kirim');
 
-// ===== Login dan keluar =====
+// ===== Login, lupa password, dan keluar =====
 // 'guest': pengguna yang sudah login dialihkan keluar dari halaman login
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'tampil'])->name('login');
     Route::post('/login', [LoginController::class, 'proses'])->name('login.proses');
+
+    // Lupa password: tautan reset dikirim ke email admin, pengawas, dan dosen wali.
+    // Mahasiswa tidak punya email; halaman menampilkan petunjuk hubungi dosen wali/admin.
+    Route::get('/lupa-password', [LupaPasswordController::class, 'tampil'])->name('password.request');
+    Route::post('/lupa-password', [LupaPasswordController::class, 'kirim'])
+        ->middleware('throttle:5,1')->name('password.email');
+    Route::get('/reset-password/{token}', [LupaPasswordController::class, 'form'])->name('password.reset');
+    Route::post('/reset-password', [LupaPasswordController::class, 'simpan'])
+        ->middleware('throttle:5,1')->name('password.store');
 });
 
 // Keluar lewat POST + CSRF, bukan tautan biasa
@@ -63,6 +109,87 @@ Route::middleware(['auth', 'role:admin,dosen_wali,pengawas,mahasiswa'])->prefix(
         ->whereNumber('id')->name('buka');
 });
 
+// ===== Sprint 3: area pengawas (pengawas utama dan kedua punya hak sama) =====
+// Cakupan ruang dibatasi di CakupanRuang dan policy, bukan di sini.
+Route::middleware(['auth', 'role:pengawas,admin'])->name('pengawas.')->group(function () {
+    // W2 Lokasi Kompensasi Saya: hanya pengawas, admin mengatur ruang di Data Master
+    Route::get('/lokasi-saya', [LokasiSayaController::class, 'index'])
+        ->middleware('role:pengawas')->name('lokasi');
+    Route::put('/lokasi-saya/{ruang}', [LokasiSayaController::class, 'ubah'])
+        ->whereNumber('ruang')->middleware('role:pengawas')->name('lokasi.ubah');
+    Route::patch('/lokasi-saya/{ruang}/status', [LokasiSayaController::class, 'status'])
+        ->whereNumber('ruang')->middleware('role:pengawas')->name('lokasi.status');
+
+    // W4 Data kompensasi diawasi + pencarian mahasiswa untuk form realisasi
+    Route::get('/pengawasan', [PengawasanController::class, 'index'])->name('pengawasan');
+    Route::get('/pengawasan/mahasiswa', [PengawasanController::class, 'cariMahasiswa'])
+        ->middleware('throttle:60,1')->name('pengawasan.mahasiswa');
+
+    // W5 Realisasi jam: catat, ubah, hapus (soft delete). Unggah dibatasi 20 per menit
+    Route::post('/pengawasan/realisasi', [RealisasiController::class, 'catat'])
+        ->middleware('throttle:20,1')->name('realisasi.catat');
+    Route::put('/pengawasan/realisasi/{kelompok}', [RealisasiController::class, 'ubah'])
+        ->middleware('throttle:20,1')->name('realisasi.ubah');
+    Route::delete('/pengawasan/realisasi/{kelompok}', [RealisasiController::class, 'hapus'])
+        ->name('realisasi.hapus');
+
+    // W3 Pengajuan masuk: terima atau tolak
+    Route::get('/pengajuan', [PengajuanController::class, 'index'])->name('pengajuan');
+    Route::patch('/pengajuan/{pengajuan}/terima', [PengajuanController::class, 'terima'])
+        ->whereNumber('pengajuan')->name('pengajuan.terima');
+    Route::patch('/pengajuan/{pengajuan}/tolak', [PengajuanController::class, 'tolak'])
+        ->whereNumber('pengajuan')->name('pengajuan.tolak');
+
+    // W1 Dashboard pengawas
+    Route::get('/dashboard/pengawas', [DashboardPengawasController::class, 'index'])->name('dashboard');
+
+    // W6 Laporan per ruang (PDF)
+    Route::get('/laporan/ruang', [LaporanRuangController::class, 'unduh'])
+        ->middleware('throttle:10,1')->name('laporan');
+    Route::get('/laporan/ruang/pratinjau', [\App\Http\Controllers\PratinjauController::class, 'laporanRuang'])
+        ->name('laporan.pratinjau');
+
+    // W6b Laporan satu sesi buka kompen (PDF): riwayat pengajuan diterima dan realisasinya
+    Route::get('/laporan/sesi/{sesi}', [LaporanSesiController::class, 'unduh'])
+        ->whereNumber('sesi')->middleware('throttle:10,1')->name('laporan.sesi');
+    Route::get('/laporan/sesi/{sesi}/pratinjau', [\App\Http\Controllers\PratinjauController::class, 'laporanSesi'])
+        ->whereNumber('sesi')->name('laporan.sesi.pratinjau');
+});
+
+// ===== Sprint 3-4: area mahasiswa, hanya data dirinya =====
+Route::middleware(['auth', 'role:mahasiswa'])->group(function () {
+    Route::get('/kompen-saya', [DataKompenMahasiswaController::class, 'index'])->name('kompen-saya');
+
+    // M3 Lokasi Kompen: daftar sesi terbuka dan form pengajuan
+    Route::get('/lokasi-kompen', [LokasiKompenController::class, 'index'])->name('mahasiswa.lokasi');
+    Route::post('/lokasi-kompen/{sesi}/ajukan', [LokasiKompenController::class, 'ajukan'])
+        ->whereNumber('sesi')->middleware('throttle:20,1')->name('mahasiswa.ajukan');
+
+    // M4 Batalkan pengajuan selama masih menunggu
+    Route::patch('/pengajuan/{pengajuan}/batal', [PengajuanMahasiswaController::class, 'batalkan'])
+        ->whereNumber('pengajuan')->name('mahasiswa.batal');
+
+    // M5 Form Kompensasi PDF (aktif bila sisa jam 0); tanpa throttle, sama seperti versi publik
+    Route::get('/form-kompensasi', [FormKompensasiController::class, 'sendiri'])
+        ->name('mahasiswa.form');
+    Route::get('/form-kompensasi/pratinjau', [\App\Http\Controllers\PratinjauController::class, 'formSendiri'])
+        ->name('mahasiswa.form.pratinjau');
+
+    // M6 Laporan riwayat kompensasi milik sendiri (lintas ruang), selalu bisa diunduh
+    Route::get('/laporan-saya', [LaporanMahasiswaController::class, 'index'])->name('mahasiswa.laporan');
+    Route::get('/laporan-saya/pdf', [LaporanMahasiswaController::class, 'pdf'])
+        ->middleware('throttle:10,1')->name('mahasiswa.laporan.pdf');
+    Route::get('/laporan-saya/pratinjau', [\App\Http\Controllers\PratinjauController::class, 'laporanMahasiswa'])
+        ->name('mahasiswa.laporan.pratinjau');
+});
+
+// ===== Sprint 3: tampil foto bukti (S3-F16) =====
+// Semua peran boleh membuka rutenya; hak akses per kelompok dicek KompenPolicy di controller:
+// pengawas ruang itu, admin, dosen wali kelas mahasiswa, dan mahasiswa pemilik.
+Route::middleware(['auth', 'role:admin,dosen_wali,pengawas,mahasiswa'])
+    ->get('/bukti/{bukti}', [BuktiController::class, 'tampil'])
+    ->whereNumber('bukti')->name('pengawas.bukti');
+
     // ===== Area Data Kompen: dosen wali dan admin =====
 // Cakupan data (kelas mana yang boleh dilihat) dibatasi di controller dan policy, bukan di sini.
 Route::middleware(['auth', 'role:dosen_wali,admin'])->prefix('data-kompen')->name('kompen.')->group(function () {
@@ -84,18 +211,46 @@ Route::middleware(['auth', 'role:dosen_wali,admin'])->prefix('data-kompen')->nam
         ->where('token', '[A-Za-z0-9]{40}')->name('import.selesai');
     Route::get('import/{token}/galat.csv', [ImportKompenController::class, 'galat'])
         ->where('token', '[A-Za-z0-9]{40}')->name('import.galat');
+    Route::get('import/{token}/galat/pratinjau', [ImportKompenController::class, 'galatPratinjau'])
+        ->where('token', '[A-Za-z0-9]{40}')->name('import.galat.pratinjau');
 
     // Detail progres satu mahasiswa
     Route::get('mahasiswa/{mahasiswa}', [ProgresMahasiswaController::class, 'tampil'])
         ->whereNumber('mahasiswa')->name('mahasiswa');
 
+    // Pemantauan: progres dan pengajuan aktif mahasiswa perwalian (dosen wali dan admin)
+    Route::get('pemantauan', [\App\Http\Controllers\Kompen\PemantauanController::class, 'index'])
+        ->name('pemantauan');
+
+    // Unduh Excel pemantauan, mengikuti periode/status/pencarian yang aktif
+    Route::get('pemantauan/ekspor', [\App\Http\Controllers\Kompen\PemantauanController::class, 'ekspor'])
+        ->middleware('throttle:10,1')->name('pemantauan.ekspor');
+    Route::get('pemantauan/pratinjau', [\App\Http\Controllers\Kompen\PemantauanController::class, 'pratinjau'])
+        ->name('pemantauan.pratinjau');
+
     // Reset password mahasiswa ke password awal (dosen wali: kelasnya, admin: semua); dibatasi 10 permintaan per menit
     Route::patch('mahasiswa/{mahasiswa}/reset-password', ResetPasswordMahasiswaController::class)
         ->whereNumber('mahasiswa')->middleware('throttle:10,1')->name('reset');
 
+    // Pratinjau sebelum unduh: rekap sisa (Excel) dan laporan perwalian (PDF)
+    Route::get('rekap-sisa/pratinjau', [\App\Http\Controllers\Kompen\PratinjauUnduhanController::class, 'rekap'])
+        ->name('rekap.pratinjau');
+    Route::get('laporan-perwalian/pratinjau', [\App\Http\Controllers\Kompen\PratinjauUnduhanController::class, 'laporan'])
+        ->name('laporan.perwalian.pratinjau');
+
     // Unduh rekap sisa kompensasi (Excel); dibatasi 10 per menit karena membuat berkas
     Route::get('rekap-sisa', RekapSisaController::class)
         ->middleware('throttle:10,1')->name('rekap');
+
+    // Laporan PDF seluruh mahasiswa perwalian (selesai dan belum), mengikuti filter halaman
+    Route::get('laporan-perwalian', \App\Http\Controllers\Kompen\LaporanPerwalianController::class)
+        ->middleware('throttle:10,1')->name('laporan.perwalian');
+
+    // Tambah kewajiban manual dan hapus (hanya bila belum ada realisasi)
+    Route::post('kewajiban', [\App\Http\Controllers\Kompen\KewajibanKompenController::class, 'simpan'])
+        ->middleware('throttle:30,1')->name('kewajiban.simpan');
+    Route::delete('kewajiban/{jumlahKompen}', [\App\Http\Controllers\Kompen\KewajibanKompenController::class, 'hapus'])
+        ->whereNumber('jumlahKompen')->name('kewajiban.hapus');
 
     // Ubah jam wajib dan batalkan kewajiban (satu baris jumlah_kompen); dibatasi 30 permintaan per menit
     Route::put('{jumlahKompen}', [JamKompenController::class, 'ubah'])
@@ -106,8 +261,19 @@ Route::middleware(['auth', 'role:dosen_wali,admin'])->prefix('data-kompen')->nam
 
 // ===== Area Admin: hanya akun aktif ber-role admin =====
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
+    // Dashboard admin: ringkasan periode aktif dan tindak lanjut
+    Route::get('dashboard', [\App\Http\Controllers\Admin\DashboardController::class, 'index'])->name('dashboard');
+
+    // Pesan dari formulir "pesan ke admin" di halaman Tentang SIPKOM
+    Route::get('pesan', [\App\Http\Controllers\Admin\PesanKonsultasiController::class, 'index'])->name('pesan.index');
+    Route::post('pesan/dibaca-semua', [\App\Http\Controllers\Admin\PesanKonsultasiController::class, 'dibacaSemua'])
+        ->name('pesan.dibaca_semua');
+    Route::patch('pesan/{id}/dibaca', [\App\Http\Controllers\Admin\PesanKonsultasiController::class, 'dibaca'])
+        ->whereNumber('id')->name('pesan.dibaca');
+
     // Halaman Kelola Akun: sekarang lewat controller agar data dosen wali dan pengawas ikut dimuat
     Route::get('kelola-akun', [KelolaAkunController::class, 'index'])->name('akun');
+
     // [BARU] Simpan dan ubah akun dari popup. {tipe} hanya boleh dosen / pengawas.
     Route::post('kelola-akun/{tipe}', [KelolaAkunController::class, 'simpan'])
         ->whereIn('tipe', ['dosen', 'pengawas'])->name('akun.simpan');

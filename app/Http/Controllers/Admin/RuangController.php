@@ -111,6 +111,10 @@ class RuangController extends Controller
         $ruang = Ruang::findOrFail($id);
 
         if ($ruang->aktif) {
+            // Menutup sesi yang masih berjalan sekaligus menolak pengajuan menunggu
+            if ($ruang->status_tersedia || $ruang->sesiTerbuka()->exists()) {
+                app(\App\Services\Pengajuan\PengajuanService::class)->tutupSesi($ruang, auth()->user());
+            }
             $ruang->update(['aktif' => false, 'status_tersedia' => false]);
             $pesan = 'Ruang dinonaktifkan.';
         } else {

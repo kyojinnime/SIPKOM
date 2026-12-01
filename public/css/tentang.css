@@ -1,0 +1,142 @@
+/* =====================================================================
+   tentang.css - halaman Tentang SIPKOM
+   Memakai variabel dan komponen dari app.css serta beranda.css
+   (hero-beranda, .bagian, .judul, .konsultasi, .kontak).
+   ===================================================================== */
+
+/* ===== Hero: template yang sama dengan Beranda ===== */
+.hero-beranda--tentang .hero-beranda__ket { font-size: clamp(.7rem, .8vw, .88rem); }
+/* Logo sedikit lebih kecil dari Beranda agar kartu pembuat tetap lega */
+.hero-beranda--tentang .hero-beranda__logo {
+    width: clamp(150px, 14vw, 280px);
+    margin-top: clamp(10px, 1.3vw, 20px);
+}
+
+/* ===== Kredit pembuat: strip ringkas, bukan kartu mengapung di atas foto ===== */
+.tentang-kredit { padding: 26px 0 6px; }
+.tentang-kredit__isi {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 20px;
+    border-radius: var(--radius);
+    background: var(--putih);
+    border: 1px solid #dfeee5;
+    box-shadow: var(--bayangan);
+}
+.tentang-kredit__awal {
+    flex: 0 0 46px;
+    width: 46px;
+    height: 46px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--hijau-pucat);
+    color: var(--hijau-tua);
+    font-size: .95rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+}
+.tentang-kredit__info { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
+.tentang-kredit__label {
+    font-size: .62rem;
+    font-weight: 600;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--hijau);
+}
+.tentang-kredit__nama { font-size: .98rem; color: var(--hijau-tua); }
+.tentang-kredit__peran { font-size: .74rem; color: var(--teks-redup); }
+.tentang-kredit__tahun {
+    margin-left: auto;
+    font-size: .72rem;
+    color: var(--teks-redup);
+    text-align: right;
+    white-space: nowrap;
+}
+
+/* ===== Angka singkat ===== */
+.tentang-angka { padding-top: 40px; padding-bottom: 8px; }
+.tentang-angka__grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.tentang-angka__item {
+    padding: 18px 16px; text-align: center;
+    background: var(--putih); border-radius: var(--radius); box-shadow: var(--bayangan);
+    border-top: 3px solid var(--hijau-terang);
+}
+.tentang-angka__nilai { display: block; font-size: 1.7rem; font-weight: 700; color: var(--hijau-tua); line-height: 1.2; }
+.tentang-angka__nilai--kecil { font-size: 1.05rem; padding-top: 8px; }
+.tentang-angka__label { font-size: .78rem; color: var(--teks-redup); }
+.tentang-angka__item--periode { border-top-color: var(--hijau-kartu); }
+
+/* ===== Cara kerja ===== */
+.tentang-langkah {
+    list-style: none; margin: 28px 0 0; padding: 0;
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
+    counter-reset: langkah;
+}
+.tentang-langkah__item {
+    position: relative;
+    padding: 20px 18px 18px;
+    background: var(--putih); border-radius: var(--radius); box-shadow: var(--bayangan);
+}
+.tentang-langkah__nomor {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 30px; height: 30px; margin-bottom: 10px;
+    border-radius: 50%; background: var(--hijau-pucat); color: var(--hijau-tua);
+    font-size: .82rem; font-weight: 700;
+}
+.tentang-langkah__item h3 { margin: 0 0 6px; font-size: .95rem; color: var(--hijau-tua); }
+.tentang-langkah__item p { margin: 0; font-size: .8rem; color: var(--teks-redup); line-height: 1.65; }
+
+/* ===== Bagian pesan ===== */
+.tentang-konsultasi__ket { margin: -8px 0 20px; max-width: 420px; font-size: .86rem; line-height: 1.7; opacity: .95; }
+
+/* ===== Animasi masuk ringan (sekali jalan, dihormati prefers-reduced-motion) ===== */
+.tentang-angka__item,
+.tentang-langkah__item,
+.tentang-kredit__isi {
+    animation: tentang-naik .5s ease both;
+}
+.tentang-angka__item:nth-child(2) { animation-delay: .06s; }
+.tentang-angka__item:nth-child(3) { animation-delay: .12s; }
+.tentang-angka__item:nth-child(4) { animation-delay: .18s; }
+.tentang-langkah__item:nth-child(2) { animation-delay: .06s; }
+.tentang-langkah__item:nth-child(3) { animation-delay: .12s; }
+.tentang-langkah__item:nth-child(4) { animation-delay: .18s; }
+
+@keyframes tentang-naik {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: none; }
+}
+
+/* ===== Tablet ===== */
+@media (max-width: 1279px) {
+    /* Strip kredit boleh turun baris agar tidak berdesakan */
+    .tentang-kredit__isi { flex-wrap: wrap; }
+    .tentang-kredit__tahun { margin-left: 0; text-align: left; }
+}
+
+@media (max-width: 992px) {
+    .tentang-angka__grid { grid-template-columns: repeat(2, 1fr); }
+    .tentang-langkah { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* ===== Smartphone ===== */
+@media (max-width: 640px) {
+    .tentang-kredit { padding: 18px 0 4px; }
+    .tentang-kredit__isi { flex-wrap: wrap; gap: 10px; padding: 14px 16px; }
+    .tentang-kredit__awal { flex-basis: 40px; width: 40px; height: 40px; font-size: .85rem; }
+    .tentang-kredit__nama { font-size: .9rem; }
+    .tentang-kredit__tahun { font-size: .68rem; }
+    .tentang-angka__grid { gap: 10px; }
+    .tentang-angka__item { padding: 14px 10px; }
+    .tentang-angka__nilai { font-size: 1.4rem; }
+    .tentang-langkah { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tentang-angka__item,
+    .tentang-langkah__item,
+    .tentang-kredit__isi { animation: none; }
+}

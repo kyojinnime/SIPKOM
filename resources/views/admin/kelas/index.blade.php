@@ -120,7 +120,7 @@
                     <span class="galat" data-galat="angkatan" role="alert"></span>
                 </div>
                 <div class="field">
-                    <label for="nama_kelas">Huruf Kelas <span class="wajib" aria-hidden="true">*</span></label>
+                    <label for="nama_kelas"> Kelas <span class="wajib" aria-hidden="true">*</span></label>
                     <input type="text" id="nama_kelas" name="nama_kelas" maxlength="10" autocomplete="off" placeholder="A" style="text-transform:uppercase">
                     <span class="galat" data-galat="nama_kelas" role="alert"></span>
                 </div>

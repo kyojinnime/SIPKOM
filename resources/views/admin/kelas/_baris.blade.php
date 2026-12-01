@@ -33,6 +33,9 @@
     <div class="meta">
         @if($dosen)
             <span>Dosen wali: {{ $dosen->nama_dosen }}</span>
+            @if(!empty($item->wali_nonaktif))
+                <span class="lencana-besar">Akun nonaktif, ganti segera</span>
+            @endif
         @else
             <span class="meta--kosong">Belum ada dosen wali</span>
         @endif

@@ -1,0 +1,380 @@
+/* =====================================================================
+   pengawas.css - halaman area pengawas (Sprint 3)
+   Memakai variabel dan kelas dari app.css serta kelola-akun.css.
+   ===================================================================== */
+
+.pengawas [hidden] { display: none !important; }
+
+/* ===== BAGIAN: Lencana status ruang tambahan ===== */
+.status-akun--dibuka { background: #cfeed9; color: var(--hijau-tua); }
+.status-akun--tutup { background: var(--hijau-pucat); color: var(--teks-redup); }
+
+/* ===== BAGIAN: Grid kartu Lokasi Saya ===== */
+.lokasi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 18px;
+}
+
+.kartu-lokasi {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--putih);
+    border-radius: 16px;
+    box-shadow: var(--bayangan);
+}
+.kartu-lokasi__foto {
+    position: relative;
+    height: 150px;
+    background: var(--hijau-pucat);
+}
+.kartu-lokasi__foto img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.kartu-lokasi__foto-kosong {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    color: var(--hijau-kartu);
+    font-size: .85rem;
+    font-weight: 600;
+}
+.kartu-lokasi__foto .status-akun {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+}
+.kartu-lokasi__isi {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px 18px 18px;
+}
+.kartu-lokasi__isi h2 {
+    margin: 0;
+    font-size: 1.05rem;
+    color: var(--hijau-tua);
+}
+.kartu-lokasi__peran {
+    margin: 0;
+    font-size: .78rem;
+    color: var(--teks-redup);
+}
+.kartu-lokasi__meta {
+    margin: 0;
+    font-size: .82rem;
+}
+.kartu-lokasi__meta div {
+    display: flex;
+    gap: 8px;
+}
+.kartu-lokasi__meta dt {
+    color: var(--teks-redup);
+}
+.kartu-lokasi__meta dd {
+    margin: 0;
+    font-weight: 600;
+}
+.kartu-lokasi__deskripsi {
+    margin: 0;
+    font-size: .82rem;
+    color: var(--teks-redup);
+}
+.kartu-lokasi__aksi {
+    display: flex;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid #eef3f0;
+}
+.kartu-lokasi__nonaktif {
+    font-size: .78rem;
+    color: var(--teks-redup);
+}
+
+/* ===== BAGIAN: Tag jenis pekerjaan ===== */
+.tag {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.tag li {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--hijau-pucat);
+    color: var(--hijau-tua);
+    font-size: .72rem;
+    font-weight: 600;
+}
+
+/* ===== BAGIAN: Kolom teks banyak ===== */
+.field textarea {
+    width: 100%;
+    padding: 10px 14px;
+    border: 1px solid #cfd9d4;
+    border-radius: 10px;
+    background: var(--putih);
+    font: inherit;
+    font-size: .9rem;
+    resize: vertical;
+}
+.field textarea:focus {
+    outline: none;
+    border-color: var(--hijau-terang);
+    box-shadow: 0 0 0 3px rgba(18, 176, 95, .18);
+}
+.field--galat textarea {
+    border-color: #c0504d;
+}
+.wajib {
+    color: #b3343f;
+}
+
+/* ===== BAGIAN: Pesan halaman ===== */
+.panel--pesan {
+    padding: 14px 18px;
+    margin-bottom: 14px;
+}
+.pesan-sukses {
+    margin: 0;
+    padding: 10px 14px;
+    border-left: 4px solid var(--hijau);
+    border-radius: 8px;
+    background: var(--hijau-pucat);
+    color: var(--hijau-tua);
+    font-size: .85rem;
+}
+.form-ajuan {
+    margin-top: 10px;
+}
+.form-ajuan .field {
+    margin-bottom: 10px;
+}
+.tindakan--tumpuk {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+}
+.tolak summary {
+    list-style: none;
+    cursor: pointer;
+}
+.tolak summary::-webkit-details-marker {
+    display: none;
+}
+.tolak__form {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+}
+.tolak__form input {
+    min-width: 130px;
+    padding: 6px 10px;
+    border: 1px solid #cfd9d4;
+    border-radius: 8px;
+    font: inherit;
+    font-size: .78rem;
+}
+.riwayat-mhs__aksi {
+    grid-column: 2;
+    justify-self: end;
+    margin: 0;
+}
+
+/* ===== BAGIAN: Data diawasi ===== */
+/* .panel__kepala, .panel--jarak, .sel-redup, .filter-pengawas, dan .field-grid
+   ada di app.css (komponen bersama agar halaman lain bisa memakainya). */
+
+.modal--lebar {
+    width: min(720px, calc(100% - 24px));
+}
+
+/* ===== BAGIAN: Bukti foto ===== */
+.bukti-mini,
+.bukti-lama {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.bukti-mini a,
+.bukti-mini img {
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+    object-fit: cover;
+    background: var(--hijau-pucat);
+}
+.bukti-lama label {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: 84px;
+    padding: 6px;
+    border: 1px solid #cfd9d4;
+    border-radius: 10px;
+    font-size: .68rem;
+    font-weight: 500;
+    color: var(--teks-redup);
+    cursor: pointer;
+}
+.bukti-lama img {
+    width: 64px;
+    height: 64px;
+    border-radius: 6px;
+    object-fit: cover;
+}
+
+/* ===== BAGIAN: Pencarian mahasiswa di popup Catat Jam ===== */
+.cari-hasil {
+    list-style: none;
+    margin: 6px 0 0;
+    padding: 0;
+    max-height: 220px;
+    overflow: auto;
+    border: 1px solid #d8e6de;
+    border-radius: 10px;
+    background: var(--putih);
+}
+.cari-hasil li {
+    padding: 9px 12px;
+    border-bottom: 1px solid #eef3f0;
+    font-size: .84rem;
+    cursor: pointer;
+}
+.cari-hasil li:last-child {
+    border-bottom: 0;
+}
+.cari-hasil li:hover,
+.cari-hasil li[aria-selected="true"] {
+    background: var(--hijau-pucat);
+}
+.cari-hasil strong {
+    display: block;
+    color: var(--teks);
+}
+.cari-hasil span {
+    color: var(--teks-redup);
+    font-size: .75rem;
+}
+.cari-terpilih {
+    margin-top: 8px;
+    padding: 10px 14px;
+    border-left: 4px solid var(--hijau);
+    border-radius: 8px;
+    background: var(--hijau-pucat);
+    font-size: .84rem;
+}
+.cari-terpilih strong {
+    display: block;
+}
+.cari-terpilih span {
+    color: var(--teks-redup);
+    font-size: .78rem;
+}
+
+/* ===== BAGIAN: Dashboard pengawas ===== */
+.kartu-dasbor {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+}
+.kartu-dasbor__item {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 20px;
+    background: var(--putih);
+    border-radius: 16px;
+    box-shadow: var(--bayangan);
+}
+.kartu-dasbor__label {
+    font-size: .8rem;
+    color: var(--teks-redup);
+}
+.kartu-dasbor__angka {
+    font-size: 2.1rem;
+    line-height: 1.1;
+    color: var(--hijau-tua);
+}
+.kartu-dasbor__tautan {
+    margin-top: auto;
+    padding-top: 8px;
+    font-size: .8rem;
+    font-weight: 600;
+    color: var(--hijau);
+    text-decoration: none;
+}
+.kartu-dasbor__tautan:hover {
+    text-decoration: underline;
+}
+
+/* Kartu yang perlu perhatian (mis. ada pesan belum dibaca) */
+.kartu-dasbor__item--perhatian {
+    border-left: 4px solid var(--hijau-terang);
+    background: #f3fbf6;
+}
+
+/* ===== BAGIAN: Data Kompen mahasiswa (M2) ===== */
+.tab-panel {
+    padding-top: 14px;
+}
+.riwayat-mhs {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.riwayat-mhs__item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 14px;
+    padding: 14px 8px;
+    border-bottom: 1px solid #eef3f0;
+}
+.riwayat-mhs__item:last-child {
+    border-bottom: 0;
+}
+.riwayat-mhs__info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    font-size: .86rem;
+}
+.riwayat-mhs__info span,
+.riwayat-mhs__info small {
+    color: var(--teks-redup);
+    font-size: .78rem;
+}
+.riwayat-mhs__jam {
+    align-self: start;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: var(--hijau-pucat);
+    color: var(--hijau-tua);
+    font-size: .78rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.riwayat-mhs__bukti {
+    grid-column: 1 / -1;
+    margin-top: 6px;
+}
+
+@media (max-width: 720px) {
+    .lokasi-grid {
+        grid-template-columns: 1fr;
+    }
+    .tab {
+        flex-wrap: wrap;
+    }
+    /* Gaya filter di HP ada di app.css (komponen bersama). */
+}

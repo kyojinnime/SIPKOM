@@ -29,6 +29,10 @@ class UjiPdfSipkom extends Command
             $hasil = $parser->parse($path);
         } catch (PdfTidakValidException $e) {
             $this->error($e->getMessage());
+            // Alat diagnosis: tampilkan sebab internal yang biasanya disembunyikan dari pengguna
+            if ($e->getPrevious() !== null) {
+                $this->warn('Penyebab internal: ' . $e->getPrevious()->getMessage());
+            }
             return self::FAILURE;
         }
 

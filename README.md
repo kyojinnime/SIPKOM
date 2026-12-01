@@ -1,11 +1,54 @@
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
+## Instalasi
+
+Kebutuhan: PHP 8.2+, Composer, Node.js 20+, dan MySQL/MariaDB.
+
+```bash
+git clone https://github.com/kyojinnime/SIPKOM.git
+cd SIPKOM
+composer install
+cp .env.example .env        # Windows: copy .env.example .env
+php artisan key:generate
+```
+
+Buat database `sipkom` di MySQL, sesuaikan `DB_*` di `.env`, lalu:
+
+```bash
+php artisan migrate --seed
+php artisan storage:link    # agar foto profil/ruang tampil (Windows: jalankan sebagai admin)
+npm install && npm run build
+php artisan serve
+```
+
+Seeder membuat akun admin awal: username `admin`, password `12345678` (wajib diganti saat login pertama).
+Untuk instalasi ulang cepat, `composer setup` menjalankan langkah di atas (kecuali pembuatan database dan `storage:link`).
+
 <p align="center">
 <a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
+
+## Konfigurasi email untuk lupa password
+
+Fitur lupa password mengirim tautan atur password baru ke email admin, pengawas, dan dosen wali.
+Mahasiswa tidak memakai email; reset password mahasiswa dilakukan dosen wali atau admin.
+
+Isi variabel berikut di `.env` agar tautan benar-benar terkirim (butuh akun SMTP kampus):
+
+```
+MAIL_MAILER=smtp
+MAIL_HOST=...
+MAIL_PORT=587
+MAIL_USERNAME=...
+MAIL_PASSWORD=...
+MAIL_FROM_ADDRESS=polbeng@polbeng.ac.id
+MAIL_FROM_NAME="SIPKOM"
+```
+
+Selama `MAIL_MAILER=log` (nilai bawaan), email hanya ditulis ke `storage/logs/laravel.log`.
 
 ## About Laravel
 

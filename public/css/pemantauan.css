@@ -1,0 +1,152 @@
+/* =====================================================================
+   pemantauan.css - halaman Pemantauan Mahasiswa
+   Memakai variabel dan kelas bersama dari app.css, kelola-akun.css, dan
+   data-kompen.css. File ini hanya merapikan susunan panel, keadaan kosong,
+   dan bilah saring khusus halaman ini.
+   ===================================================================== */
+
+/* ===== BAGIAN: Jarak antar panel ===== */
+.pemantauan {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+/* ===== BAGIAN: Kepala panel (judul + keterangan) ===== */
+.panel__identitas {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+.panel__identitas h2 {
+    margin: 0;
+    font-size: 1.05rem;
+    color: var(--hijau);
+}
+.panel__identitas .sel-redup {
+    font-size: .78rem;
+}
+
+/* Lencana di kepala panel: tidak ikut menyusut saat judul panjang */
+.panel__kepala .lencana-kompen {
+    flex-shrink: 0;
+}
+
+/* ===== BAGIAN: Keadaan kosong ===== */
+.kosong-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    margin: 16px 0 18px;
+    padding: 34px 20px;
+    border: 1px dashed #d8e6de;
+    border-radius: var(--radius);
+    background: #f7fbf9;
+    text-align: center;
+    color: var(--teks-redup);
+}
+.kosong-panel__ikon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    margin-bottom: 4px;
+    border-radius: 50%;
+    background: var(--hijau-pucat);
+    color: var(--hijau-kartu);
+}
+.kosong-panel__ikon svg {
+    width: 26px;
+    height: 26px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.kosong-panel strong {
+    font-size: .95rem;
+    color: var(--hijau-tua);
+}
+.kosong-panel > span:not(.kosong-panel__ikon) {
+    max-width: 380px;
+    font-size: .84rem;
+    line-height: 1.55;
+}
+
+/* ===== BAGIAN: Panel saring ===== */
+.panel--saring {
+    padding: 16px 18px 18px;
+}
+.panel__identitas--saring {
+    padding-bottom: 14px;
+    border-bottom: 1px solid #e3ece7;
+}
+/* Bilah saring sudah punya jarak sendiri di dalam panel */
+.pemantauan .filter-pengawas {
+    margin: 16px 0 0;
+    padding: 0;
+}
+/* Kolom cari bawaan browser punya tombol silang yang memotong placeholder;
+   matikan tampilan bawaan agar isinya rata dengan kolom lain. */
+.pemantauan .field input[type="search"] {
+    appearance: none;
+    -webkit-appearance: none;
+}
+.pemantauan .field input[type="search"]::-webkit-search-cancel-button,
+.pemantauan .field input[type="search"]::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+/* Tombol Detail cukup selebar isinya, tidak ditarik penuh seperti sel tabel lain */
+.pemantauan .rel--kartu td[data-label="Detail"] > * {
+    flex: 0 0 auto;
+}
+/* Lencana status juga selebar isinya, bukan melar memenuhi sisa baris */
+.pemantauan .rel--kartu td > .lencana-kompen {
+    flex: 0 0 auto;
+}
+
+/* ===== BAGIAN: Smartphone dan tablet (<= 720px) ===== */
+@media (max-width: 720px) {
+    .pemantauan {
+        gap: 12px;
+    }
+
+    .panel__kepala {
+        gap: 8px;
+    }
+
+    .kosong-panel {
+        margin: 10px 0 12px;
+        padding: 26px 16px;
+    }
+
+    /* Tombol saring: dua kolom, tombol pratinjau satu baris penuh */
+    .pemantauan .filter-pengawas__aksi {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+    }
+    .pemantauan .filter-pengawas__aksi .btn {
+        padding: 9px 12px;
+    }
+    .pemantauan .filter-pengawas__aksi .btn:nth-child(3) {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 480px) {
+    .panel--saring {
+        padding: 12px 12px 14px;
+    }
+
+    /* Lima kartu ringkasan: dua kolom agar label tetap utuh */
+    .ringkas {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
