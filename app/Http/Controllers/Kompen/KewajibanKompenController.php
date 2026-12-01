@@ -10,6 +10,7 @@ use App\Models\LogAktivitas;
 use App\Models\Mahasiswa;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -148,16 +149,72 @@ class KewajibanKompenController extends Controller
             $nama = $baris->mahasiswa?->nama_mahasiswa ?? 'Mahasiswa';
             $jam = (int) $baris->jumlah_jam;
 
-            $baris->delete();
-
-            LogAktivitas::catat('kewajiban_hapus', $baris, [
-                'mahasiswa_id' => $baris->mahasiswa_id,
-                'periode_id' => $baris->periode_id,
-                'jumlah_jam' => $jam,
-                'keterangan' => $baris->keterangan,
-            ], null);
+            $this->hapusBaris($baris);
 
             return response()->json(['pesan' => "Kewajiban {$nama} ({$jam} jam) dihapus."]);
         });
+    }
+
+    /**
+     * Hapus beberapa kewajiban sekaligus (mis. membersihkan hasil import yang salah).
+     * Baris yang sudah punya realisasi atau di luar cakupan akun dilewati, bukan menggagalkan semuanya.
+     */
+    public function hapusBanyak(Request $request): JsonResponse
+    {
+        Gate::authorize('viewAny', JumlahKompen::class);
+
+        $data = $request->validate([
+            'id' => ['required', 'array', 'min:1', 'max:200'],
+            'id.*' => ['integer', 'min:1'],
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $data['id'])));
+
+        return DB::transaction(function () use ($request, $ids) {
+            $daftar = JumlahKompen::with('mahasiswa')
+                ->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get();
+
+            $terhapus = 0;
+            $dilewati = 0;
+
+            foreach ($daftar as $baris) {
+                if (! Gate::forUser($request->user())->allows('delete', $baris)
+                    || $baris->kompen()->withTrashed()->exists()) {
+                    $dilewati++;
+                    continue;
+                }
+
+                $this->hapusBaris($baris);
+                $terhapus++;
+            }
+
+            if ($terhapus === 0) {
+                return response()->json([
+                    'message' => 'Tidak ada kewajiban yang dihapus. Baris terpilih sudah punya realisasi, di luar cakupan Anda, atau sudah tidak ada.',
+                ], 422);
+            }
+
+            $pesan = "{$terhapus} kewajiban dihapus.";
+            if ($dilewati > 0) {
+                $pesan .= " {$dilewati} dilewati karena sudah ada realisasi atau di luar cakupan Anda.";
+            }
+
+            return response()->json(['pesan' => $pesan]);
+        });
+    }
+
+    /** Hapus satu baris beserta log auditnya. Pemanggil sudah memastikan tidak ada realisasi. */
+    private function hapusBaris(JumlahKompen $baris): void
+    {
+        $jam = (int) $baris->jumlah_jam;
+
+        $baris->delete();
+
+        LogAktivitas::catat('kewajiban_hapus', $baris, [
+            'mahasiswa_id' => $baris->mahasiswa_id,
+            'periode_id' => $baris->periode_id,
+            'jumlah_jam' => $jam,
+            'keterangan' => $baris->keterangan,
+        ], null);
     }
 }

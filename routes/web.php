@@ -251,6 +251,9 @@ Route::middleware(['auth', 'role:dosen_wali,admin'])->prefix('data-kompen')->nam
         ->middleware('throttle:30,1')->name('kewajiban.simpan');
     Route::delete('kewajiban/{jumlahKompen}', [\App\Http\Controllers\Kompen\KewajibanKompenController::class, 'hapus'])
         ->whereNumber('jumlahKompen')->name('kewajiban.hapus');
+    // Hapus beberapa kewajiban sekaligus dari pilihan (centang) di daftar
+    Route::delete('kewajiban', [\App\Http\Controllers\Kompen\KewajibanKompenController::class, 'hapusBanyak'])
+        ->middleware('throttle:20,1')->name('kewajiban.hapus.banyak');
 
     // Ubah jam wajib dan batalkan kewajiban (satu baris jumlah_kompen); dibatasi 30 permintaan per menit
     Route::put('{jumlahKompen}', [JamKompenController::class, 'ubah'])

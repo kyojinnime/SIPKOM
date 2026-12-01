@@ -260,6 +260,56 @@
         pasangKirim(dlgHapus, 'DELETE', 'Menghapus...', function () { return {}; }, function () { return null; });
     }
 
+    // ----- Pilih beberapa baris lalu hapus sekaligus -----
+    var dlgHapusBanyak = document.getElementById('modal-hapus-terpilih');
+    var tombolHapusBanyak = document.querySelector('[data-hapus-terpilih]');
+    var semuaPilih = document.querySelector('[data-pilih-semua]');
+    var kotakPilih = Array.prototype.slice.call(document.querySelectorAll('[data-pilih]'));
+
+    if (dlgHapusBanyak && tombolHapusBanyak && kotakPilih.length) {
+        pasangDialog(dlgHapusBanyak);
+        kotakPilih.forEach(function (k) { k.addEventListener('change', segarkanPilihan); });
+
+        if (semuaPilih) {
+            semuaPilih.addEventListener('change', function () {
+                kotakPilih.forEach(function (k) { k.checked = semuaPilih.checked; });
+                segarkanPilihan();
+            });
+        }
+
+        tombolHapusBanyak.addEventListener('click', function () {
+            var terpilih = kotakPilih.filter(function (k) { return k.checked; });
+            if (!terpilih.length) { return; }
+
+            dlgHapusBanyak.querySelector('[data-sub]').textContent =
+                'Hapus ' + terpilih.length + ' kewajiban terpilih? Tindakan ini tidak bisa dibatalkan.';
+            dlgHapusBanyak.showModal();
+            var batal = dlgHapusBanyak.querySelector('[data-tutup]');
+            if (batal) { batal.focus(); }
+        });
+
+        // Kirim id baris yang dicentang; server memeriksa ulang cakupan dan realisasi
+        pasangKirim(dlgHapusBanyak, 'DELETE', 'Menghapus...',
+            function () {
+                return { id: kotakPilih.filter(function (k) { return k.checked; }).map(function (k) { return Number(k.value); }) };
+            },
+            function (d) { return d.id.length ? null : { id: ['Pilih minimal satu kewajiban.'] }; });
+    }
+
+    /** Perbarui jumlah terpilih, tampilkan tombol, dan sinkronkan centang "pilih semua". */
+    function segarkanPilihan() {
+        if (!tombolHapusBanyak) { return; }
+
+        var jumlah = kotakPilih.filter(function (k) { return k.checked; }).length;
+        tombolHapusBanyak.querySelector('[data-jumlah-terpilih]').textContent = String(jumlah);
+        tombolHapusBanyak.hidden = jumlah === 0;
+
+        if (semuaPilih) {
+            semuaPilih.checked = jumlah === kotakPilih.length;
+            semuaPilih.indeterminate = jumlah > 0 && jumlah < kotakPilih.length;
+        }
+    }
+
     /** Buka popup ubah jam dari tombol yang diklik. */
     function bukaUbah(tombol) {
         idAktif = tombol.getAttribute('data-id');

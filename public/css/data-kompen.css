@@ -32,7 +32,7 @@
 .saring__reset:hover { text-decoration: underline; }
 
 /* ===== BAGIAN: Grid daftar. Kolom dipakai bersama oleh judul kolom dan tiap baris ===== */
-.kompen-tabel { --kolom: 40px minmax(0, 2.2fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.7fr) 130px 124px; }
+.kompen-tabel { --kolom: 36px 40px minmax(0, 2.2fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.7fr) 130px 124px; }
 .daftar-kepala {
     display: grid; grid-template-columns: var(--kolom); gap: 14px;
     padding: 12px 8px 8px; font-size: .74rem; font-weight: 600; color: var(--teks-redup);
@@ -40,9 +40,10 @@
 }
 .daftar--kompen .baris {
     grid-template-columns: var(--kolom);
-    grid-template-areas: "nomor identitas kelas jam progres status tindakan";
+    grid-template-areas: "pilih nomor identitas kelas jam progres status tindakan";
     gap: 14px;
 }
+.daftar--kompen .kol-pilih { grid-area: pilih; }
 .daftar--kompen .nomor { grid-area: nomor; }
 .daftar--kompen .identitas { grid-area: identitas; }
 .daftar--kompen .kol-kelas { grid-area: kelas; }
@@ -97,9 +98,10 @@
 
     .daftar--kompen .baris {
         grid-template-columns: 32px minmax(0, 1fr) auto;
-        grid-template-areas: "nomor identitas status" ". kelas jam" ". progres progres" ". tindakan tindakan";
+        grid-template-areas: "nomor identitas status" "pilih kelas jam" ". progres progres" ". tindakan tindakan";
         row-gap: 10px; column-gap: 10px;
     }
+    .daftar-kepala .kol-pilih { display: none; }
     .lbl { display: block; font-size: .68rem; font-weight: 500; color: var(--abu); }
     .kol-jam { flex-direction: row; align-items: baseline; }
     .kol-jam .lbl { flex: 0 0 100%; }
@@ -146,6 +148,8 @@
    ===================================================================== */
 
 /* ===== Tombol aksi berbentuk ikon ===== */
+.kol-pilih { display: flex; align-items: center; justify-content: center; }
+.kol-pilih input, .daftar-kepala .kol-pilih input { width: 18px; height: 18px; margin: 0; accent-color: var(--hijau-terang); cursor: pointer; }
 .tindakan { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
 .daftar--kompen .tindakan { grid-area: tindakan; }
 .aksi-ikon {

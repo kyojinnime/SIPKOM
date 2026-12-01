@@ -78,6 +78,12 @@
                 </div>
 
                 <div class="panel__alat">
+                    {{-- Hapus massal: aktif setelah ada baris yang dicentang. Hanya baris tanpa realisasi bisa dipilih --}}
+                    <button type="button" class="btn btn--bahaya btn--tambah" data-hapus-terpilih hidden>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>
+                        Hapus Terpilih (<span data-jumlah-terpilih>0</span>)
+                    </button>
+
                     {{-- Tambah kewajiban manual: untuk mahasiswa yang belum punya baris pada suatu periode --}}
                     <button type="button" class="btn btn--garis btn--tambah" data-tambah-kewajiban>
                         <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -184,13 +190,26 @@
             @else
                 <div class="kompen-tabel">
                     {{-- Judul kolom (hanya di layar lebar) --}}
-                    <div class="daftar-kepala" aria-hidden="true">
-                         <span>No</span><span>Mahasiswa</span><span>Kelas</span><span>Jam wajib</span><span>Progres</span><span>Status</span><span></span>
+                    <div class="daftar-kepala">
+                        <span class="kol-pilih">
+                            @if (collect($daftar->items())->contains('bisa_hapus', true))
+                                <input type="checkbox" data-pilih-semua aria-label="Pilih semua baris yang bisa dihapus di halaman ini">
+                            @endif
+                        </span>
+                        <span>No</span><span>Mahasiswa</span><span>Kelas</span><span>Jam wajib</span><span>Progres</span><span>Status</span><span></span>
                     </div>
 
                     <ul class="daftar daftar--kompen">
                         @foreach ($daftar as $i)
                             <li class="baris" data-baris>
+                                {{-- Centang untuk hapus massal; hanya baris tanpa realisasi yang bisa dipilih --}}
+                                <span class="kol-pilih">
+                                    @if ($i['bisa_hapus'])
+                                        <input type="checkbox" data-pilih value="{{ $i['hapus_id'] }}"
+                                               aria-label="Pilih {{ $i['nama'] }} untuk dihapus">
+                                    @endif
+                                </span>
+
                                 <span class="nomor">{{ $daftar->firstItem() + $loop->index }}</span>
 
                                 {{-- Identitas: lingkaran inisial, nama, NIM --}}

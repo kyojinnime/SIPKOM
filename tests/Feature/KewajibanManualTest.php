@@ -134,6 +134,42 @@ class KewajibanManualTest extends TestCase
         ])->assertCreated();
     }
 
+    public function test_hapus_banyak_melewati_baris_yang_sudah_ada_realisasi(): void
+    {
+        $periode = $this->buatPeriode();
+        $dosen = $this->buatDosen('Eva', 'eva');
+        $kelas = $this->buatKelas($periode, $dosen);
+        $mhsSatu = $this->buatMahasiswa($kelas, '6304240001', 'Mahasiswa Satu', $periode, 16);
+        $mhsDua = $this->buatMahasiswa($kelas, '6304240002', 'Mahasiswa Dua', $periode, 8);
+        $barisSatu = JumlahKompen::where('mahasiswa_id', $mhsSatu->id)->firstOrFail();
+        $barisDua = JumlahKompen::where('mahasiswa_id', $mhsDua->id)->firstOrFail();
+        $this->buatRealisasi($barisSatu, 4);
+        $this->actingAs($dosen->user);
+
+        $this->deleteJson(route('kompen.kewajiban.hapus.banyak'), ['id' => [$barisSatu->id, $barisDua->id]])
+            ->assertOk()
+            ->assertJsonPath('pesan', '1 kewajiban dihapus. 1 dilewati karena sudah ada realisasi atau di luar cakupan Anda.');
+
+        $this->assertDatabaseHas('jumlah_kompen', ['id' => $barisSatu->id]);
+        $this->assertDatabaseMissing('jumlah_kompen', ['id' => $barisDua->id]);
+    }
+
+    public function test_hapus_banyak_tanpa_yang_bisa_dihapus_ditolak(): void
+    {
+        $periode = $this->buatPeriode();
+        $dosen = $this->buatDosen('Eva', 'eva');
+        $kelas = $this->buatKelas($periode, $dosen);
+        $mhs = $this->buatMahasiswa($kelas, '6304240001', 'Mahasiswa Satu', $periode, 16);
+        $baris = JumlahKompen::where('mahasiswa_id', $mhs->id)->firstOrFail();
+        $this->buatRealisasi($baris, 4);
+        $this->actingAs($dosen->user);
+
+        $this->deleteJson(route('kompen.kewajiban.hapus.banyak'), ['id' => [$baris->id]])
+            ->assertStatus(422);
+
+        $this->assertDatabaseHas('jumlah_kompen', ['id' => $baris->id]);
+    }
+
     public function test_peran_lain_ditolak(): void
     {
         $periode = $this->buatPeriode();

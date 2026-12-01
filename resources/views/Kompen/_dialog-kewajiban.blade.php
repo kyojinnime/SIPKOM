@@ -102,3 +102,20 @@
         </div>
     </form>
 </dialog>
+
+{{-- Konfirmasi hapus massal dari pilihan (centang) di daftar --}}
+<dialog class="modal modal--konfirmasi" id="modal-hapus-terpilih"
+        data-url="{{ route('kompen.kewajiban.hapus.banyak') }}">
+    <form class="modal__isi" novalidate>
+        <div class="modal__badan">
+            <p class="galat-umum" data-galat-umum role="alert" hidden></p>
+            <p data-sub></p>
+            <p class="batal-info">Kewajiban dihapus permanen. Baris yang sudah punya realisasi dilewati; gunakan Batalkan agar riwayat tetap tersimpan.</p>
+        </div>
+
+        <div class="modal__kaki">
+            <button type="button" class="btn btn--garis" data-tutup>Batal</button>
+            <button type="submit" class="btn btn--bahaya" data-kirim>Hapus Terpilih</button>
+        </div>
+    </form>
+</dialog>
