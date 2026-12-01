@@ -371,12 +371,9 @@
         var periode = dlgTambah.getAttribute('data-periode');
         if (periode) { form.elements['periode_id'].value = periode; }
 
-        // Kembali ke mode "pilih mahasiswa terdaftar"
-        var blokBaru = dlgTambah.querySelector('[data-baru]');
-        if (blokBaru) { blokBaru.hidden = true; }
-        form.elements['nim'].required = false;
-        form.elements['nama_mahasiswa'].required = false;
-        form.elements['kelas_id'].required = false;
+        // Sinkronkan tampilan dengan pilihan default (kosong = mode mahasiswa baru).
+        // reset() mengembalikan nilai tanpa memicu event change, jadi picu manual.
+        form.elements['mahasiswa_id'].dispatchEvent(new Event('change'));
 
         dlgTambah.showModal();
         form.elements['mahasiswa_id'].focus();
