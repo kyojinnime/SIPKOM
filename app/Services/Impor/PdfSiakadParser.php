@@ -42,8 +42,8 @@ class PdfSiakadParser
         private const JARAK_GABUNG_ANGKA = 6.0;
 
     // Dua potongan angka dianggap satu bila yang kedua mulai tepat di ujung yang pertama (selisih sampai batas ini).
-    // Antar kolom absensi selalu ada jarak lebih besar (sekitar 3 poin atau lebih).
-    private const GAP_GABUNG_ANGKA = 1.8;
+    // PDF tertentu menyimpan tiap karakter dengan jarak 0,05-0,1 poin; antar kolom absensi selalu lebih lebar.
+    private const GAP_GABUNG_ANGKA = 0.8;
 
     // Huruf yang berdempetan (jarak awal ke awal sampai batas ini) disatukan menjadi satu kata pada judul kolom
     private const GAP_GABUNG_KATA = 8.5;
@@ -189,8 +189,10 @@ class PdfSiakadParser
 
             foreach ($baris['frag'] as $f) {
                 $angka = preg_match('/^[\d.]+$/', $f['t']) === 1;
+                // NIM utuh di kolom kiri tidak boleh menempel ke nomor baris di depannya
+                $nim = $f['x'] < 110 && preg_match('/^\d{10}$/', $f['t']) === 1;
 
-                if ($angka && $terakhir !== null
+                if ($angka && !$nim && $terakhir !== null
                     && $f['x'] >= $terakhir['x']
                     && ($f['x'] - ($terakhir['x'] + $this->lebarAngka($terakhir['t']))) <= self::GAP_GABUNG_ANGKA) {
                     // Sambung ke token angka sebelumnya
@@ -418,13 +420,31 @@ class PdfSiakadParser
     private function bacaBaris(array $frag, array $barisNim, array $header): array
     {
         $kolom = $header['kolom'];
-        $nimX = $barisNim[0]['x'];
+        // NIM selalu satu kolom paling kiri. Nomor identitas (NIDN/NIP) di kotak atas ikut terdeteksi
+        // sebagai baris dengan x lebih kanan; buang agar nama tidak terpotong dan jumlah tidak meleset.
+        // shortcut: toleransi 10 pt cukup untuk PDF contoh, perlebar bila ada format lain.
+        $nimX = min(array_column($barisNim, 'x'));
+        $barisNim = array_values(array_filter($barisNim, fn ($r) => $r['x'] - $nimX <= 10));
 
         // ===== Nama: fragmen di zona nama, dikelompokkan ke baris NIM terdekat di atasnya =====
+        // Baris footer URL bukan nama: sering berada tepat di bawah NIM terakhir sebuah halaman.
+        $yFooter = [];
+        foreach ($this->kelompokBaris($frag) as $baris) {
+            if (stripos(implode('', array_column($baris['frag'], 't')), 'http') !== false) {
+                $yFooter[] = $baris['y'];
+            }
+        }
+
         $namaPerBaris = [];
         foreach ($frag as $f) {
-            // Nama dimulai tepat sesudah NIM (10 digit); batas dihitung dari lebar angka, bukan jarak tetap
-            if ($f['x'] < $nimX + $this->lebarAngka('0000000000') - 1.0 || $f['x'] >= $header['nilaiX']) {
+            foreach ($yFooter as $y) {
+                if (abs($y - $f['y']) <= self::TOLERANSI_Y) {
+                    continue 2;
+                }
+            }
+            // Nama selalu di kanan NIM. Fragmen di kiri/tepat NIM adalah nomor baris atau NIM itu sendiri;
+            // lebar cetak 10 digit berbeda tiap halaman (35-40 pt), jadi jangan pakai perkiraan lebar.
+            if ($f['x'] <= $nimX + 1.0 || $f['x'] >= $header['nilaiX']) {
                 continue;
             }
             // Baris NIM terdekat yang y-nya sama atau di atas fragmen ini

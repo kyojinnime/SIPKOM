@@ -175,4 +175,26 @@ class PdfSiakadParserTest extends TestCase
         $this->assertSame(2, $kelasA['6103250064']['sp']);
         $this->assertSame('MHD. FARIJH ANANDA CAHYAWITA', $kelasA['6103250019']['nama']);
     }
+
+    /** Gabung potongan angka: per karakter disatukan, antar kolom dan NIM utuh tidak boleh menempel. */
+    public function test_gabung_potongan_angka(): void
+    {
+        $parser = new PdfSiakadParser();
+        $metode = new \ReflectionMethod($parser, 'gabungKarakterAngka');
+        $metode->setAccessible(true);
+
+        $frag = fn (float $x, string $t) => ['x' => $x, 'y' => 100.0, 't' => $t, 'n' => trim($t)];
+
+        // Per karakter (jarak 0,05-0,1 pt): "1"+"0"+".0" menjadi "10.0"
+        $hasil = $metode->invoke($parser, [$frag(100.0, '1'), $frag(100.1, '0'), $frag(100.2, '.0')]);
+        $this->assertSame(['10.0'], array_column($hasil, 't'));
+
+        // Antar kolom: "5.0" (lebar 10 pt) lalu "13.0" berjarak 1,27 pt tetap dua angka
+        $hasil = $metode->invoke($parser, [$frag(100.0, '5.0'), $frag(111.27, '13.0')]);
+        $this->assertSame(['5.0', '13.0'], array_column($hasil, 't'));
+
+        // NIM 10 digit tidak boleh menempel ke nomor baris di depannya
+        $hasil = $metode->invoke($parser, [$frag(61.35, '17'), $frag(69.6, '6404240018')]);
+        $this->assertSame(['17', '6404240018'], array_column($hasil, 't'));
+    }
 }
