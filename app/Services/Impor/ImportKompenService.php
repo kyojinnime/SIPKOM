@@ -185,9 +185,17 @@ class ImportKompenService
                 $entri['mhs_baru']++;
             } else {
                 $kelasLama = (int) $mhs->kelas_id;
-                if ($mhs->nama_mahasiswa !== $nama || $kelasLama !== (int) $kelas->id) {
-                    $mhs->update(['nama_mahasiswa' => $nama, 'kelas_id' => $kelas->id]);
-                    if ($kelasLama !== (int) $kelas->id) {
+                $perubahan = [];
+                // Nama master yang sudah terisi tidak ditimpa hasil PDF; hanya nama kosong yang diisi.
+                if (trim((string) $mhs->nama_mahasiswa) === '' && $mhs->nama_mahasiswa !== $nama) {
+                    $perubahan['nama_mahasiswa'] = $nama;
+                }
+                if ($kelasLama !== (int) $kelas->id) {
+                    $perubahan['kelas_id'] = $kelas->id;
+                }
+                if (!empty($perubahan)) {
+                    $mhs->update($perubahan);
+                    if (isset($perubahan['kelas_id'])) {
                         LogAktivitas::catat('impor_pindah_kelas', $mhs, ['kelas_id' => $kelasLama], ['kelas_id' => $kelas->id]);
                     }
                 }
@@ -196,7 +204,7 @@ class ImportKompenService
             // Akun login: hanya dibuat bila belum punya; akun yang ada tidak disentuh (password tidak direset)
             if (!$mhs->user_id) {
                 $akun = User::create([
-                    'name'                 => $nama,
+                    'name'                 => $mhs->nama_mahasiswa ?: $nama,
                     'username'             => $r['nim'],
                     'email'                => null,
                     'password'             => config('sipkom.password_awal'),   // di-hash otomatis oleh cast

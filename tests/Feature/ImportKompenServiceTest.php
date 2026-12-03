@@ -99,6 +99,64 @@ class ImportKompenServiceTest extends TestCase
         $this->assertSame(10, $r['total']['disimpan']);
     }
 
+    public function test_nim_ganda_antar_blok_ditolak_semua(): void
+    {
+        [$periode, $admin, , $hasil] = $this->siapkan();
+
+        // Salin satu baris ke blok lain: NIM yang sama muncul di dua kelas.
+        $hasil['blok'][1]['baris'][] = $hasil['blok'][0]['baris'][0];
+
+        $r = app(ImportKompenService::class)->simpan($hasil, $periode, $admin, 'uji.pdf', 'hash1');
+
+        $this->assertSame(2, $r['total']['ditolak']);
+        $this->assertSame(9, $r['total']['disimpan']);
+        $alasan = array_column($r['galat'], 'alasan');
+        $this->assertCount(2, array_filter($alasan, fn ($a) => str_contains($a, 'lebih dari sekali')));
+    }
+
+    public function test_nilai_a_berbeda_dengan_total_sia_ditolak(): void
+    {
+        [$periode, $admin, , $hasil] = $this->siapkan();
+
+        $hasil['blok'][0]['baris'][0]['total_sia'] = $hasil['blok'][0]['baris'][0]['a'] + 1;
+
+        $r = app(ImportKompenService::class)->simpan($hasil, $periode, $admin, 'uji.pdf', 'hash1');
+
+        $this->assertSame(1, $r['total']['ditolak']);
+        $this->assertSame(9, $r['total']['disimpan']);
+        $this->assertStringContainsString('Total SIA', $r['galat'][0]['alasan']);
+    }
+
+    public function test_periode_tidak_cocok_menolak_semua_baris(): void
+    {
+        [$periode, $admin, , $hasil] = $this->siapkan();
+        $lain = $this->buatPeriode('2026/2027', 'ganjil', false);
+
+        $r = app(ImportKompenService::class)->simpan($hasil, $lain, $admin, 'uji.pdf', 'hash1');
+
+        $this->assertSame(0, $r['total']['disimpan']);
+        $this->assertSame(['ditolak', 'ditolak'], array_column($r['blok'], 'status'));
+        $this->assertSame(0, Kelas::count());
+    }
+
+    public function test_nama_master_tidak_ditimpa_nama_dari_pdf(): void
+    {
+        [$periode, $admin, , $hasil] = $this->siapkan();
+        $layanan = app(ImportKompenService::class);
+        $layanan->simpan($hasil, $periode, $admin, 'uji.pdf', 'hash1');
+
+        $nim = $hasil['blok'][0]['baris'][0]['nim'];
+        $mhs = Mahasiswa::where('nim', $nim)->first();
+        $mhs->update(['nama_mahasiswa' => 'Nama Master']);
+
+        $hasil['blok'][0]['baris'][0]['nama'] = 'Nama PDF';
+        $hasil['meta']['dicetak_pada'] = Carbon::create(2026, 5, 1, 10, 0, 0, 'Asia/Jakarta');
+
+        $layanan->simpan($hasil, $periode, $admin, 'uji2.pdf', 'hash2');
+
+        $this->assertSame('Nama Master', $mhs->fresh()->nama_mahasiswa);
+    }
+
     public function test_jam_baru_tidak_boleh_di_bawah_jam_terlaksana(): void
     {
         [$periode, $admin, , $hasil] = $this->siapkan();

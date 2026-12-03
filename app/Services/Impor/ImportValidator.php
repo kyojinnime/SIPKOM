@@ -57,9 +57,21 @@ class ImportValidator
         }
         // Kode semester SIAKAD: tahun mulai + indeks semester (mis. 2025/2026 genap = 20252)
         $harapan = $periode->tahunMulai() . $periode->getSemesterIndex();
-        if ($meta['id_semester'] !== null && $meta['id_semester'] !== $harapan) {
-            $global[] = "Kode semester di file ({$meta['id_semester']}) tidak sama dengan yang diharapkan untuk periode ini ({$harapan}). Periksa pilihan periode.";
+
+        // NIM ganda di seluruh file: tolak semua kemunculan, bukan hanya yang kedua.
+        $hitungNim = [];
+        foreach ($hasil['blok'] as $b) {
+            foreach ($b['baris'] as $r) {
+                $hitungNim[$r['nim']] = ($hitungNim[$r['nim']] ?? 0) + 1;
+            }
         }
+        $ctx['duplikat'] = array_filter($hitungNim, fn ($n) => $n > 1);
+
+        // Periode terpilih harus sama dengan kode semester di file. Kalau tidak, seluruh
+        // blok ditolak agar data tidak masuk ke periode yang salah.
+        $ctx['semester_galat'] = $meta['id_semester'] !== null && $meta['id_semester'] !== $harapan
+            ? "Kode semester di file ({$meta['id_semester']}) tidak sama dengan periode yang dipilih ({$harapan}). Pilih periode yang sesuai dengan file."
+            : null;
 
         // ===== Analisis tiap blok kelas =====
         $blok = [];
@@ -122,6 +134,11 @@ class ImportValidator
             'baris' => [], 'hilang' => [],
             'ringkas' => ['siap' => 0, 'ditolak' => 0, 'jam' => 0],
         ];
+
+        // Periode yang dipilih tidak cocok dengan kode semester di file: tolak seluruh blok
+        if ($ctx['semester_galat'] !== null) {
+            $hasil['galat'][] = $ctx['semester_galat'];
+        }
 
         // Blok tanpa mahasiswa beralpa: tidak ada yang disimpan, kelas tidak dibuat
         if (empty($baris)) {
@@ -205,10 +222,9 @@ class ImportValidator
             $userPeta = User::whereIn('username', $nims)->pluck('id', 'username');
         }
 
-        $dilihat = [];
         foreach ($baris as $r) {
             $hasil['baris'][] = $this->nilaiBaris(
-                $r, $hasil, $kelas, $versi, $galatBlok, $mhsPeta, $jkPeta, $userPeta, $dilihat, $angkatan
+                $r, $hasil, $kelas, $versi, $galatBlok, $mhsPeta, $jkPeta, $userPeta, $ctx['duplikat'], $angkatan
             );
         }
 
@@ -342,7 +358,7 @@ class ImportValidator
     /** Menilai satu baris mahasiswa: status, pesan, dan tindakan yang akan dilakukan saat simpan. */
     private function nilaiBaris(array $r, array $hasil, ?Kelas $kelas, ?string $versi, bool $galatBlok,
                                 Collection $mhsPeta, Collection $jkPeta, Collection $userPeta,
-                                array &$dilihat, ?int $angkatan): array
+                                array $duplikat, ?int $angkatan): array
     {
         $jam = (float) $r['a'];
         $jamInt = (int) round($jam);
@@ -357,10 +373,12 @@ class ImportValidator
         // ----- Alasan MERAH (baris dilewati); pemeriksaan pertama yang kena dipakai -----
         if ($galatBlok) {
             $merah = $versi === 'lebih_lama' ? 'File lebih lama dari import terakhir.' : 'Blok kelas bermasalah. Lihat pesan di atas.';
-        } elseif (isset($dilihat[$r['nim']])) {
+        } elseif (isset($duplikat[$r['nim']])) {
             $merah = 'NIM muncul lebih dari sekali di file ini.';
         } elseif (fmod($jam, 1.0) !== 0.0) {
             $merah = "Jam harus bilangan bulat (nilai di file: {$r['a']}).";
+        } elseif (($r['total_sia'] ?? null) !== null && abs((float) $r['total_sia'] - $jam) > 0.001) {
+            $merah = "Nilai A ({$r['a']}) berbeda dengan Total SIA ({$r['total_sia']}). Periksa PDF sebelum menyimpan.";
         } else {
             // Username NIM sudah dipakai akun yang bukan milik mahasiswa ini
             $uid = $userPeta->get($r['nim']);
@@ -374,7 +392,6 @@ class ImportValidator
                 }
             }
         }
-        $dilihat[$r['nim']] = true;
 
         // ----- Tindakan dan peringatan KUNING (hanya bila tidak merah) -----
         if ($merah === null) {
@@ -394,6 +411,14 @@ class ImportValidator
             $angNim = SemesterHelper::angkatanDariNim($r['nim']);
             if ($angkatan !== null && $angNim !== null && $angNim !== $angkatan) {
                 $pesan[] = "Angkatan NIM ({$angNim}) berbeda dengan angkatan kelas ({$angkatan}).";
+            }
+            if ($mhs && trim((string) $mhs->nama_mahasiswa) !== '' && $mhs->nama_mahasiswa !== $r['nama']) {
+                $pesan[] = 'Nama di file berbeda dengan data master; nama master tidak diubah.';
+            }
+            if (!$mhs) {
+                $pesan[] = 'Mahasiswa baru akan dibuat.';
+            } elseif (!$mhs->user_id) {
+                $pesan[] = 'Akun login baru akan dibuat.';
             }
         }
 

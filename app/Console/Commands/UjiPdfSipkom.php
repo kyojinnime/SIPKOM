@@ -53,8 +53,8 @@ class UjiPdfSipkom extends Command
             ));
 
             $this->table(
-                ['NIM', 'Nama', 'A', 'SP'],
-                array_map(fn ($r) => [$r['nim'], $r['nama'], $r['a'], $r['sp'] ?? '-'], $b['baris'])
+                ['NIM', 'Nama', 'A', 'Total SIA', 'SP'],
+                array_map(fn ($r) => [$r['nim'], $r['nama'], $r['a'], $r['total_sia'] ?? '-', $r['sp'] ?? '-'], $b['baris'])
             );
 
             $jam = array_sum(array_column($b['baris'], 'a'));

@@ -20,26 +20,27 @@ use Throwable;
  *   [
  *     'meta' => ['dicetak_pada' => Carbon|null, 'id_semester' => ?string, 'id_wali' => ?string],
  *     'blok' => [ ['prodi','semester','kelas','dpa','nidn','jumlah_dibaca',
- *                  'baris' => [ ['nim','nama','a'(float),'sp'(int|null)] ]] ],
+ *                  'baris' => [ ['nim','nama','a'(float),'total_sia'(float|null),'sp'(int|null)] ]] ],
  *   ]
  */
 class PdfSiakadParser
 {
-    // Lebar satu digit dan satu titik pada angka absensi (kalibrasi dari PDF contoh)
+    // Lebar satu digit dan satu titik pada angka absensi (kalibrasi awal bila halaman tidak bisa diukur)
     private const LEBAR_DIGIT = 4.0;
     private const LEBAR_TITIK = 2.0;
 
+    // Lebar hasil ukur halaman yang sedang dibaca; diisi ambilFragmen()
+    private float $lebarDigit = self::LEBAR_DIGIT;
+    private float $lebarTitik = self::LEBAR_TITIK;
+
     // Toleransi selisih y agar dua fragmen dianggap satu baris
     private const TOLERANSI_Y = 1.5;
-
-    // Jarak maksimal (poin) pusat angka ke pusat header kolom agar dianggap milik kolom itu
-    private const TOLERANSI_KOLOM = 8.0;
 
     // Jarak y maksimal baris lanjutan nama di bawah baris NIM (nama terpanjang 3 baris, sekitar 25)
     private const MAKS_JARAK_NAMA = 40.0;
 
     // Angka yang berjarak kurang dari ini (poin) dianggap potongan dari satu angka
-        private const JARAK_GABUNG_ANGKA = 6.0;
+    private const JARAK_GABUNG_ANGKA = 6.0;
 
     // Dua potongan angka dianggap satu bila yang kedua mulai tepat di ujung yang pertama (selisih sampai batas ini).
     // PDF tertentu menyimpan tiap karakter dengan jarak 0,05-0,1 poin; antar kolom absensi selalu lebih lebar.
@@ -82,7 +83,13 @@ class PdfSiakadParser
 
             $halaman = [];
             foreach ($semuaHalaman as $i => $page) {
-                $halaman[$i + 1] = $this->ambilFragmen($page->getDataTm());
+                // Simpan lebar hasil ukur halaman ini; jangan biarkan halaman terakhir
+                // menentukan pemetaan kolom semua halaman.
+                $halaman[$i + 1] = [
+                    'frag' => $this->ambilFragmen($page->getDataTm()),
+                    'lebarDigit' => $this->lebarDigit,
+                    'lebarTitik' => $this->lebarTitik,
+                ];
             }
         } catch (PdfTidakValidException $e) {
             throw $e;   // pesan ramah diteruskan apa adanya, jangan dibungkus pesan umum
@@ -92,19 +99,24 @@ class PdfSiakadParser
         }
 
         // PDF hasil pindai tidak punya lapisan teks
-        if (collect($halaman)->every(fn ($f) => empty($f))) {
+        if (collect($halaman)->every(fn ($h) => empty($h['frag']))) {
             throw new PdfTidakValidException(self::PESAN_TIDAK_VALID);
         }
 
         // ===== BAGIAN 2: footer (tanggal cetak, id_semester, id_wali) =====
-        $meta = $this->bacaFooter($halaman);
+        $meta = $this->bacaFooter(array_column($halaman, 'frag'));
 
         // ===== BAGIAN 3: jalan per halaman, bangun blok kelas =====
         $blok = [];            // daftar blok kelas
         $aktif = null;         // indeks blok yang sedang diisi
         $header = null;        // header kolom terakhir (dibawa ke halaman lanjutan)
 
-        foreach ($halaman as $frag) {
+        foreach ($halaman as $h) {
+            // Pakai lebar hasil ukur halaman ini untuk memetakan kolomnya
+            $this->lebarDigit = $h['lebarDigit'];
+            $this->lebarTitik = $h['lebarTitik'];
+            $frag = $h['frag'];
+
             // Halaman yang memuat label "Program Studi" membuka blok kelas baru
             $identitas = $this->bacaIdentitas($frag);
             if ($identitas !== null) {
@@ -172,7 +184,47 @@ class PdfSiakadParser
                 'n' => trim($teks),
             ];
         }
+        $this->ukurLebarDigit($hasil);
         return $this->gabungKarakterAngka($hasil);
+    }
+
+    /**
+     * Ukur lebar satu digit dari kolom NIM halaman ini. PDF yang menyimpan NIM sebagai
+     * potongan memberi jarak antar-digit yang tepat; PDF yang menyimpannya utuh tidak
+     * memberi sampel, sehingga dipakai nilai kalibrasi.
+     */
+    private function ukurLebarDigit(array $frag): void
+    {
+        $sampel = [];
+        foreach ($this->kelompokBaris($frag) as $baris) {
+            $xs = [];
+            foreach ($baris['frag'] as $f) {
+                // Kolom NIM ada di kiri; angka bertitik bukan bagian NIM
+                if ($f['x'] < 140 && preg_match('/^\d+$/', $f['t']) === 1) {
+                    $xs[] = $f;
+                }
+            }
+            usort($xs, fn ($a, $b) => $a['x'] <=> $b['x']);
+            // Baris NIM: nomor baris + NIM 10 digit yang dipecah menjadi beberapa fragmen
+            if (count($xs) < 3 || preg_match('/\d{10}/', implode('', array_column($xs, 't'))) !== 1) {
+                continue;
+            }
+            // Lewati celah nomor baris -> awal NIM; sisanya jarak antar-digit NIM
+            for ($i = 2; $i < count($xs); $i++) {
+                $lebar = ($xs[$i]['x'] - $xs[$i - 1]['x']) / strlen($xs[$i - 1]['t']);
+                if ($lebar >= 1.0 && $lebar <= 15.0) {
+                    $sampel[] = $lebar;
+                }
+            }
+        }
+        if (count($sampel) < 3) {
+            $this->lebarDigit = self::LEBAR_DIGIT;
+            $this->lebarTitik = self::LEBAR_TITIK;
+            return;
+        }
+        sort($sampel);
+        $this->lebarDigit = $sampel[intdiv(count($sampel), 2)];
+        $this->lebarTitik = $this->lebarDigit / 2;
     }
 
     /**
@@ -192,7 +244,18 @@ class PdfSiakadParser
                 // NIM utuh di kolom kiri tidak boleh menempel ke nomor baris di depannya
                 $nim = $f['x'] < 110 && preg_match('/^\d{10}$/', $f['t']) === 1;
 
-                if ($angka && !$nim && $terakhir !== null
+                // Hanya potongan lanjutan (satu karakter atau ".0") yang disambung. Angka utuh
+                // seperti "33.0" di kolom sebelah tidak boleh ikut menempel walau lebarnya sempit.
+                $lanjutan = mb_strlen($f['t']) <= 1 || str_starts_with($f['t'], '.');
+
+                // NIM kadang terpotong menjadi beberapa kelompok angka (mis. "6404221" + "126").
+                // Selama masih di kolom NIM dan totalnya belum 10 digit, sambung.
+                $akumulasi = $terakhir !== null ? $hasil[$terakhir['idx']]['t'] : '';
+                $nimLanjutan = $terakhir !== null && $terakhir['x'] < 110
+                    && preg_match('/^\d+$/', $akumulasi) === 1 && strlen($akumulasi) >= 4
+                    && strlen($akumulasi . $f['t']) <= 10;
+
+                if ($angka && !$nim && ($lanjutan || $nimLanjutan) && $terakhir !== null
                     && $f['x'] >= $terakhir['x']
                     && ($f['x'] - ($terakhir['x'] + $this->lebarAngka($terakhir['t']))) <= self::GAP_GABUNG_ANGKA) {
                     // Sambung ke token angka sebelumnya
@@ -330,7 +393,8 @@ class PdfSiakadParser
 
         return [
             'prodi'    => $nilai['program studi'] ?? null,
-            'semester' => isset($nilai['semester']) && preg_match('/\d+/', $nilai['semester'], $m) ? (int) $m[0] : null,
+            // Hanya angka utuh. "1 - 6" adalah rentang, bukan semester 1.
+            'semester' => isset($nilai['semester']) && preg_match('/^\s*(\d+)\s*$/', $nilai['semester'], $m) ? (int) $m[1] : null,
             // "Kelas C" -> "C"
             'kelas'    => isset($nilai['kelas']) ? trim(preg_replace('/^Kelas\s+/iu', '', $nilai['kelas'])) : null,
             'dpa'      => $nilai['dpa'] ?? null,
@@ -339,11 +403,6 @@ class PdfSiakadParser
     }
 
     /**
-     * Baca header kolom absensi: cari "Nr", lalu S, I, A, T(otal) berurutan di baris yang sama.
-     * Mengembalikan pusat tiap kolom dan batas kiri kolom nilai (untuk memisahkan nama).
-     * Null bila halaman ini tidak punya header (halaman lanjutan).
-     */
-        /**
      * Baca header kolom absensi: cari token "Nr", lalu S, I, A, dan "Total" berurutan sesudahnya.
      * Mengembalikan pusat tiap kolom dan batas kiri kolom nilai (untuk memisahkan nama).
      * Null bila halaman ini tidak punya header (halaman lanjutan).
@@ -376,7 +435,8 @@ class PdfSiakadParser
         $posisi = [];
         $i = 0;
         foreach ($barisHeader as $tk) {
-            if ($i < 4 && ($tk['n'] === $urut[$i] || ($urut[$i] === 'T' && $tk['n'] === 'Total'))) {
+            // Sebagian PDF menggabungkan "Total" dengan subjudulnya menjadi satu token "Total SIA".
+            if ($i < 4 && ($tk['n'] === $urut[$i] || ($urut[$i] === 'T' && str_starts_with($tk['n'], 'Total')))) {
                 $posisi[$urut[$i]] = $tk['x'];
                 $i++;
             }
@@ -466,6 +526,16 @@ class PdfSiakadParser
         $angka = array_values(array_filter($frag, fn ($f) =>
             preg_match('/^\d+(\.\d+)?$/', $f['n']) && $f['x'] >= $kiri && $f['x'] <= $kanan));
 
+        // Batas kolom = titik tengah antara dua header bersebelahan. Ini lebih tahan
+        // terhadap pergeseran font/baris daripada "pusat header terdekat".
+        $urutKolom = ['S', 'I', 'A', 'TOTAL'];
+        $batasKolom = [];
+        foreach ($urutKolom as $i => $nm) {
+            $lo = $i === 0 ? $kiri : ($kolom[$urutKolom[$i - 1]] + $kolom[$nm]) / 2;
+            $hi = $i === count($urutKolom) - 1 ? $kanan : ($kolom[$nm] + $kolom[$urutKolom[$i + 1]]) / 2;
+            $batasKolom[$nm] = [$lo, $hi];
+        }
+
         // Zona status (SP): di kanan kolom Total
         $statusX = $kolom['TOTAL'] + 18;
 
@@ -482,18 +552,13 @@ class PdfSiakadParser
             $sebaris = array_values(array_filter($angka, fn ($f) => abs($f['y'] - $r['y']) <= self::TOLERANSI_Y));
             $nilai = [];
             foreach ($this->gabungAngka($sebaris) as $f) {
-                // Pusat angka = awal + setengah lebar. Kolom = pusat header terdekat dalam toleransi
+                // Pusat angka = awal + setengah lebar; kolom = interval header yang memuatnya
                 $pusat = $f['x'] + $this->lebarAngka($f['n']) / 2;
-                $terdekat = null;
-                $jarak = PHP_FLOAT_MAX;
-                foreach ($kolom as $nm => $c) {
-                    if (abs($pusat - $c) < $jarak) {
-                        $jarak = abs($pusat - $c);
-                        $terdekat = $nm;
+                foreach ($batasKolom as $nm => [$lo, $hi]) {
+                    if ($pusat >= $lo && $pusat < $hi) {
+                        $nilai[$nm] = $f['n'];
+                        break;
                     }
-                }
-                if ($terdekat !== null && $jarak <= self::TOLERANSI_KOLOM) {
-                    $nilai[$terdekat] = $f['n'];
                 }
             }
 
@@ -505,10 +570,11 @@ class PdfSiakadParser
             $sp = preg_match('/SP([123])/i', $teksStatus, $m) ? (int) $m[1] : null;
 
             $hasil[] = [
-                'nim'  => $r['nim'],
-                'nama' => $nama,
-                'a'    => isset($nilai['A']) ? (float) $nilai['A'] : null,
-                'sp'   => $sp,
+                'nim'       => $r['nim'],
+                'nama'      => $nama,
+                'a'         => isset($nilai['A']) ? (float) $nilai['A'] : null,
+                'total_sia' => isset($nilai['TOTAL']) ? (float) $nilai['TOTAL'] : null,
+                'sp'        => $sp,
             ];
         }
         return $hasil;
@@ -568,11 +634,11 @@ class PdfSiakadParser
         return $hasil;
     }
 
-    /** Perkiraan lebar angka: tiap digit 4,0 poin, tiap titik 2,0 poin. */
+    /** Perkiraan lebar angka: tiap digit dan titik memakai lebar hasil ukur halaman. */
     private function lebarAngka(string $angka): float
     {
-        return preg_match_all('/\d/', $angka) * self::LEBAR_DIGIT
-            + substr_count($angka, '.') * self::LEBAR_TITIK;
+        return preg_match_all('/\d/', $angka) * $this->lebarDigit
+            + substr_count($angka, '.') * $this->lebarTitik;
     }
 
     /** Ratakan spasi ganda dan pangkas ujung. */

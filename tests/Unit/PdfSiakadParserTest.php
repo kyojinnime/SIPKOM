@@ -65,6 +65,7 @@ class PdfSiakadParserTest extends TestCase
             $this->assertEqualsCanonicalizing(array_keys($daftar), array_keys($peta));
             foreach ($daftar as $nim => $a) {
                 $this->assertSame($a, $peta[$nim]['a'], "A untuk {$nim}");
+                $this->assertSame($a, $peta[$nim]['total_sia'], "Total SIA untuk {$nim}");
                 $total += $peta[$nim]['a'];
             }
         }
@@ -164,6 +165,7 @@ class PdfSiakadParserTest extends TestCase
             $this->assertEqualsCanonicalizing(array_keys($daftar), array_keys($peta));
             foreach ($daftar as $nim => $a) {
                 $this->assertSame((float) $a, $peta[$nim]['a'], "A untuk {$nim}");
+                $this->assertSame((float) $a, $peta[$nim]['total_sia'], "Total SIA untuk {$nim}");
                 $total += $peta[$nim]['a'];
             }
         }
@@ -174,6 +176,27 @@ class PdfSiakadParserTest extends TestCase
         $this->assertSame(1, $kelasA['6103250019']['sp']);
         $this->assertSame(2, $kelasA['6103250064']['sp']);
         $this->assertSame('MHD. FARIJH ANANDA CAHYAWITA', $kelasA['6103250019']['nama']);
+    }
+
+    public function test_semester_rentang_tidak_dipaksa_menjadi_angka_pertama(): void
+    {
+        $parser = new PdfSiakadParser();
+        $metode = new \ReflectionMethod($parser, 'bacaIdentitas');
+        $metode->setAccessible(true);
+
+        $frag = fn (float $x, float $y, string $t) => ['x' => $x, 'y' => $y, 't' => $t, 'n' => trim($t)];
+
+        $hasil = $metode->invoke($parser, [
+            $frag(10, 200, 'Program Studi'),
+            $frag(100, 200, ': D4 - Keamanan Sistem Informasi'),
+            $frag(10, 188, 'Semester'),
+            $frag(100, 188, ': 1 - 6'),
+            $frag(10, 176, 'Kelas'),
+            $frag(100, 176, ': Kelas B'),
+        ]);
+
+        $this->assertNull($hasil['semester']);
+        $this->assertSame('B', $hasil['kelas']);
     }
 
     /** Gabung potongan angka: per karakter disatukan, antar kolom dan NIM utuh tidak boleh menempel. */
@@ -196,5 +219,16 @@ class PdfSiakadParserTest extends TestCase
         // NIM 10 digit tidak boleh menempel ke nomor baris di depannya
         $hasil = $metode->invoke($parser, [$frag(61.35, '17'), $frag(69.6, '6404240018')]);
         $this->assertSame(['17', '6404240018'], array_column($hasil, 't'));
+
+        // NIM terpotong beberapa kelompok angka tetap disambung selama masih di kolom NIM
+        $hasil = $metode->invoke($parser, [$frag(86.89, '6404221'), $frag(113.76, '103')]);
+        $this->assertSame(['6404221103'], array_column($hasil, 't'));
+
+        $hasil = $metode->invoke($parser, [$frag(70.62, '640424001'), $frag(100.45, '1')]);
+        $this->assertSame(['6404240011'], array_column($hasil, 't'));
+
+        // Angka utuh di kolom sebelah tidak boleh menempel walau jaraknya sempit
+        $hasil = $metode->invoke($parser, [$frag(514.99, '33.0'), $frag(528.7, '11.0')]);
+        $this->assertSame(['33.0', '11.0'], array_column($hasil, 't'));
     }
 }
