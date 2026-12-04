@@ -20,6 +20,14 @@ class LupaPasswordController extends Controller
     /** Domain email akun bawaan seeder yang belum bisa menerima email. */
     private const DOMAIN_EMAIL_CONTOH = '@sipkom.local';
 
+    /**
+     * Satu pesan untuk semua kasus agar keberadaan akun dan perannya tidak bocor.
+     * Mahasiswa tetap diberi petunjuk karena mereka memang tidak memakai email.
+     */
+    private const PESAN_UMUM = 'Jika akun terdaftar dan memakai email, tautan atur password baru sudah dikirim. '
+        . 'Periksa kotak masuk atau folder spam. Mahasiswa yang tidak memakai email dapat meminta reset kepada '
+        . 'dosen wali atau admin.';
+
     /** Menampilkan form permintaan tautan reset. */
     public function tampil(): View
     {
@@ -42,38 +50,20 @@ class LupaPasswordController extends Controller
         $user = User::where('email', $kunci)->first()
             ?? User::where('username', $kunci)->first();
 
-        if (!$user) {
-            return back()->withInput()
-                ->withErrors(['email' => 'Akun dengan email atau NIM tersebut tidak ditemukan.']);
+        // Akun tidak ada, nonaktif, atau tidak punya email nyata: jangan kirim apa pun,
+        // tetapi balas dengan pesan yang sama seperti akun yang valid.
+        if (!$user || !$user->is_active || !$this->bolehEmail($user)) {
+            return back()->withInput()->with('status', self::PESAN_UMUM);
         }
 
-        if (!$user->is_active) {
-            return back()->withInput()
-                ->withErrors(['email' => 'Akun Anda dinonaktifkan. Hubungi admin.']);
+        try {
+            Password::broker()->sendResetLink(['email' => $user->email]);
+        } catch (\Throwable $e) {
+            // Jangan tampilkan galat internal; pengguna tetap melihat pesan umum.
+            report($e);
         }
 
-        // Mahasiswa dan akun tanpa email nyata tidak bisa menerima tautan
-        if (!$this->bolehEmail($user)) {
-            $pesan = $user->role === 'mahasiswa'
-                ? 'Akun mahasiswa tidak memakai reset lewat email. Silakan hubungi dosen wali atau admin untuk reset password.'
-                : 'Akun ini belum memakai email yang bisa menerima surat. Silakan hubungi admin untuk reset password.';
-
-            return back()->withInput()->with('status', $pesan);
-        }
-
-        $hasil = Password::broker()->sendResetLink(['email' => $user->email]);
-
-        if ($hasil === Password::RESET_LINK_SENT) {
-            return back()->with('status', 'Tautan atur password baru sudah dikirim ke ' . $user->email . '. Periksa kotak masuk atau folder spam.');
-        }
-
-        if ($hasil === Password::RESET_THROTTLED) {
-            return back()->withInput()
-                ->withErrors(['email' => 'Tautan baru saja dikirim. Tunggu satu menit sebelum meminta lagi.']);
-        }
-
-        return back()->withInput()
-            ->withErrors(['email' => 'Tautan reset gagal dikirim. Silakan hubungi admin.']);
+        return back()->withInput()->with('status', self::PESAN_UMUM);
     }
 
     /** Form atur password baru dari tautan email. */

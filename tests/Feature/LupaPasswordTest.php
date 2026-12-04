@@ -55,16 +55,35 @@ class LupaPasswordTest extends TestCase
 
         $this->from(route('password.request'))
             ->post(route('password.email'), ['email' => $admin->username])
-            ->assertSessionHas('status', fn (string $pesan) => str_contains($pesan, 'hubungi admin'));
+            ->assertSessionHas('status', fn (string $pesan) => str_contains($pesan, 'dosen wali atau admin'));
 
         Notification::assertNothingSent();
     }
 
-    public function test_email_tidak_dikenal_menampilkan_galat(): void
+    public function test_email_tidak_dikenal_tetap_mendapat_pesan_umum(): void
     {
+        Notification::fake();
+
         $this->from(route('password.request'))
             ->post(route('password.email'), ['email' => 'tidak.ada@uji.test'])
-            ->assertSessionHasErrors('email');
+            ->assertSessionHas('status', fn (string $pesan) => str_contains($pesan, 'Jika akun terdaftar'));
+
+        Notification::assertNothingSent();
+        $this->assertDatabaseMissing('password_reset_tokens', ['email' => 'tidak.ada@uji.test']);
+    }
+
+    public function test_akun_nonaktif_tetap_mendapat_pesan_umum(): void
+    {
+        Notification::fake();
+
+        $dosen = $this->buatDosen('Dosen Uji', 'dosen_uji');
+        $dosen->user->update(['is_active' => false]);
+
+        $this->from(route('password.request'))
+            ->post(route('password.email'), ['email' => $dosen->user->email])
+            ->assertSessionHas('status', fn (string $pesan) => str_contains($pesan, 'Jika akun terdaftar'));
+
+        Notification::assertNothingSent();
     }
 
     public function test_email_reset_benar_benar_dirender_dan_dikirim(): void
