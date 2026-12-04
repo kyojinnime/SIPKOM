@@ -43,6 +43,23 @@ class JumlahKompen extends Model
     }
 
     /**
+     * Aktifkan kembali kewajiban yang dibatalkan sebagai kewajiban baru.
+     * Realisasi sebelum aktivasi diabaikan lewat mulai_dihitung_id, sama seperti
+     * aktivasi manual di halaman Data Kompen.
+     */
+    public function aktifkanKembali(int $jam, ?string $keterangan = null): void
+    {
+        $idTerakhir = (int) (Kompen::where('mahasiswa_id', $this->mahasiswa_id)->max('id') ?? 0);
+
+        $this->jumlah_jam = $jam;
+        $this->keterangan = $keterangan;
+        $this->dibatalkan_pada = null;
+        $this->alasan_batal = null;
+        $this->mulai_dihitung_id = $idTerakhir ?: null;
+        $this->save();
+    }
+
+    /**
      * Menambahkan kolom virtual jam_terlaksana = total jam sesi yang selesai
      * DAN sudah divalidasi pengawas. Sesi yang di-soft-delete tidak ikut dihitung.
      */

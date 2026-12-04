@@ -170,4 +170,37 @@ class KewajibanAktivasiTest extends TestCase
             'jumlah_jam'     => 8,
         ])->assertCreated();
     }
+
+    public function test_method_aktivasi_ulang_mengisi_marker_dan_mengabaikan_realisasi_lama(): void
+    {
+        $periode = $this->buatPeriode();
+        $dosen = $this->buatDosen('Eva', 'eva');
+        $kelas = $this->buatKelas($periode, $dosen);
+        $mhs = $this->buatMahasiswa($kelas, '6304240001', 'Mahasiswa Satu', $periode, 16);
+
+        $baris = JumlahKompen::where('mahasiswa_id', $mhs->id)->firstOrFail();
+        $realisasiLama = $this->buatRealisasi($baris, 8);
+
+        $baris->update([
+            'dibatalkan_pada' => now(),
+            'alasan_batal' => 'Salah input',
+        ]);
+
+        // Method yang dipakai jalur manual dan import.
+        $baris->fresh()->aktifkanKembali(8, null);
+        $baris->refresh();
+
+        $this->assertSame((int) $realisasiLama->id, (int) $baris->mulai_dihitung_id);
+        $this->assertNull($baris->dibatalkan_pada);
+
+        $ring = KompenHitung::ringkasan($mhs->id);
+        $this->assertSame(0, $ring['terlaksana']);
+        $this->assertSame(8, $ring['sisa']);
+
+        // Realisasi setelah aktivasi tetap dihitung.
+        $this->buatRealisasi($baris, 3);
+        $ring = KompenHitung::ringkasan($mhs->id);
+        $this->assertSame(3, $ring['terlaksana']);
+        $this->assertSame(5, $ring['sisa']);
+    }
 }

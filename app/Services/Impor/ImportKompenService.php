@@ -231,14 +231,13 @@ class ImportKompenService
                 $lama = (int) $jk->jumlah_jam;
                 $batal = $jk->dibatalkan_pada !== null;
 
-                if ($lama !== $jam || $batal || $jk->keterangan !== $ket) {
+                if ($batal) {
+                    // Import mengaktifkan kembali kewajiban yang pernah dibatalkan.
+                    // Method model mengisi mulai_dihitung_id agar realisasi lama tidak dihitung.
+                    $jk->aktifkanKembali($jam, $ket);
+                } elseif ($lama !== $jam || $jk->keterangan !== $ket) {
                     $jk->jumlah_jam = $jam;
                     $jk->keterangan = $ket;
-                    if ($batal) {
-                        // Import mengaktifkan kembali kewajiban yang pernah dibatalkan
-                        $jk->dibatalkan_pada = null;
-                        $jk->alasan_batal = null;
-                    }
                     $jk->save();
                 }
 

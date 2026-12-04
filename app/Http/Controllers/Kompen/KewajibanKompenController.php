@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Kompen;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Kompen\TambahKewajibanRequest;
 use App\Models\JumlahKompen;
-use App\Models\Kompen;
 use App\Models\LogAktivitas;
 use App\Models\Mahasiswa;
 use App\Models\User;
@@ -45,16 +44,11 @@ class KewajibanKompenController extends Controller
                     'dibatalkan' => true,
                 ];
 
-                // Penanda: id realisasi terakhir saat ini; yang lebih lama dari ini diabaikan
-                $idTerakhir = (int) (Kompen::where('mahasiswa_id', $mahasiswa->id)->max('id') ?? 0);
-
-                $ada->update([
-                    'jumlah_jam' => (int) $data['jumlah_jam'],
-                    'keterangan' => ($data['keterangan'] ?? null) ?: null,
-                    'dibatalkan_pada' => null,
-                    'alasan_batal' => null,
-                    'mulai_dihitung_id' => $idTerakhir ?: null,
-                ]);
+                // Penanda id realisasi terakhir diisi oleh method model, sama dengan jalur import.
+                $ada->aktifkanKembali(
+                    (int) $data['jumlah_jam'],
+                    ($data['keterangan'] ?? null) ?: null
+                );
                 LogAktivitas::catat('kewajiban_aktifkan', $ada, $lama, [
                     'jumlah_jam' => (int) $data['jumlah_jam'],
                     'keterangan' => $ada->keterangan,
