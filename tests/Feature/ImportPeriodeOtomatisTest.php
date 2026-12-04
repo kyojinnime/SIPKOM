@@ -18,14 +18,12 @@ class ImportPeriodeOtomatisTest extends TestCase
 {
     use RefreshDatabase, SiapkanData;
 
-    private const BERKAS = 'tests/Fixtures/laporan-evaluasi.pdf';   // id_semester 20252 = 2025/2026 genap
+    private const BERKAS = 'tests/Fixtures/sintetis-1.pdf';   // id_semester 20252 = 2025/2026 genap
 
     /** Unggahan file fixture yang isinya benar-benar dibaca parser. */
     private function berkas(): UploadedFile
     {
-        if (! is_file(base_path(self::BERKAS))) {
-            $this->markTestSkipped('Salin PDF contoh ke '.self::BERKAS);
-        }
+        $this->assertFileExists(base_path(self::BERKAS), 'Jalankan php tests/Fixtures/buat-fixture.php');
 
         return new UploadedFile(base_path(self::BERKAS), 'laporan.pdf', 'application/pdf', null, true);
     }
@@ -34,17 +32,17 @@ class ImportPeriodeOtomatisTest extends TestCase
     {
         Prodi::forceCreate(['nama_prodi' => 'D4 Rekayasa Perangkat Lunak']);
         $periode = $this->buatPeriode('2025/2026', 'genap', $periodeAktif);
-        $eva = $this->buatDosen('Eva Yumami', 'eva_uji');
+        $rina = $this->buatDosen('Rina Kartika', 'rina_uji');
 
-        return [$periode, $eva];
+        return [$periode, $rina];
     }
 
     public function test_periode_dibaca_otomatis_bila_tidak_dipilih(): void
     {
-        [$periode, $eva] = $this->siapkan();
+        [$periode, $rina] = $this->siapkan();
 
         // Ikuti redirect ke pratinjau: label periode hasil deteksi otomatis harus tampil
-        $this->actingAs($eva->user)
+        $this->actingAs($rina->user)
             ->followingRedirects()
             ->post(route('kompen.import.pratinjau'), ['berkas' => $this->berkas()])
             ->assertSessionHasNoErrors()
@@ -56,9 +54,9 @@ class ImportPeriodeOtomatisTest extends TestCase
 
     public function test_pilihan_manual_tetap_dipakai(): void
     {
-        [$periode, $eva] = $this->siapkan();
+        [$periode, $rina] = $this->siapkan();
 
-        $this->actingAs($eva->user)
+        $this->actingAs($rina->user)
             ->post(route('kompen.import.pratinjau'), ['periode_id' => $periode->id, 'berkas' => $this->berkas()])
             ->assertSessionHasNoErrors()
             ->assertRedirect();
@@ -67,10 +65,10 @@ class ImportPeriodeOtomatisTest extends TestCase
     public function test_dosen_ditolak_bila_kode_semester_bukan_periode_aktif(): void
     {
         // File 2025/2026 genap, tetapi periode aktif lain
-        [$periode, $eva] = $this->siapkan(false);
+        [$periode, $rina] = $this->siapkan(false);
         $this->buatPeriode('2026/2027', 'ganjil', true);
 
-        $this->actingAs($eva->user)
+        $this->actingAs($rina->user)
             ->post(route('kompen.import.pratinjau'), ['berkas' => $this->berkas()])
             ->assertSessionHasErrors('periode_id');
 
@@ -81,11 +79,11 @@ class ImportPeriodeOtomatisTest extends TestCase
     {
         // Hanya 2026/2027 ganjil ada, file untuk 2025/2026 genap
         $this->buatPeriode('2026/2027', 'ganjil', true);
-        $eva = $this->buatDosen('Eva Yumami', 'eva_uji');
+        $rina = $this->buatDosen('Rina Kartika', 'rina_uji');
 
         $this->assertNull(Periode::dariKodeSiakad('20252'));
 
-        $this->actingAs($eva->user)
+        $this->actingAs($rina->user)
             ->post(route('kompen.import.pratinjau'), ['berkas' => $this->berkas()])
             ->assertSessionHasErrors('periode_id');
     }

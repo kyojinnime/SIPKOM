@@ -51,6 +51,8 @@ yarn-error.log
 
 # === DATA MAHASISWA ASLI (PDF SIAKAD, REKAP, DUMP DATABASE) ===
 *.pdf
+# Fixture sintetis (data fiktif) untuk tes parser/import; PDF asli tetap diabaikan
+!tests/Fixtures/sintetis-*.pdf
 *.xlsx
 *.sql
 *.sql.gz

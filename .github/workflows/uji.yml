@@ -74,7 +74,8 @@ jobs:
         run: vendor/bin/pint --test
 
       - name: Jalankan test
-        run: php artisan test --coverage --coverage-clover build/coverage.xml
+        # --fail-on-skipped: fixture hilang tidak boleh membuat tes dilewati diam-diam
+        run: php artisan test --coverage --coverage-clover build/coverage.xml --fail-on-skipped
 
       - name: Simpan laporan coverage
         if: always()

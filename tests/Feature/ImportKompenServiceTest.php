@@ -21,27 +21,25 @@ class ImportKompenServiceTest extends TestCase
 {
     use RefreshDatabase, SiapkanData;
 
-    private const BERKAS = 'tests/Fixtures/laporan-evaluasi.pdf';
+    private const BERKAS = 'tests/Fixtures/sintetis-1.pdf';
 
-    /** Data dasar + hasil baca PDF contoh. Dilewati bila fixture belum disalin. */
+    /** Data dasar + hasil baca PDF sintetis. Fixture hilang = tes gagal, bukan dilewati. */
     private function siapkan(): array
     {
-        if (!is_file(base_path(self::BERKAS))) {
-            $this->markTestSkipped('Salin PDF contoh ke ' . self::BERKAS);
-        }
+        $this->assertFileExists(base_path(self::BERKAS), 'Jalankan php tests/Fixtures/buat-fixture.php');
 
         $periode = $this->buatPeriode('2025/2026', 'genap', true);
         Prodi::forceCreate(['nama_prodi' => 'D4 Rekayasa Perangkat Lunak']);
         $admin = $this->buatAkun('admin', 'admin_uji');
-        $eva = $this->buatDosen('Eva Yumami', 'eva_uji');
+        $rina = $this->buatDosen('Rina Kartika', 'rina_uji');
         $hasil = app(PdfSiakadParser::class)->parse(base_path(self::BERKAS));
 
-        return [$periode, $admin, $eva, $hasil];
+        return [$periode, $admin, $rina, $hasil];
     }
 
     public function test_import_membuat_kelas_mahasiswa_akun_dan_jam_wajib(): void
     {
-        [$periode, $admin, $eva, $hasil] = $this->siapkan();
+        [$periode, $admin, $rina, $hasil] = $this->siapkan();
 
         $r = app(ImportKompenService::class)->simpan($hasil, $periode, $admin, 'uji.pdf', 'hash1');
 
@@ -54,7 +52,7 @@ class ImportKompenServiceTest extends TestCase
         $this->assertSame(199, (int) JumlahKompen::where('periode_id', $periode->id)->sum('jumlah_jam'));
 
         // Dosen wali terdaftar (nama cocok tanpa gelar) otomatis tertaut ke kedua kelas
-        $this->assertSame(2, PenugasanDosenWali::where('dosen_wali_id', $eva->id)->where('periode_id', $periode->id)->count());
+        $this->assertSame(2, PenugasanDosenWali::where('dosen_wali_id', $rina->id)->where('periode_id', $periode->id)->count());
         $this->assertSame(2, RiwayatImpor::count());
     }
 
@@ -65,7 +63,7 @@ class ImportKompenServiceTest extends TestCase
         $layanan->simpan($hasil, $periode, $admin, 'uji.pdf', 'hash1');
 
         // Satu mahasiswa sudah mengganti password awalnya
-        $akun = User::where('username', '6304240068')->first();
+        $akun = User::where('username', '6399990003')->first();
         $akun->update(['must_change_password' => false]);
 
         $r = $layanan->simpan($hasil, $periode, $admin, 'uji.pdf', 'hash1');   // file yang sama
@@ -79,7 +77,7 @@ class ImportKompenServiceTest extends TestCase
 
     public function test_file_lebih_lama_ditolak_untuk_dosen_wali_dan_butuh_centang_timpa_untuk_admin(): void
     {
-        [$periode, $admin, $eva, $hasil] = $this->siapkan();
+        [$periode, $admin, $rina, $hasil] = $this->siapkan();
         $layanan = app(ImportKompenService::class);
         $layanan->simpan($hasil, $periode, $admin, 'baru.pdf', 'hash-baru');   // dicetak 17 April 2026
 
@@ -87,7 +85,7 @@ class ImportKompenServiceTest extends TestCase
         $lama['meta']['dicetak_pada'] = Carbon::create(2026, 3, 1, 10, 0, 0, 'Asia/Jakarta');
 
         // Dosen wali: kedua blok ditolak, tidak ada yang tersimpan
-        $r = $layanan->simpan($lama, $periode, $eva->user, 'lama.pdf', 'hash-lama');
+        $r = $layanan->simpan($lama, $periode, $rina->user, 'lama.pdf', 'hash-lama');
         $this->assertSame(0, $r['total']['disimpan']);
         $this->assertSame(['ditolak', 'ditolak'], array_column($r['blok'], 'status'));
 
@@ -163,15 +161,15 @@ class ImportKompenServiceTest extends TestCase
         $layanan = app(ImportKompenService::class);
         $layanan->simpan($hasil, $periode, $admin, 'uji.pdf', 'hash1');
 
-        // Andri Saputra (21 jam) sudah melaksanakan 10 jam
-        $baris = JumlahKompen::where('mahasiswa_id', Mahasiswa::where('nim', '6304240072')->value('id'))->first();
+        // Cahaya Putri (21 jam) sudah melaksanakan 10 jam
+        $baris = JumlahKompen::where('mahasiswa_id', Mahasiswa::where('nim', '6399990004')->value('id'))->first();
         $this->buatRealisasi($baris, 10);
 
         // File yang lebih baru menurunkan jamnya menjadi 5
         $baru = $hasil;
         foreach ($baru['blok'] as $i => $blok) {
             foreach ($blok['baris'] as $j => $mhs) {
-                if ($mhs['nim'] === '6304240072') {
+                if ($mhs['nim'] === '6399990004') {
                     $baru['blok'][$i]['baris'][$j]['a'] = 5.0;
                 }
             }
@@ -181,7 +179,7 @@ class ImportKompenServiceTest extends TestCase
         $r = $layanan->simpan($baru, $periode, $admin, 'baru.pdf', 'hash-baru');
 
         $this->assertSame(1, $r['total']['ditolak']);
-        $this->assertSame('6304240072', $r['galat'][0]['nim']);
+        $this->assertSame('6399990004', $r['galat'][0]['nim']);
         $this->assertSame(21, (int) $baris->fresh()->jumlah_jam);   // jam lama tidak berubah
     }
 }

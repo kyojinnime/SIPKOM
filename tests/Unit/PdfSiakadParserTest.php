@@ -8,13 +8,11 @@ use Tests\TestCase;
 
 class PdfSiakadParserTest extends TestCase
 {
-    /** Jalankan parser pada PDF contoh. Dilewati bila fixture belum disalin. */
+    /** Jalankan parser pada PDF sintetis. Fixture hilang = tes gagal, bukan dilewati. */
     private function hasil(): array
     {
-        $path = base_path('tests/Fixtures/laporan-evaluasi.pdf');
-        if (!is_file($path)) {
-            $this->markTestSkipped('Salin PDF contoh ke tests/Fixtures/laporan-evaluasi.pdf');
-        }
+        $path = base_path('tests/Fixtures/sintetis-1.pdf');
+        $this->assertFileExists($path, 'Jalankan php tests/Fixtures/buat-fixture.php');
         return (new PdfSiakadParser())->parse($path);
     }
 
@@ -38,7 +36,7 @@ class PdfSiakadParserTest extends TestCase
         $this->assertSame(4, $h['blok'][0]['semester']);
         $this->assertSame('C', $h['blok'][0]['kelas']);
         $this->assertStringContainsString('Rekayasa', $h['blok'][0]['prodi']);
-        $this->assertStringContainsString('YUMAMI', $h['blok'][0]['dpa']);
+        $this->assertStringContainsString('KARTIKA', $h['blok'][0]['dpa']);
         $this->assertSame(23, $h['blok'][0]['jumlah_dibaca']);   // 23 baris mahasiswa, termasuk yang tanpa A
 
         // Blok 2: Kelas B, semester 6
@@ -51,11 +49,11 @@ class PdfSiakadParserTest extends TestCase
     {
         $h = $this->hasil();
 
-        // Nilai A yang benar untuk tiap NIM (bagian 8.5 dokumen konteks)
+        // Nilai A yang diharapkan untuk tiap NIM sintetis
         $harapan = [
-            0 => ['6304240061' => 5.0, '6304240063' => 5.0, '6304240068' => 22.0, '6304240072' => 21.0,
-                  '6304240077' => 30.0, '6304240079' => 5.0, '6304240083' => 5.0],
-            1 => ['6304230040' => 5.0, '6304230047' => 50.0, '6304230063' => 51.0],
+            0 => ['6399990001' => 5.0, '6399990002' => 5.0, '6399990003' => 22.0, '6399990004' => 21.0,
+                  '6399990005' => 30.0, '6399990006' => 5.0, '6399990007' => 5.0],
+            1 => ['6399991001' => 5.0, '6399991002' => 50.0, '6399991003' => 51.0],
         ];
 
         $total = 0.0;
@@ -78,12 +76,12 @@ class PdfSiakadParserTest extends TestCase
         $c = $this->petaNim($h['blok'][0]);
         $b = $this->petaNim($h['blok'][1]);
 
-        $this->assertSame(1, $c['6304240068']['sp']);
-        $this->assertSame(1, $c['6304240072']['sp']);
-        $this->assertSame(1, $c['6304240077']['sp']);
-        $this->assertNull($c['6304240061']['sp']);   // 5 jam tanpa SP
-        $this->assertSame(3, $b['6304230047']['sp']);
-        $this->assertSame(3, $b['6304230063']['sp']);
+        $this->assertSame(1, $c['6399990003']['sp']);
+        $this->assertSame(1, $c['6399990004']['sp']);
+        $this->assertSame(1, $c['6399990005']['sp']);
+        $this->assertNull($c['6399990001']['sp']);   // 5 jam tanpa SP
+        $this->assertSame(3, $b['6399991002']['sp']);
+        $this->assertSame(3, $b['6399991003']['sp']);
     }
 
     public function test_footer_terbaca(): void
@@ -92,7 +90,7 @@ class PdfSiakadParserTest extends TestCase
 
         $this->assertSame('2026-04-17 16:04:39', $meta['dicetak_pada']->format('Y-m-d H:i:s'));
         $this->assertSame('20252', $meta['id_semester']);
-        $this->assertSame('198904182022032008', $meta['id_wali']);
+        $this->assertSame('0012345678', $meta['id_wali']);
     }
 
     /** Dipisah dari uji lain: gagal di sini berarti spasi antar kata hilang, bukan kolom A salah. */
@@ -101,10 +99,10 @@ class PdfSiakadParserTest extends TestCase
         $h = $this->hasil();
         $c = $this->petaNim($h['blok'][0]);
 
-        $this->assertSame('Muthohhirin Hakimi', $c['6304240061']['nama']);
-        $this->assertSame('ARSYAH KHAIRIZAL', $c['6304240068']['nama']);          // dua baris
-        $this->assertSame('MUHAMMAD IQBAL SYAHBANI', $c['6304240077']['nama']);   // dua baris
-        $this->assertSame('MUHAMAD ZAHRAN ANUGRAH', $c['6304240079']['nama']);    // tiga baris
+        $this->assertSame('ALIF RAHMAN HAKIM', $c['6399990001']['nama']);
+        $this->assertSame('FARHAN ADITYA PRATAMA', $c['6399990003']['nama']);          // dua baris
+        $this->assertSame('MUHAMMAD RIZKY PRATAMA', $c['6399990005']['nama']);         // dua baris
+        $this->assertSame('MUHAMAD ZAHRAN ANUGRAH PUTRA', $c['6399990006']['nama']);   // tiga baris
     }
 
     public function test_file_bukan_pdf_ditolak_dengan_pesan_ramah(): void
@@ -121,13 +119,11 @@ class PdfSiakadParserTest extends TestCase
     }
 
     
-    /** Format SIAKAD kedua (tiap huruf satu fragmen, ada kolom Total Evaluasi). Dilewati bila fixture belum disalin. */
+    /** Format SIAKAD kedua (tiap huruf satu fragmen, ada kolom Total Evaluasi). */
     private function hasilKedua(): array
     {
-        $path = base_path('tests/Fixtures/laporan-evaluasi-2.pdf');
-        if (!is_file($path)) {
-            $this->markTestSkipped('Salin PDF contoh kedua ke tests/Fixtures/laporan-evaluasi-2.pdf');
-        }
+        $path = base_path('tests/Fixtures/sintetis-2.pdf');
+        $this->assertFileExists($path, 'Jalankan php tests/Fixtures/buat-fixture.php');
         return (new PdfSiakadParser())->parse($path);
     }
 
@@ -140,8 +136,8 @@ class PdfSiakadParserTest extends TestCase
         $this->assertSame([20, 22, 20], array_column($h['blok'], 'jumlah_dibaca'));
         $this->assertSame('D3 - Teknik Informatika', $h['blok'][0]['prodi']);
         $this->assertSame(3, $h['blok'][0]['semester']);
-        $this->assertSame('SRI MAWARNI, S.Si., M.Si.', $h['blok'][0]['dpa']);
-        $this->assertSame('Miftahul Jannah, S.Pd., M.Kom.', $h['blok'][1]['dpa']);   // DPA berbaris dua
+        $this->assertSame('SARI WULANDARI, S.Si.', $h['blok'][0]['dpa']);
+        $this->assertSame('MIFTA NURJANNAH, S.Pd.', $h['blok'][1]['dpa']);
         $this->assertSame('2026-11-12 10:16:51', $h['meta']['dicetak_pada']->format('Y-m-d H:i:s'));
         $this->assertSame('20261', $h['meta']['id_semester']);
         $this->assertNull($h['meta']['id_wali']);   // alamat SIAKAD pada file ini tidak memuat id_wali
@@ -153,10 +149,10 @@ class PdfSiakadParserTest extends TestCase
 
         // Nilai kolom A yang benar, dicocokkan dengan kolom "Total SIA ... Jam" di PDF
         $harapan = [
-            0 => ['6103250001' => 5, '6103250016' => 7, '6103250019' => 24, '6103250034' => 2,
-                  '6103250037' => 2, '6103250064' => 37, '6103250067' => 2],
-            1 => ['6103250017' => 8, '6103250059' => 3],
-            2 => ['6103250036' => 8, '6103250066' => 2],
+            0 => ['6399992001' => 5, '6399992002' => 7, '6399992003' => 24, '6399992004' => 2,
+                  '6399992005' => 2, '6399992006' => 37, '6399992007' => 2],
+            1 => ['6399993001' => 8, '6399993002' => 3],
+            2 => ['6399994001' => 8, '6399994002' => 2],
         ];
 
         $total = 0.0;
@@ -173,9 +169,9 @@ class PdfSiakadParserTest extends TestCase
 
         // SP dan nama berbaris dua
         $kelasA = $this->petaNim($h['blok'][0]);
-        $this->assertSame(1, $kelasA['6103250019']['sp']);
-        $this->assertSame(2, $kelasA['6103250064']['sp']);
-        $this->assertSame('MHD. FARIJH ANANDA CAHYAWITA', $kelasA['6103250019']['nama']);
+        $this->assertSame(1, $kelasA['6399992003']['sp']);
+        $this->assertSame(2, $kelasA['6399992006']['sp']);
+        $this->assertSame('ANDI SAPUTRA WIJAYA', $kelasA['6399992003']['nama']);
     }
 
     public function test_semester_rentang_tidak_dipaksa_menjadi_angka_pertama(): void
