@@ -94,12 +94,35 @@ class LokasiKompenMahasiswaTest extends TestCase
 
         $pengawas = $this->buatPengawas('Pengawas', 'p1');
         $ruang = $this->buatRuang($pengawas, null, ['kuota' => 2]);
-        $this->buatSesi($ruang, $pengawas->user, 2);
+        $sesi = $this->buatSesi($ruang, $pengawas->user, 2);
         $ruang->update(['status_tersedia' => true]);
 
         $this->actingAs($mhs->user)->get(route('mahasiswa.lokasi'))
             ->assertOk()
             ->assertSee('Sisa jam kompensasi kamu 0');
+
+        // Tampilan saja tidak cukup: POST langsung juga harus ditolak di server.
+        $this->actingAs($mhs->user)->post(route('mahasiswa.ajukan', $sesi->id))
+            ->assertSessionHasErrors('pengajuan');
+
+        $this->assertSame(0, PengajuanKompen::count());
+    }
+
+    public function test_mahasiswa_tanpa_kewajiban_tidak_bisa_mengajukan(): void
+    {
+        $periode = $this->buatPeriode();
+        $kelas = $this->buatKelas($periode, null);
+        $mhs = $this->buatMahasiswa($kelas, '6304240001', 'Tanpa Kewajiban', $periode, 0, true);
+
+        $pengawas = $this->buatPengawas('Pengawas', 'p1');
+        $ruang = $this->buatRuang($pengawas, null, ['kuota' => 2]);
+        $sesi = $this->buatSesi($ruang, $pengawas->user, 2);
+        $ruang->update(['status_tersedia' => true]);
+
+        $this->actingAs($mhs->user)->post(route('mahasiswa.ajukan', $sesi->id))
+            ->assertSessionHasErrors('pengajuan');
+
+        $this->assertSame(0, PengajuanKompen::count());
     }
 
     public function test_pengajuan_di_sesi_yang_sama_ditandai(): void

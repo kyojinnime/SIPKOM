@@ -8,6 +8,7 @@ use App\Models\PengajuanKompen;
 use App\Models\Ruang;
 use App\Models\SesiRuang;
 use App\Models\User;
+use App\Services\KompenHitung;
 use App\Services\NotifikasiService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -105,6 +106,20 @@ class PengajuanService
             if (!$ruang->aktif || !$ruang->status_tersedia) {
                 throw ValidationException::withMessages([
                     'sesi' => 'Ruang tidak sedang menerima pengajuan.',
+                ]);
+            }
+
+            // Kunci mahasiswa agar dua request bersamaan tidak sama-sama lolos
+            // dari batas 2 pengajuan aktif. Sekalian periksa sisa di server,
+            // karena tampilan saja tidak cukup (request langsung bisa melewatinya).
+            $mahasiswaTerkunci = Mahasiswa::whereKey($mahasiswa->id)->lockForUpdate()->firstOrFail();
+            $ring = KompenHitung::ringkasan($mahasiswaTerkunci);
+
+            if ($ring['sisa'] <= 0) {
+                throw ValidationException::withMessages([
+                    'pengajuan' => $ring['status'] === KompenHitung::TIDAK_ADA
+                        ? 'Kamu belum punya kewajiban kompensasi yang aktif.'
+                        : 'Sisa jam kompensasi kamu 0. Kamu tidak bisa mengajukan kompensasi baru.',
                 ]);
             }
 
