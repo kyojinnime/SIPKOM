@@ -4,8 +4,8 @@
 @section('judul', 'Import Selesai')
 
 @push('css')
-    <link rel="stylesheet" href="{{ asset('css/kelola-akun.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/kompen-import.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/kelola-akun.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/kompen-import.css') }}">
 @endpush
 
 @section('konten')

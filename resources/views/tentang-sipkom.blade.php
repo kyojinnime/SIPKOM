@@ -5,8 +5,8 @@
 @section('judul', 'Tentang SIPKOM')
 
 @push('css')
-    <link rel="stylesheet" href="{{ asset('css/beranda.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/tentang.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/beranda.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/tentang.css') }}">
 @endpush
 
 @section('konten')

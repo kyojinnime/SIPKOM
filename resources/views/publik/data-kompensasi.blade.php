@@ -4,13 +4,13 @@
 @section('judul', 'Data Kompensasi')
 
 @push('css')
-    <link rel="stylesheet" href="{{ asset('css/kelola-akun.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/data-kompen.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/pratinjau.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/kelola-akun.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/data-kompen.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/pratinjau.css') }}">
 @endpush
 
 @push('js')
-    <script src="{{ asset('js/saring.js') }}?v={{ filemtime(public_path('js/saring.js')) }}"></script>
+    <script src="{{ aset('js/saring.js') }}"></script>
 @endpush
 
 @section('konten')

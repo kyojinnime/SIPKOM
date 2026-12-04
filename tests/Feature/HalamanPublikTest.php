@@ -43,7 +43,8 @@ class HalamanPublikTest extends TestCase
             ->assertSee('Budi Santoso')
             ->assertSee($mhs->nim_samar)
             ->assertDontSee('6304240058')          // NIM penuh tidak boleh tampil
-            ->assertSee(ucfirst($periode->semester).' '.$periode->tahun_ajaran);
+            ->assertSee(ucfirst($periode->semester).' '.$periode->tahun_ajaran)
+            ->assertSee('css/app.css?v=', false);  // aset memakai versi filemtime
     }
 
     public function test_data_kompensasi_publik_tanpa_form_yang_mengubah_data(): void

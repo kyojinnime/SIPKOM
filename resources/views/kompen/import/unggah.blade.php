@@ -5,8 +5,8 @@
 
 @push('css')
     {{-- kelola-akun.css: kepala hijau, panel, kolom isian, kotak galat. kompen-import.css: khusus import --}}
-    <link rel="stylesheet" href="{{ asset('css/kelola-akun.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/kompen-import.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/kelola-akun.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/kompen-import.css') }}">
 @endpush
 
 @section('konten')
@@ -93,5 +93,5 @@
 @endsection
 
 @push('js')
-    <script src="{{ asset('js/kompen-import.js') }}"></script>
+    <script src="{{ aset('js/kompen-import.js') }}"></script>
 @endpush

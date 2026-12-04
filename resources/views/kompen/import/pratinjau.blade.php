@@ -4,8 +4,8 @@
 @section('judul', 'Pratinjau Import')
 
 @push('css')
-    <link rel="stylesheet" href="{{ asset('css/kelola-akun.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/kompen-import.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/kelola-akun.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/kompen-import.css') }}">
 @endpush
 
 @section('konten')
@@ -184,5 +184,5 @@
 @endsection
 
 @push('js')
-    <script src="{{ asset('js/kompen-pratinjau.js') }}"></script>
+    <script src="{{ aset('js/kompen-pratinjau.js') }}"></script>
 @endpush

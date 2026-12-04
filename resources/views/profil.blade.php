@@ -3,12 +3,12 @@
 @section('judul', 'Profil Saya')
 
 @push('css')
-    <link rel="stylesheet" href="{{ asset('css/kelola-akun.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/profil.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/kelola-akun.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/profil.css') }}">
 @endpush
 
 @push('js')
-    <script src="{{ asset('js/profil.js') }}"></script>
+    <script src="{{ aset('js/profil.js') }}"></script>
 @endpush
 
 @section('konten')

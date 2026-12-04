@@ -86,5 +86,5 @@
 @endsection
 
 @push('js')
-    <script src="{{ asset('js/login.js') }}"></script>
+    <script src="{{ aset('js/login.js') }}"></script>
 @endpush

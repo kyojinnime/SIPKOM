@@ -74,5 +74,5 @@
 @endsection
 
 @push('js')
-    <script src="{{ asset('js/login-lupa.js') }}"></script>
+    <script src="{{ aset('js/login-lupa.js') }}"></script>
 @endpush

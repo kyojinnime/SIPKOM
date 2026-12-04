@@ -3,9 +3,9 @@
 @section('judul', 'Pemantauan Mahasiswa')
 
 @push('css')
-    <link rel="stylesheet" href="{{ asset('css/kelola-akun.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/data-kompen.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/pemantauan.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/kelola-akun.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/data-kompen.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/pemantauan.css') }}">
 @endpush
 
 @section('konten')

@@ -3,8 +3,8 @@
 @section('judul', 'Dashboard Admin')
 
 @push('css')
-    <link rel="stylesheet" href="{{ asset('css/kelola-akun.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/pengawas.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/kelola-akun.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/pengawas.css') }}">
 @endpush
 
 @section('konten')

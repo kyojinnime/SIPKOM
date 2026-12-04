@@ -4,7 +4,7 @@
 @section('judul', 'Galeri Kompensasi')
 
 @push('css')
-    <link rel="stylesheet" href="{{ asset('css/beranda.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/beranda.css') }}">
 @endpush
 
 @section('konten')
@@ -32,5 +32,5 @@
 @endsection
 
 @push('js')
-    <script src="{{ asset('js/galeri.js') }}?v={{ filemtime(public_path('js/galeri.js')) }}"></script>
+    <script src="{{ aset('js/galeri.js') }}"></script>
 @endpush

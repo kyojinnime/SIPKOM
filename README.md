@@ -2,7 +2,7 @@
 
 ## Instalasi
 
-Kebutuhan: PHP 8.2+, Composer, Node.js 20+, dan MySQL/MariaDB.
+Kebutuhan: PHP 8.2+, Composer, dan MySQL/MariaDB.
 
 ```bash
 git clone https://github.com/kyojinnime/SIPKOM.git
@@ -17,7 +17,6 @@ Buat database `sipkom` di MySQL, sesuaikan `DB_*` di `.env`, lalu:
 ```bash
 php artisan migrate --seed
 php artisan storage:link    # agar foto profil/ruang tampil (Windows: jalankan sebagai admin)
-npm install && npm run build
 php artisan serve
 ```
 

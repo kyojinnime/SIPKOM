@@ -2,7 +2,7 @@
 @section('judul', 'Kelola Akun')
 
 @push('css')
-    <link rel="stylesheet" href="{{ asset('css/kelola-akun.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/kelola-akun.css') }}">
 @endpush
 
 @section('konten')
@@ -166,5 +166,5 @@
 @endsection
 
 @push('js')
-    <script src="{{ asset('js/kelola-akun.js') }}"></script>
+    <script src="{{ aset('js/kelola-akun.js') }}"></script>
 @endpush

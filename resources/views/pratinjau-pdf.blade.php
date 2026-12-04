@@ -5,8 +5,8 @@
 @section('judul', $judul)
 
 @push('css')
-    <link rel="stylesheet" href="{{ asset('css/kelola-akun.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/pratinjau.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/kelola-akun.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/pratinjau.css') }}">
 @endpush
 
 @section('konten')

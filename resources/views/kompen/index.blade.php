@@ -5,8 +5,8 @@
 
 @push('css')
         {{-- kelola-akun.css: kepala, panel, tab, baris. data-kompen.css: khusus halaman ini (sudah memuat gaya dropdown dan nomor) --}}
-    <link rel="stylesheet" href="{{ asset('css/kelola-akun.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/data-kompen.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/kelola-akun.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/data-kompen.css') }}">
 @endpush
 
 @section('konten')
@@ -307,5 +307,5 @@
 @endsection
 
 @push('js')
-    <script src="{{ asset('js/data-kompen.js') }}"></script>
+    <script src="{{ aset('js/data-kompen.js') }}"></script>
 @endpush

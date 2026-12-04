@@ -5,7 +5,7 @@
 
 @push('css')
     {{-- kelola-akun.css: kepala, panel, pil filter, keadaan kosong --}}
-    <link rel="stylesheet" href="{{ asset('css/kelola-akun.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/kelola-akun.css') }}">
 @endpush
 
 @section('konten')

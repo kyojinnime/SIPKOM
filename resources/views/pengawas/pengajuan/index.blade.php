@@ -3,9 +3,9 @@
 @section('judul', 'Pengajuan Kompensasi')
 
 @push('css')
-    <link rel="stylesheet" href="{{ asset('css/kelola-akun.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/data-kompen.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/pengawas.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/kelola-akun.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/data-kompen.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/pengawas.css') }}">
 @endpush
 
 @section('konten')

@@ -3,8 +3,8 @@
 @section('judul', 'Pesan Masuk')
 
 @push('css')
-    <link rel="stylesheet" href="{{ asset('css/kelola-akun.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/pesan-admin.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/kelola-akun.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/pesan-admin.css') }}">
 @endpush
 
 @section('konten')
@@ -85,5 +85,5 @@
 @endsection
 
 @push('js')
-    <script src="{{ asset('js/pesan-admin.js') }}?v={{ filemtime(public_path('js/pesan-admin.js')) }}"></script>
+    <script src="{{ aset('js/pesan-admin.js') }}"></script>
 @endpush

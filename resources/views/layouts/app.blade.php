@@ -14,14 +14,14 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     {{-- CSS dasar (variabel warna, header, footer, tombol) lalu CSS khusus halaman --}}
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/app.css') }}">
         {{-- Gaya popup keamanan akun: hanya untuk akun yang masih memakai password awal --}}
     @auth
-        <link rel="stylesheet" href="{{ asset('css/ganti-password.css') }}">
+        <link rel="stylesheet" href="{{ aset('css/ganti-password.css') }}">
     @endauth
     {{-- Lonceng notifikasi di header: hanya untuk akun yang sudah login --}}
     @auth
-        <link rel="stylesheet" href="{{ asset('css/notifikasi.css') }}">
+        <link rel="stylesheet" href="{{ aset('css/notifikasi.css') }}">
     @endauth
     @stack('css')
 </head>
@@ -42,15 +42,15 @@
         @include('partials.ganti-password')
     @endauth
 
-    <script src="{{ asset('js/app.js') }}?v={{ filemtime(public_path('js/app.js')) }}"></script>
+    <script src="{{ aset('js/app.js') }}"></script>
     {{-- [BARU] dropdown akun; dimuat di semua halaman karena header ada di semua halaman --}}
-    <script src="{{ asset('js/akun-menu.js') }}"></script>
+    <script src="{{ aset('js/akun-menu.js') }}"></script>
     @auth
-        <script src="{{ asset('js/ganti-password.js') }}"></script>
+        <script src="{{ aset('js/ganti-password.js') }}"></script>
     @endauth
     {{-- Lonceng notifikasi: dimuat sesudah app.js agar SIPKOM.toast tersedia --}}
     @auth
-        <script src="{{ asset('js/notifikasi.js') }}"></script>
+        <script src="{{ aset('js/notifikasi.js') }}"></script>
     @endauth
     @stack('js')
 </body>

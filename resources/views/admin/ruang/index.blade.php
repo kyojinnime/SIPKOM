@@ -3,8 +3,8 @@
 
 @push('css')
     {{-- Urutan wajib: kelola-akun.css dulu, master-data.css setelahnya --}}
-    <link rel="stylesheet" href="{{ asset('css/kelola-akun.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/admin/master-data.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/kelola-akun.css') }}">
+    <link rel="stylesheet" href="{{ aset('css/admin/master-data.css') }}">
 @endpush
 
 @section('konten')
@@ -107,6 +107,6 @@
 @endsection
 
 @push('js')
-    <script src="{{ asset('js/admin/master-data.js') }}?v={{ filemtime(public_path('js/admin/master-data.js')) }}"></script>
-    <script src="{{ asset('js/admin/ruang.js') }}?v={{ filemtime(public_path('js/admin/ruang.js')) }}"></script>
+    <script src="{{ aset('js/admin/master-data.js') }}"></script>
+    <script src="{{ aset('js/admin/ruang.js') }}"></script>
 @endpush
