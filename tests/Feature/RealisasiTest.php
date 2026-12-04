@@ -211,6 +211,53 @@ class RealisasiTest extends TestCase
         $this->assertDatabaseHas('log_aktivitas', ['aksi' => 'realisasi_ubah']);
     }
 
+    public function test_ubah_tidak_boleh_memindah_realisasi_ke_ruang_lain(): void
+    {
+        [$mhs, $pengawas, $ruang] = $this->siapkan(16);
+        $this->actingAs($pengawas->user);
+
+        $this->post(route('pengawas.realisasi.catat'), $this->dataRealisasi($mhs, $ruang, 4),
+            ['Accept' => 'application/json'])->assertStatus(201);
+
+        $kelompok = Kompen::firstOrFail()->kelompok_id;
+        $lain = $this->buatPengawas('Lain', 'lain');
+        $ruangLain = $this->buatRuang($lain, null, ['nama_ruang' => 'Lab Lain']);
+
+        $this->put(route('pengawas.realisasi.ubah', $kelompok), $this->dataRealisasi($mhs, $ruang, 4, [
+            'pengajuan_id' => null,
+            'ruang_id' => $ruangLain->id,
+            'bukti' => [],
+        ]), ['Accept' => 'application/json'])->assertForbidden();
+
+        $baris = Kompen::where('kelompok_id', $kelompok)->firstOrFail();
+        $this->assertSame((int) $mhs->id, (int) $baris->mahasiswa_id);
+        $this->assertSame((int) $ruang->id, (int) $baris->ruang_id);
+        $this->assertSame(4, (int) $baris->jumlah_jam_pelaksanaan);
+    }
+
+    public function test_ubah_tidak_boleh_memindah_realisasi_ke_mahasiswa_lain(): void
+    {
+        [$mhs, $pengawas, $ruang, $periode] = $this->siapkan(16);
+        $this->actingAs($pengawas->user);
+
+        $this->post(route('pengawas.realisasi.catat'), $this->dataRealisasi($mhs, $ruang, 4),
+            ['Accept' => 'application/json'])->assertStatus(201);
+
+        $kelompok = Kompen::firstOrFail()->kelompok_id;
+        $mhsLain = $this->buatMahasiswa($mhs->kelas, '6304240002', 'Mahasiswa Dua', $periode, 16, true);
+
+        $this->put(route('pengawas.realisasi.ubah', $kelompok), $this->dataRealisasi($mhs, $ruang, 4, [
+            'pengajuan_id' => null,
+            'mahasiswa_id' => $mhsLain->id,
+            'bukti' => [],
+        ]), ['Accept' => 'application/json'])->assertForbidden();
+
+        $baris = Kompen::where('kelompok_id', $kelompok)->firstOrFail();
+        $this->assertSame((int) $mhs->id, (int) $baris->mahasiswa_id);
+        $this->assertSame((int) $ruang->id, (int) $baris->ruang_id);
+        $this->assertSame(4, (int) $baris->jumlah_jam_pelaksanaan);
+    }
+
     public function test_hapus_mengembalikan_sisa_dan_soft_delete(): void
     {
         [$mhs, $pengawas, $ruang] = $this->siapkan(16);

@@ -120,6 +120,16 @@ class RealisasiService
                 abort(404);
             }
 
+            // Identitas catatan tidak boleh berubah lewat request ubah. Pengaman kedua
+            // setelah validasi request, agar bypass langsung ke service tetap ditolak.
+            $barisLama = $lamaRows->first();
+            if ((int) $barisLama->mahasiswa_id !== (int) $mahasiswa->getKey()
+                || (int) $barisLama->ruang_id !== (int) $ruang->getKey()) {
+                throw ValidationException::withMessages([
+                    'ruang_id' => 'Mahasiswa dan ruang realisasi tidak bisa diubah. Hapus lalu catat ulang bila perlu.',
+                ]);
+            }
+
             $this->kunciKewajiban($mahasiswa->id);
 
             // Nilai lama untuk log dan perbandingan

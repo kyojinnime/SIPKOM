@@ -19,13 +19,23 @@ class RealisasiRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        // Ubah: kelompok harus ada dan boleh dikelola akun ini
+        // Ubah: kelompok harus ada dan boleh dikelola akun ini.
+        // Mahasiswa dan ruang adalah identitas catatan, bukan isian bebas:
+        // request ubah tidak boleh memindahkan realisasi ke orang/ruang lain.
         $kelompok = $this->route('kelompok');
         if ($kelompok) {
             $baris = Kompen::with('ruang', 'mahasiswa')->where('kelompok_id', $kelompok)->first();
             abort_if($baris === null, 404);
 
-            return (bool) $this->user()?->can('update', $baris);
+            if (! $this->user()?->can('update', $baris)) {
+                return false;
+            }
+
+            $mahasiswaId = $this->input('mahasiswa_id');
+            $ruangId = $this->input('ruang_id');
+
+            return ($mahasiswaId === null || (int) $mahasiswaId === (int) $baris->mahasiswa_id)
+                && ($ruangId === null || (int) $ruangId === (int) $baris->ruang_id);
         }
 
         // Catat: ruang harus ada dan boleh mencatat realisasi di sana.
