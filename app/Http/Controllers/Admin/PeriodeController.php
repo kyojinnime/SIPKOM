@@ -71,6 +71,19 @@ class PeriodeController extends Controller
         return $p->tahunMulai() * 2 + $p->getSemesterIndex();
     }
 
+    /** Kunci semua baris periode agar dua admin tidak mengaktifkan periode bersamaan. */
+    private function kunciSemua(): void
+    {
+        Periode::query()->lockForUpdate()->get();
+    }
+
+    /** Periode yang sudah punya data tidak boleh diganti identitas tahun/semesternya. */
+    private function punyaData(int $id): bool
+    {
+        return DB::table('jumlah_kompen')->where('periode_id', $id)->exists()
+            || DB::table('riwayat_impor')->where('periode_id', $id)->exists();
+    }
+
     /** [BARU] Kalimat tambahan untuk pesan sukses bila ada penugasan yang disalin. */
     private function teksSalin(int $n): string
     {
@@ -129,6 +142,7 @@ class PeriodeController extends Controller
 
         $disalin = 0; // jumlah penugasan yang disalin dari periode aktif sebelumnya
         $periode = DB::transaction(function () use ($valid, $request, &$disalin) {
+            $this->kunciSemua();
             $lama = Periode::where('aktif', true)->first();
             $aktif = $request->boolean('aktif') || !$lama;
             if ($aktif) {
@@ -156,8 +170,18 @@ class PeriodeController extends Controller
         $periode = Periode::findOrFail($id);
         $valid = $request->validate($this->aturan($request, $id), $this->pesan());
 
+        $identitasBerubah = $valid['tahun_ajaran'] !== $periode->tahun_ajaran
+            || $valid['semester'] !== $periode->semester;
+
+        if ($identitasBerubah && $this->punyaData($periode->id)) {
+            return response()->json([
+                'pesan' => 'Tidak bisa mengubah tahun ajaran/semester: periode ini sudah punya data. Buat periode baru bila perlu.',
+            ], 409);
+        }
+
         $disalin = 0;
         DB::transaction(function () use ($periode, $valid, $request, &$disalin) {
+            $this->kunciSemua();
             $periode->update([
                 'tahun_ajaran' => $valid['tahun_ajaran'],
                 'semester'     => $valid['semester'],
@@ -186,6 +210,7 @@ class PeriodeController extends Controller
 
         $disalin = 0;
         DB::transaction(function () use ($periode, &$disalin) {
+            $this->kunciSemua();
             $lama = Periode::where('aktif', true)->first();
             Periode::where('aktif', true)->update(['aktif' => false]);
             $periode->update(['aktif' => true]);
