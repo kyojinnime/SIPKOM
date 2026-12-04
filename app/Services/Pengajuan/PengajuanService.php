@@ -123,6 +123,20 @@ class PengajuanService
                 ]);
             }
 
+            // B14: yang ditolak di ruang ini boleh mencoba lagi mulai besok,
+            // tetapi tetap boleh memakai ruang lain pada hari yang sama.
+            $ditolakHariIni = PengajuanKompen::where('mahasiswa_id', $mahasiswa->id)
+                ->where('ruang_id', $ruang->id)
+                ->where('status', PengajuanKompen::DITOLAK)
+                ->whereDate('diproses_pada', now()->toDateString())
+                ->exists();
+
+            if ($ditolakHariIni) {
+                throw ValidationException::withMessages([
+                    'pengajuan' => 'Pengajuanmu di ruang ini ditolak hari ini. Silakan ajukan lagi besok atau pilih ruang lain.',
+                ]);
+            }
+
             $aktifMahasiswa = PengajuanKompen::where('mahasiswa_id', $mahasiswa->id)->aktif()->count();
             if ($aktifMahasiswa >= 2) {
                 throw ValidationException::withMessages([

@@ -79,6 +79,50 @@ class PengajuanTest extends TestCase
         ]);
     }
 
+    public function test_yang_ditolak_bisa_langsung_mengajukan_ke_ruang_lain(): void
+    {
+        [, , $mhs, $pengawas, $ruang] = $this->siapkan();
+        $sesi = $this->bukaSesi($ruang, 5);
+
+        $this->actingAs($mhs->user)->post(route('mahasiswa.ajukan', $sesi->id))->assertRedirect();
+        $pengajuan = PengajuanKompen::where('mahasiswa_id', $mhs->id)->firstOrFail();
+
+        $this->actingAs($pengawas->user)
+            ->patch(route('pengawas.pengajuan.tolak', $pengajuan->id), ['alasan' => 'Jadwal penuh'])
+            ->assertRedirect();
+
+        // Ruang yang sama masih ditolak pada hari yang sama.
+        $this->actingAs($mhs->user)->post(route('mahasiswa.ajukan', $sesi->id))
+            ->assertSessionHasErrors('pengajuan');
+        $this->assertSame(1, PengajuanKompen::where('mahasiswa_id', $mhs->id)->count());
+
+        // Ruang lain tetap boleh dipakai karena penolakan membebaskan slot.
+        $ruangLain = $this->buatRuang($pengawas, null, ['nama_ruang' => 'Lab Lain', 'kuota' => 5]);
+        $sesiLain = $this->bukaSesi($ruangLain, 5);
+        $this->actingAs($mhs->user)->post(route('mahasiswa.ajukan', $sesiLain->id))->assertRedirect();
+
+        $this->assertSame(2, PengajuanKompen::where('mahasiswa_id', $mhs->id)->count());
+    }
+
+    public function test_yang_ditolak_boleh_mengajukan_lagi_ke_ruang_sama_besok(): void
+    {
+        [, , $mhs, $pengawas, $ruang] = $this->siapkan();
+        $sesi = $this->bukaSesi($ruang, 5);
+
+        $this->actingAs($mhs->user)->post(route('mahasiswa.ajukan', $sesi->id))->assertRedirect();
+        $pengajuan = PengajuanKompen::where('mahasiswa_id', $mhs->id)->firstOrFail();
+
+        $this->actingAs($pengawas->user)
+            ->patch(route('pengawas.pengajuan.tolak', $pengajuan->id), ['alasan' => 'Jadwal penuh'])
+            ->assertRedirect();
+
+        $this->travel(1)->days();
+
+        $this->actingAs($mhs->user)->post(route('mahasiswa.ajukan', $sesi->id))->assertRedirect();
+
+        $this->assertSame(2, PengajuanKompen::where('mahasiswa_id', $mhs->id)->count());
+    }
+
     public function test_halaman_pengajuan_tampil_dan_tolak_dengan_alasan(): void
     {
         [, , $mhs, , $ruang] = $this->siapkan();
