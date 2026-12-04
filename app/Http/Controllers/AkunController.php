@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\SesiAkun;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class AkunController extends Controller
 {
@@ -53,15 +53,9 @@ class AkunController extends Controller
 
         // Buat ID sesi baru untuk sesi ini (pengguna tetap login)
         $request->session()->migrate();
-        
-        // [BISA DIBUANG] Keluarkan perangkat/browser lain yang memakai akun ini.
-        // Hapus blok if di bawah bila fitur ini tidak diinginkan.
-        if (config('session.driver') === 'database') {
-            DB::table(config('session.table', 'sessions'))
-                ->where('user_id', $user->id)
-                ->where('id', '!=', $request->session()->getId())
-                ->delete();
-        }
+
+        // Putus sesi perangkat lain dan cookie "ingat saya"; sesi ini tetap dipakai.
+        SesiAkun::putuskan($user, $request->session()->getId());
 
         return response()->json(['pesan' => 'Password berhasil diganti.']);
     }

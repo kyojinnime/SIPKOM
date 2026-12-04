@@ -7,11 +7,11 @@ use App\Models\JumlahKompen;
 use App\Models\LogAktivitas;
 use App\Models\Mahasiswa;
 use App\Services\CakupanKompen;
+use App\Services\SesiAkun;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Str;
 
 /** Reset password akun mahasiswa ke password awal oleh dosen wali (kelasnya) atau admin (semua). */
 class ResetPasswordMahasiswaController extends Controller
@@ -40,17 +40,13 @@ class ResetPasswordMahasiswaController extends Controller
         $awal = (string) config('sipkom.password_awal');
 
         DB::transaction(function () use ($akun, $mahasiswa, $user) {
-            // Ganti token "ingat saya" agar cookie lama tidak bisa dipakai masuk lagi
-            $akun->setRememberToken(Str::random(60));
             $akun->update([
                 'password'             => config('sipkom.password_awal'),   // di-hash otomatis oleh cast
                 'must_change_password' => true,
             ]);
 
-            // Putuskan semua sesi yang sedang berjalan milik akun ini (sesi disimpan di database)
-            if (config('session.driver') === 'database') {
-                DB::table(config('session.table', 'sessions'))->where('user_id', $akun->id)->delete();
-            }
+            // Putus semua sesi dan cookie "ingat saya" milik akun ini.
+            SesiAkun::putuskan($akun);
 
             // Jejak audit: siapa mereset siapa. Password tidak dicatat.
             LogAktivitas::catat('reset_password_mahasiswa', $akun, null, [

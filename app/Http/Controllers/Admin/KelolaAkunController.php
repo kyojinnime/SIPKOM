@@ -8,6 +8,7 @@ use App\Models\Pengawas;
 use App\Models\Periode;
 use App\Models\User;
 use App\Services\PenugasanAkun;
+use App\Services\SesiAkun;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -206,10 +207,15 @@ class KelolaAkunController extends Controller
         $p = $this->profil($tipe);
         $item = $p['model']::with('user')->findOrFail($id);
 
-        $item->user->update([
-            'password' => config('sipkom.password_awal'), // di-hash otomatis oleh cast 'hashed'
-            'must_change_password' => true,
-        ]);
+        DB::transaction(function () use ($item) {
+            $item->user->update([
+                'password' => config('sipkom.password_awal'), // di-hash otomatis oleh cast 'hashed'
+                'must_change_password' => true,
+            ]);
+
+            // Password baru tidak berguna bila sesi/cookie lama masih bisa masuk.
+            SesiAkun::putuskan($item->user);
+        });
 
         return response()->json([
             'pesan' => 'Password '.$item->{$p['kolomNama']}.' direset ke password awal: '.config('sipkom.password_awal'),
