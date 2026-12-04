@@ -59,6 +59,8 @@ class LaporanRuangController extends Controller
         $ruang = $daftarRuang->firstWhere('id', $ruangId);
 
         $baris = Kompen::with(['mahasiswa.kelas.prodi', 'jumlahKompen.periode', 'ruang'])
+            // Laporan resmi hanya memuat jam yang benar-benar dihitung sistem.
+            ->tervalidasi()
             ->where('ruang_id', $ruang->id)
             ->when($periodeId > 0, fn ($q) => $q->whereHas('jumlahKompen', fn ($j) => $j->where('periode_id', $periodeId)))
             ->when($status === 'selesai', fn ($q) => $q->where('status', 'selesai'))

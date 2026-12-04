@@ -17,7 +17,7 @@ class LaporanRuangTest extends TestCase
 {
     use RefreshDatabase, SiapkanData;
 
-    private function realisasi(Mahasiswa $mhs, Ruang $ruang, Periode $periode, int $jam): void
+    private function realisasi(Mahasiswa $mhs, Ruang $ruang, Periode $periode, int $jam, bool $valid = true): void
     {
         $baris = JumlahKompen::where('mahasiswa_id', $mhs->id)
             ->where('periode_id', $periode->id)->firstOrFail();
@@ -30,7 +30,7 @@ class LaporanRuangTest extends TestCase
             'status' => 'selesai',
             'tgl_kompen' => now()->toDateString(),
             'jumlah_jam_pelaksanaan' => $jam,
-            'divalidasi_pada' => now(),
+            'divalidasi_pada' => $valid ? now() : null,
             'kelompok_id' => 'kelompok-laporan',
             'kegiatan' => 'Instal OS',
         ]);
@@ -87,6 +87,23 @@ class LaporanRuangTest extends TestCase
 
         // Kembali ke formulir dengan pilihan filter dipertahankan agar pengguna
         // tidak memilih ulang dan tahu filter mana yang kosong.
+        $this->actingAs($pengawas->user)
+            ->get(route('pengawas.laporan', ['ruang' => $ruang->id]))
+            ->assertRedirect(route('pengawas.laporan', ['ruang' => $ruang->id]))
+            ->assertSessionHas('galat');
+    }
+
+    public function test_baris_tidak_tervalidasi_tidak_masuk_laporan(): void
+    {
+        $periode = $this->buatPeriode();
+        $kelas = $this->buatKelas($periode, null);
+        $mhs = $this->buatMahasiswa($kelas, '6304240001', 'Mahasiswa Satu', $periode, 16, true);
+        $pengawas = $this->buatPengawas('Pengawas', 'p1');
+        $ruang = $this->buatRuang($pengawas);
+
+        // Status selesai tetapi belum divalidasi: tidak boleh dihitung sebagai laporan.
+        $this->realisasi($mhs, $ruang, $periode, 4, false);
+
         $this->actingAs($pengawas->user)
             ->get(route('pengawas.laporan', ['ruang' => $ruang->id]))
             ->assertRedirect(route('pengawas.laporan', ['ruang' => $ruang->id]))
