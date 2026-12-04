@@ -230,6 +230,16 @@ class HalamanPublikTest extends TestCase
         $this->get(route('publik.form', 999999))->assertNotFound();
     }
 
+    public function test_form_kompensasi_publik_dibatasi_per_ip(): void
+    {
+        // Middleware throttle menghitung permintaan sebelum controller, jadi 404 pun ikut dihitung.
+        for ($i = 1; $i <= 30; $i++) {
+            $this->get(route('publik.form', 999999))->assertNotFound();
+        }
+
+        $this->get(route('publik.form', 999999))->assertStatus(429);
+    }
+
     public function test_saring_publik_memakai_filter_otomatis(): void
     {
         $this->siapkan();

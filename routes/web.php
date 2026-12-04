@@ -38,16 +38,18 @@ Route::get('/tentang-sipkom', [BerandaController::class, 'tentang'])->name('tent
 // ===== Halaman publik (tanpa login): hanya melihat, tanpa form atau tombol ubah =====
 // Tamu, dosen, pengawas, mahasiswa, dan admin boleh membuka halaman ini;
 // aksinya tetap dibatasi route ber-middleware auth yang terpisah.
-Route::get('/data-kompensasi', [HalamanPublikController::class, 'data'])->name('publik.data');
+Route::get('/data-kompensasi', [HalamanPublikController::class, 'data'])
+    ->middleware('throttle:60,1')->name('publik.data');
 Route::get('/lokasi-kompensasi', [HalamanPublikController::class, 'lokasi'])->name('publik.lokasi');
 Route::get('/galeri-kompensasi', [HalamanPublikController::class, 'galeri'])->name('publik.galeri');
 
 // Form Kompensasi publik: siapa pun boleh mengunduh selama mahasiswa itu selesai (permintaan klien:
-// tanpa batas unduhan). Kunci memakai id mahasiswa, bukan NIM, agar NIM penuh tidak bocor di halaman publik.
+// tanpa batas unduhan untuk pemakaian wajar; lonjakan dibatasi 30/menit per IP).
+// Kunci memakai id mahasiswa, bukan NIM, agar NIM penuh tidak bocor di halaman publik.
 Route::get('/form-kompensasi/{mahasiswa}', [FormKompensasiController::class, 'publik'])
-    ->whereNumber('mahasiswa')->name('publik.form');
+    ->whereNumber('mahasiswa')->middleware('throttle:30,1')->name('publik.form');
 Route::get('/form-kompensasi/{mahasiswa}/pratinjau', [\App\Http\Controllers\PratinjauController::class, 'formPublik'])
-    ->whereNumber('mahasiswa')->name('publik.form.pratinjau');
+    ->whereNumber('mahasiswa')->middleware('throttle:30,1')->name('publik.form.pratinjau');
 
 // Foto galeri publik: hanya untuk pencatatan yang sudah selesai dan divalidasi.
 // Berkas aslinya ada di disk privat, jadi tanpa rute ini foto tidak bisa tampil di Beranda.
