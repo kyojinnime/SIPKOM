@@ -31,7 +31,7 @@ class LaporanSesiController extends Controller
         abort_if($sesi->ruang === null, 404);
         abort_unless(CakupanRuang::bolehAkses($request->user(), $sesi->ruang), 403);
 
-        $pengajuan = PengajuanKompen::with(['mahasiswa.kelas'])
+        $pengajuan = PengajuanKompen::with(['mahasiswa.kelas.prodi'])
             ->where('sesi_ruang_id', $sesi->id)
             ->where('status', PengajuanKompen::DITERIMA)
             ->orderBy('diproses_pada')
@@ -39,7 +39,7 @@ class LaporanSesiController extends Controller
             ->get();
 
         // Realisasi diikat ke pengajuan, jadi hanya jam dari peserta sesi ini
-        $realisasi = Kompen::with(['mahasiswa.kelas', 'ruang'])
+        $realisasi = Kompen::with(['mahasiswa.kelas.prodi', 'ruang'])
             ->whereIn('pengajuan_id', $pengajuan->pluck('id'))
             ->orderBy('tgl_kompen')
             ->orderBy('id')

@@ -11,10 +11,13 @@ class Periode extends Model
     protected $fillable = ['tahun_ajaran', 'semester', 'aktif'];
     protected $casts = ['aktif' => 'boolean'];
 
-    /** Mengambil periode yang sedang aktif, atau null bila belum ada. */
+    /**
+     * Mengambil periode yang sedang aktif, atau null bila belum ada.
+     * once(): cukup satu query per request walau label kelas dibaca per baris.
+     */
     public static function yangAktif(): ?self
     {
-        return static::where('aktif', true)->first();
+        return once(fn () => static::where('aktif', true)->first());
     }
 
     /**

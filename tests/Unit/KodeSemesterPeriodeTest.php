@@ -4,6 +4,8 @@ namespace Tests\Unit;
 
 use App\Models\Periode;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Once;
 use Tests\Support\SiapkanData;
 use Tests\TestCase;
 
@@ -29,5 +31,22 @@ class KodeSemesterPeriodeTest extends TestCase
         $this->assertNull(Periode::dariKodeSiakad(''));
         $this->assertNull(Periode::dariKodeSiakad('20253'));   // indeks semester tidak ada
         $this->assertNull(Periode::dariKodeSiakad('20262'));   // periode 2026/2027 genap belum dibuat
+    }
+
+    public function test_periode_aktif_dibaca_sekali_per_request(): void
+    {
+        $this->buatPeriode('2025/2026', 'genap', true);
+        Once::flush();   // mulai dari cache kosong, terlepas dari query sebelumnya
+
+        $jumlah = 0;
+        DB::listen(function () use (&$jumlah) {
+            $jumlah++;
+        });
+
+        Periode::yangAktif();
+        Periode::yangAktif();
+        Periode::yangAktif();
+
+        $this->assertSame(1, $jumlah);
     }
 }

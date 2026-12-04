@@ -59,7 +59,7 @@ class PengawasanController extends Controller
         $ruangTerpilih = $ruangId > 0 ? $ruangId : null;
 
         // ===== Sumber daftar: mahasiswa dengan pengajuan DITERIMA =====
-        $pengajuanDiterima = PengajuanKompen::with(['mahasiswa.kelas', 'ruang'])
+        $pengajuanDiterima = PengajuanKompen::with(['mahasiswa.kelas.prodi', 'ruang'])
             ->whereIn('ruang_id', $ruangIds)
             ->when($ruangTerpilih, fn ($qr) => $qr->where('ruang_id', $ruangTerpilih))
             ->where('status', PengajuanKompen::DITERIMA)
@@ -174,7 +174,7 @@ class PengawasanController extends Controller
 
         $ruangIds = CakupanRuang::ruang($request->user())->pluck('id');
 
-        $kandidat = PengajuanKompen::with(['mahasiswa.kelas', 'ruang', 'sesi'])
+        $kandidat = PengajuanKompen::with(['mahasiswa.kelas.prodi', 'ruang', 'sesi'])
             ->whereIn('ruang_id', $ruangIds)
             ->where('status', PengajuanKompen::DITERIMA)
             ->whereHas('mahasiswa', fn ($m) => $m
@@ -242,7 +242,7 @@ class PengawasanController extends Controller
             ->where('status', PengajuanKompen::DITERIMA)
             ->distinct()->pluck('mahasiswa_id')->all();
 
-        $barisLama = Kompen::with(['mahasiswa.kelas', 'ruang'])
+        $barisLama = Kompen::with(['mahasiswa.kelas.prodi', 'ruang'])
             ->whereIn('ruang_id', $ruangIds)
             ->when($ruangId, fn ($qr) => $qr->where('ruang_id', $ruangId))
             ->when(!empty($diterima), fn ($qr) => $qr->whereNotIn('mahasiswa_id', $diterima))
