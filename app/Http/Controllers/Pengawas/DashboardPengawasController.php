@@ -22,8 +22,12 @@ class DashboardPengawasController extends Controller
         $ruang = CakupanRuang::ruang($user)->get();
         $ruangIds = $ruang->pluck('id');
 
-        // Mahasiswa yang punya realisasi di ruang ini dan masih punya sisa jam
-        $mahasiswaIds = Kompen::whereIn('ruang_id', $ruangIds)
+        // Mahasiswa yang masih diterima di ruang ini dan punya sisa jam.
+        // Sumbernya pengajuan aktif, bukan baris realisasi: mahasiswa yang sudah
+        // diselesaikan (walau realisasinya masih tersimpan) tidak boleh terus
+        // dihitung sebagai mahasiswa berjalan.
+        $mahasiswaIds = PengajuanKompen::whereIn('ruang_id', $ruangIds)
+            ->where('status', PengajuanKompen::DITERIMA)
             ->distinct()->pluck('mahasiswa_id')->all();
 
         $ring = KompenHitung::ringkasanBanyak($mahasiswaIds);

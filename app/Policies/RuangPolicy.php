@@ -38,9 +38,10 @@ class RuangPolicy
         return CakupanRuang::bolehAkses($user, $ruang);
     }
 
-    /** Boleh mencatat realisasi di ruang ini; admin hanya melihat. */
+    /** Boleh mencatat realisasi di ruang ini; admin boleh mewakili pengawas. */
     public function catatRealisasi(User $user, Ruang $ruang): bool
     {
-        return $user->role === 'pengawas' && CakupanRuang::bolehAkses($user, $ruang);
+        return in_array($user->role, ['pengawas', 'admin'], true)
+            && CakupanRuang::bolehAkses($user, $ruang);
     }
 }

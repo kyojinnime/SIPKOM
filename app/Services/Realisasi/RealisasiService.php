@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\CakupanRuang;
 use App\Services\KompenHitung;
 use App\Services\NotifikasiService;
+use App\Services\Pengajuan\PengajuanService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -29,6 +30,7 @@ class RealisasiService
     public function __construct(
         private BuktiService $bukti,
         private NotifikasiService $notifikasi,
+        private PengajuanService $pengajuan,
     ) {
     }
 
@@ -94,6 +96,12 @@ class RealisasiService
             ]);
 
             $this->kirimNotifikasiCatat($mahasiswa, $ruang, $jam);
+
+            // Sisa 0 berarti kerja di ruang ini tuntas; kuota mahasiswa dilepas
+            // otomatis tanpa perlu menunggu tombol Selesaikan.
+            if (KompenHitung::ringkasan($mahasiswa)['sisa'] === 0) {
+                $this->pengajuan->tutupKarenaSisaNol($mahasiswa, $pelaku);
+            }
 
             return $barisPertama;
         });
@@ -177,6 +185,11 @@ class RealisasiService
 
             $this->kirimNotifikasiUbah($mahasiswa, $ruang);
 
+            // Koreksi jam yang membuat sisa 0 juga menutup pengajuan yang masih aktif.
+            if (KompenHitung::ringkasan($mahasiswa)['sisa'] === 0) {
+                $this->pengajuan->tutupKarenaSisaNol($mahasiswa, $pelaku);
+            }
+
             return $barisPertama;
         });
     }
@@ -203,13 +216,14 @@ class RealisasiService
             Kompen::where('kelompok_id', $kelompokId)->delete();
 
             LogAktivitas::catat('realisasi_hapus', $barisPertama, $nilaiLama, null);
-            $this->kirimNotifikasiHapus($mahasiswa);
+            $this->kirimNotifikasiHapus($mahasiswa, $pelaku);
         });
     }
 
     /**
      * Realisasi baru wajib menempel ke pengajuan yang sudah diterima.
-     * Data lama tanpa pengajuan tetap boleh diubah ($wajib = false).
+     * Setelah pengajuan ditutup (selesai), catatan lama masih boleh diubah,
+     * tetapi jam baru tidak boleh ditambahkan ke ruang itu.
      */
     private function pastikanPengajuan(?int $pengajuanId, int $mahasiswaId, int $ruangId, bool $wajib): void
     {
@@ -223,8 +237,11 @@ class RealisasiService
         }
 
         $pengajuan = PengajuanKompen::find($pengajuanId);
-        if ($pengajuan === null
-            || $pengajuan->status !== PengajuanKompen::DITERIMA
+        $boleh = $pengajuan !== null
+            && ($pengajuan->status === PengajuanKompen::DITERIMA
+                || (!$wajib && $pengajuan->status === PengajuanKompen::SELESAI));
+
+        if (!$boleh
             || (int) $pengajuan->mahasiswa_id !== $mahasiswaId
             || (int) $pengajuan->ruang_id !== $ruangId) {
             throw ValidationException::withMessages([
@@ -253,7 +270,7 @@ class RealisasiService
     }
 
     /**
-     * Terapkan hapus_bukti[] dan bukti[] baru. Total setelah perubahan wajib 2-4 foto.
+     * Terapkan hapus_bukti[] dan bukti[] baru. Total setelah perubahan wajib 1-4 foto.
      * Jumlah diperiksa sebelum berkas lama dihapus, supaya transaksi gagal tidak menghapus apa pun.
      */
     private function perbaruiBukti(string $kelompokId, User $pelaku, array $data): void
@@ -271,9 +288,9 @@ class RealisasiService
         $jumlahBaru = count($data['bukti'] ?? []);
         $sisa = $jumlahLama - count($idMilikKelompok) + $jumlahBaru;
 
-        if ($sisa < 2 || $sisa > 4) {
+        if ($sisa < 1 || $sisa > 4) {
             throw ValidationException::withMessages([
-                'bukti' => "Total bukti harus 2 sampai 4 foto (setelah perubahan: {$sisa}).",
+                'bukti' => "Total bukti harus 1 sampai 4 foto (setelah perubahan: {$sisa}).",
             ]);
         }
 
@@ -320,14 +337,15 @@ class RealisasiService
         }
     }
 
-    private function kirimNotifikasiHapus(Mahasiswa $mahasiswa): void
+    private function kirimNotifikasiHapus(Mahasiswa $mahasiswa, User $pelaku): void
     {
         if ($mahasiswa->user_id) {
+            $aktor = $pelaku->role === 'admin' ? 'admin' : 'pengawas';
             $this->notifikasi->kirim(
                 (int) $mahasiswa->user_id,
                 'realisasi',
                 'Catatan kompensasi dihapus',
-                'Satu catatan kompensasi Anda telah dihapus oleh pengawas.',
+                "Satu catatan kompensasi Anda telah dihapus oleh {$aktor}.",
                 route('kompen-saya')
             );
         }

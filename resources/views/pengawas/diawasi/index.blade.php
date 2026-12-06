@@ -12,15 +12,9 @@
     {{-- ===== Kepala: ringkasan ===== --}}
     <section class="kelola-kepala">
         <div class="kontainer">
-            <span class="mode-halaman">{{ auth()->user()->role === 'admin' ? 'Mode lihat' : 'Operasional ruang' }}</span>
+            <span class="mode-halaman">Operasional ruang</span>
             <h1>Pengawasan Ruang</h1>
-            <p>
-                @if (auth()->user()->role === 'admin')
-                    Catatan kehadiran dan bukti realisasi seluruh ruang. Admin hanya dapat melihat.
-                @else
-                    Mahasiswa yang pengajuannya kamu terima di ruang yang kamu pegang.
-                @endif
-            </p>
+            <p>Mahasiswa yang pengajuannya diterima di ruang yang dipegang, atau seluruh ruang untuk admin.</p>
             <div class="ringkas">
                 <div class="ringkas__item">
                     <span class="ringkas__angka">{{ $totalMahasiswa }}</span>
@@ -39,6 +33,13 @@
     </section>
 
     <section class="kontainer kelola pengawas">
+
+        @if (session('sukses'))
+            <div class="panel panel--pesan"><p class="pesan-sukses">{{ session('sukses') }}</p></div>
+        @endif
+        @if ($errors->any())
+            <div class="panel panel--pesan"><p class="galat-umum">{{ $errors->first() }}</p></div>
+        @endif
 
         {{-- ===== Filter ===== --}}
         <form method="GET" action="{{ route('pengawas.pengawasan') }}" class="panel filter-pengawas">
@@ -85,9 +86,7 @@
         <div class="panel">
             <div class="panel__kepala">
                 <h2>Mahasiswa diterima di ruang</h2>
-                @if (auth()->user()->role !== 'admin')
-                    <button type="button" class="btn btn--solid btn--kecil" data-catat-buka>Catat Jam</button>
-                @endif
+                <button type="button" class="btn btn--solid btn--kecil" data-catat-buka>Catat Jam</button>
             </div>
 
             {{-- Data lama: realisasi sebelum fitur pengajuan ada (tanpa pengajuan) --}}
@@ -117,6 +116,7 @@
                                 <th>Terlaksana</th>
                                 <th>Sisa total</th>
                                 <th>Status</th>
+                                <th>Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -141,6 +141,21 @@
                                     <td data-label="Status">
                                         <span class="lencana-kompen lencana-kompen--{{ $m['status'] }}">{{ $m['label'] }}</span>
                                     </td>
+                                    <td data-label="Aksi">
+                                        @if (!$m['lama'] && !empty($m['pengajuan_id']))
+                                            <button type="button" class="btn btn--solid btn--kecil"
+                                                    data-selesaikan
+                                                    data-url="{{ route('pengawas.pengajuan.selesaikan', $m['pengajuan_id']) }}"
+                                                    data-pengajuan="{{ $m['pengajuan_id'] }}"
+                                                    data-mahasiswa="{{ $m['mahasiswa_id'] }}"
+                                                    data-ruang="{{ $m['ruang_id'] }}"
+                                                    data-nama="{{ $m['nama'] }}"
+                                                    data-info="{{ $m['nim'] }} | {{ $m['kelas'] }} | {{ $m['ruang'] }} | sisa {{ $m['sisa'] }} jam"
+                                                    data-sisa="{{ $m['sisa'] }}">Selesaikan</button>
+                                        @else
+                                            <span class="sel-redup">-</span>
+                                        @endif
+                                    </td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -154,7 +169,7 @@
         {{-- ===== Realisasi terbaru: sumber ubah dan hapus ===== --}}
         <div class="panel panel--jarak">
             <div class="panel__kepala">
-                <h2>Realisasi terbaru + bukti</h2>
+                <h2>Riwayat Realisasi Ruang</h2>
                 <span class="sel-redup">25 catatan terakhir</span>
             </div>
 
@@ -169,7 +184,7 @@
                                 <th>Mahasiswa</th>
                                 <th>Ruang</th>
                                 <th>Jam</th>
-                                <th>Kegiatan</th>
+                                <th>Deskripsi Kegiatan</th>
                                 <th>Bukti</th>
                                 <th>Aksi</th>
                             </tr>
@@ -184,7 +199,7 @@
                                     </td>
                                     <td data-label="Ruang">{{ $r['ruang'] }}</td>
                                     <td data-label="Jam">{{ $r['jam'] }} jam</td>
-                                    <td data-label="Kegiatan">{{ $r['kegiatan'] ?: '-' }}</td>
+                                    <td data-label="Deskripsi Kegiatan">{{ $r['kegiatan'] ?: '-' }}</td>
                                     <td data-label="Bukti">
                                         <div class="bukti-mini">
                                             @foreach ($r['bukti'] as $b)
@@ -198,8 +213,6 @@
                                     <td data-label="Aksi">
                                         @if ($r['lama'])
                                             <span class="sel-redup">Catatan lama</span>
-                                        @elseif (auth()->user()->role === 'admin')
-                                            <span class="sel-redup">Hanya lihat</span>
                                         @else
                                             <div class="tindakan">
                                                 <button type="button" class="btn btn--garis btn--kecil" data-ubah-realisasi
@@ -235,10 +248,11 @@
     <dialog class="modal modal--lebar" data-dialog-catat aria-labelledby="judul-catat">
         <form class="modal__isi" data-form-catat action="{{ $urlCatat }}" method="POST" enctype="multipart/form-data" novalidate>
             @csrf
+            <input type="hidden" name="catat_jam" value="1" data-catat-flag>
             <div class="modal__kepala">
                 <div>
                     <h2 id="judul-catat">Catat Jam Kompensasi</h2>
-                    <p>Cari mahasiswa, isi jam, lalu unggah 2 sampai 4 foto bukti.</p>
+                    <p data-catat-sub>Cari mahasiswa, isi jam, lalu unggah 1 sampai 4 foto bukti.</p>
                 </div>
                 <button type="button" class="modal__tutup" data-tutup aria-label="Tutup">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -249,10 +263,12 @@
                 <div class="galat-umum" data-galat-umum hidden></div>
 
                 <div class="field">
-                    <label for="catat-cari">Cari mahasiswa <span class="wajib">*</span></label>
-                    <input type="search" id="catat-cari" data-cari-mahasiswa autocomplete="off"
-                           placeholder="Nama atau NIM, minimal 3 karakter" data-url="{{ $urlCari }}">
-                    <ul class="cari-hasil" data-cari-hasil hidden></ul>
+                    <div data-bagian-cari>
+                        <label for="catat-cari">Cari mahasiswa <span class="wajib">*</span></label>
+                        <input type="search" id="catat-cari" data-cari-mahasiswa autocomplete="off"
+                               placeholder="Nama atau NIM, minimal 3 karakter" data-url="{{ $urlCari }}">
+                        <ul class="cari-hasil" data-cari-hasil hidden></ul>
+                    </div>
                     <div class="cari-terpilih" data-terpilih hidden>
                         <strong data-terpilih-nama></strong>
                         <span data-terpilih-info></span>
@@ -263,6 +279,15 @@
                     <span class="galat" data-galat="mahasiswa_id"></span>
                 </div>
 
+                <div class="field" data-bagian-tanpa-catat hidden>
+                    <label class="cek-selesai">
+                        <input type="checkbox" data-tanpa-catat>
+                        <span>Tidak ada jam baru yang perlu dicatat</span>
+                    </label>
+                    <small>Pengajuan akan ditutup tanpa menambah realisasi baru.</small>
+                </div>
+
+                <div data-bagian-realisasi>
                 <div class="field-grid">
                     <div class="field">
                         <label for="catat-ruang">Ruang <span class="wajib">*</span></label>
@@ -282,7 +307,7 @@
                     </div>
 
                     <div class="field">
-                        <label for="catat-jam">Jam kredit <span class="wajib">*</span></label>
+                        <label for="catat-jam">Realisasi Jam Kompensasi <span class="wajib">*</span></label>
                         <input type="number" id="catat-jam" name="jam_kredit" min="1" step="1" inputmode="numeric">
                         <small>Sisa mahasiswa: <span data-sisa>-</span> jam</small>
                         <span class="galat" data-galat="jam_kredit"></span>
@@ -302,7 +327,7 @@
                 </div>
 
                 <div class="field">
-                    <label for="catat-kegiatan">Kegiatan</label>
+                    <label for="catat-kegiatan">Deskripsi Kegiatan Kompensasi</label>
                     <textarea id="catat-kegiatan" name="kegiatan" rows="2" maxlength="255"
                               placeholder="Pekerjaan yang dikerjakan mahasiswa."></textarea>
                     <span class="galat" data-galat="kegiatan"></span>
@@ -312,8 +337,9 @@
                     <label for="catat-bukti">Foto bukti <span class="wajib">*</span></label>
                     <input type="file" id="catat-bukti" name="bukti[]" accept="image/jpeg,image/png" multiple
                            data-bukti-input>
-                    <small>Wajib 2 sampai 4 foto JPG/PNG, maksimal 3 MB per foto.</small>
+                    <small>Wajib 1 sampai 4 foto JPG/PNG, maksimal 3 MB per foto.</small>
                     <span class="galat" data-galat="bukti"></span>
+                </div>
                 </div>
             </div>
 
@@ -351,7 +377,7 @@
                         <span class="galat" data-galat="tanggal"></span>
                     </div>
                     <div class="field">
-                        <label for="ubah-jam">Jam kredit <span class="wajib">*</span></label>
+                        <label for="ubah-jam">Realisasi Jam Kompensasi <span class="wajib">*</span></label>
                         <input type="number" id="ubah-jam" name="jam_kredit" min="1" step="1" inputmode="numeric">
                         <span class="galat" data-galat="jam_kredit"></span>
                     </div>
@@ -368,7 +394,7 @@
                 </div>
 
                 <div class="field">
-                    <label for="ubah-kegiatan">Kegiatan</label>
+                    <label for="ubah-kegiatan">Deskripsi Kegiatan Kompensasi</label>
                     <textarea id="ubah-kegiatan" name="kegiatan" rows="2" maxlength="255"></textarea>
                     <span class="galat" data-galat="kegiatan"></span>
                 </div>
@@ -376,7 +402,7 @@
                 <div class="field">
                     <label>Bukti lama</label>
                     <div class="bukti-lama" data-bukti-lama></div>
-                    <small>Centang foto yang ingin dihapus. Total bukti setelah perubahan harus tetap 2 sampai 4 foto.</small>
+                    <small>Centang foto yang ingin dihapus. Total bukti setelah perubahan harus tetap 1 sampai 4 foto.</small>
                     <span class="galat" data-galat="bukti"></span>
                 </div>
 

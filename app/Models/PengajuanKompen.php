@@ -14,6 +14,7 @@ class PengajuanKompen extends Model
     public const DITOLAK = 'ditolak';
     public const DIBATALKAN = 'dibatalkan';
     public const KEDALUWARSA = 'kedaluwarsa';
+    public const SELESAI = 'selesai';
 
     /** Status yang masih memakai slot kuota sesi. */
     public const STATUS_AKTIF = [self::MENUNGGU, self::DITERIMA];
@@ -27,6 +28,7 @@ class PengajuanKompen extends Model
         self::DITOLAK     => 'Ditolak',
         self::DIBATALKAN  => 'Dibatalkan',
         self::KEDALUWARSA => 'Kedaluwarsa',
+        self::SELESAI     => 'Selesai di ruang',
     ];
 
     protected $table = 'pengajuan_kompen';
@@ -34,13 +36,14 @@ class PengajuanKompen extends Model
     protected $fillable = [
         'sesi_ruang_id', 'ruang_id', 'mahasiswa_id', 'status',
         'tanggal_rencana', 'catatan', 'alasan_tolak', 'batas_waktu',
-        'diproses_oleh', 'diproses_pada',
+        'diproses_oleh', 'diproses_pada', 'selesai_pada',
     ];
 
     protected $casts = [
         'tanggal_rencana' => 'date',
         'batas_waktu'     => 'datetime',
         'diproses_pada'   => 'datetime',
+        'selesai_pada'    => 'datetime',
     ];
 
     public function sesi(): BelongsTo

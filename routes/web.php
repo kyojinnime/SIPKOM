@@ -141,6 +141,9 @@ Route::middleware(['auth', 'role:pengawas,admin'])->name('pengawas.')->group(fun
         ->whereNumber('pengajuan')->name('pengajuan.terima');
     Route::patch('/pengajuan/{pengajuan}/tolak', [PengajuanController::class, 'tolak'])
         ->whereNumber('pengajuan')->name('pengajuan.tolak');
+    // Selesaikan + opsional catat jam terakhir (multipart)
+    Route::post('/pengajuan/{pengajuan}/selesaikan', [PengajuanController::class, 'selesaikan'])
+        ->whereNumber('pengajuan')->middleware('throttle:20,1')->name('pengajuan.selesaikan');
 
     // W1 Dashboard pengawas
     Route::get('/dashboard/pengawas', [DashboardPengawasController::class, 'index'])->name('dashboard');

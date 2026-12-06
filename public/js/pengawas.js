@@ -365,11 +365,12 @@
         }
     }
 
-    // ===== Popup Catat Jam =====
+    // ===== Popup Catat Jam / Selesaikan =====
     var dialogCatat = document.querySelector('[data-dialog-catat]');
 
     if (dialogCatat) {
         var formCatat = dialogCatat.querySelector('[data-form-catat]');
+        var urlCatat = formCatat.getAttribute('action');
         var inputCari = formCatat.querySelector('[data-cari-mahasiswa]');
         var hasilCari = formCatat.querySelector('[data-cari-hasil]');
         var inputId = formCatat.querySelector('[data-mahasiswa-id]');
@@ -378,24 +379,100 @@
         var terpilih = formCatat.querySelector('[data-terpilih]');
         var sisaTeks = formCatat.querySelector('[data-sisa]');
         var jam = formCatat.querySelector('[name="jam_kredit"]');
+        var flagCatat = formCatat.querySelector('[data-catat-flag]');
+        var bagianCari = formCatat.querySelector('[data-bagian-cari]');
+        var bagianRealisasi = formCatat.querySelector('[data-bagian-realisasi]');
+        var bagianTanpa = formCatat.querySelector('[data-bagian-tanpa-catat]');
+        var cekTanpa = formCatat.querySelector('[data-tanpa-catat]');
+        var judulCatat = dialogCatat.querySelector('#judul-catat');
+        var subCatat = formCatat.querySelector('[data-catat-sub]');
+        var tombolSimpan = formCatat.querySelector('[data-simpan]');
         var timerCari = null;
+
+        /** Mode tutup tanpa realisasi: sembunyikan dan nonaktifkan isian jam. */
+        function aturTanpaCatat(tanpa) {
+            if (flagCatat) { flagCatat.value = tanpa ? '0' : '1'; }
+            if (bagianRealisasi) {
+                bagianRealisasi.hidden = tanpa;
+                bagianRealisasi.querySelectorAll('input, select, textarea').forEach(function (el) {
+                    if (el === pilihRuang) { return; }
+                    el.disabled = tanpa;
+                });
+            }
+        }
+
+        function resetCatat() {
+            bersihForm(formCatat);
+            formCatat.reset();
+            formCatat.setAttribute('action', urlCatat);
+            inputId.value = '';
+            if (inputPengajuan) { inputPengajuan.value = ''; }
+            if (pilihRuang) { pilihRuang.disabled = false; }
+            if (bagianCari) { bagianCari.hidden = false; }
+            if (bagianTanpa) { bagianTanpa.hidden = true; }
+            if (cekTanpa) { cekTanpa.checked = false; cekTanpa.disabled = false; }
+            terpilih.hidden = true;
+            hasilCari.hidden = true;
+            hasilCari.innerHTML = '';
+            inputCari.value = '';
+            if (sisaTeks) { sisaTeks.textContent = '-'; }
+            if (jam) { jam.removeAttribute('max'); }
+            aturTanpaCatat(false);
+            judulCatat.textContent = 'Catat Jam Kompensasi';
+            subCatat.textContent = 'Cari mahasiswa, isi jam, lalu unggah 1 sampai 4 foto bukti.';
+            tombolSimpan.textContent = 'Simpan';
+        }
 
         document.querySelectorAll('[data-catat-buka]').forEach(function (tombol) {
             tombol.addEventListener('click', function () {
-                bersihForm(formCatat);
-                formCatat.reset();
-                inputId.value = '';
-                if (inputPengajuan) { inputPengajuan.value = ''; }
-                terpilih.hidden = true;
-                hasilCari.hidden = true;
-                hasilCari.innerHTML = '';
-                inputCari.value = '';
-                if (sisaTeks) { sisaTeks.textContent = '-'; }
-                if (jam) { jam.removeAttribute('max'); }
+                resetCatat();
                 dialogCatat.showModal();
                 inputCari.focus();
             });
         });
+
+        document.querySelectorAll('[data-selesaikan]').forEach(function (tombol) {
+            tombol.addEventListener('click', function () {
+                resetCatat();
+                formCatat.setAttribute('action', tombol.dataset.url);
+                if (bagianCari) { bagianCari.hidden = true; }
+                if (bagianTanpa) { bagianTanpa.hidden = false; }
+
+                inputId.value = tombol.dataset.mahasiswa || '';
+                if (inputPengajuan) { inputPengajuan.value = tombol.dataset.pengajuan || ''; }
+                if (pilihRuang) { pilihRuang.value = tombol.dataset.ruang || ''; }
+                terpilih.hidden = false;
+                terpilih.querySelector('[data-terpilih-nama]').textContent = tombol.dataset.nama || '';
+                terpilih.querySelector('[data-terpilih-info]').textContent = tombol.dataset.info || '';
+                if (sisaTeks) { sisaTeks.textContent = tombol.dataset.sisa || '0'; }
+                if (jam) { jam.max = tombol.dataset.sisa || '0'; }
+
+                judulCatat.textContent = 'Selesaikan Kompensasi di Ruang Ini';
+                subCatat.textContent = 'Catat jam terakhir bila ada, lalu pengajuan ditutup dan kuota dilepas.';
+                tombolSimpan.textContent = 'Simpan & Selesaikan';
+
+                var sisa = parseInt(tombol.dataset.sisa || '0', 10) || 0;
+                if (sisa <= 0) {
+                    cekTanpa.checked = true;
+                    cekTanpa.disabled = true;
+                    aturTanpaCatat(true);
+                } else {
+                    cekTanpa.checked = false;
+                    cekTanpa.disabled = false;
+                    aturTanpaCatat(false);
+                }
+                if (pilihRuang) { pilihRuang.disabled = true; }
+
+                dialogCatat.showModal();
+                if (sisa > 0) { jam.focus(); }
+            });
+        });
+
+        if (cekTanpa) {
+            cekTanpa.addEventListener('change', function () {
+                aturTanpaCatat(cekTanpa.checked);
+            });
+        }
 
         if (dialogCatat.querySelector('[data-tutup]')) {
             dialogCatat.querySelectorAll('[data-tutup]').forEach(function (b) {

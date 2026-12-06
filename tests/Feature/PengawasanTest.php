@@ -116,6 +116,24 @@ class PengawasanTest extends TestCase
             ->assertSee('Dashboard Pengawas');
     }
 
+    public function test_dashboard_tidak_menghitung_mahasiswa_yang_sudah_diselesaikan(): void
+    {
+        [, $mhsA, , $pa] = $this->siapkanDuaRuang();
+
+        $pengajuan = PengajuanKompen::where('mahasiswa_id', $mhsA->id)
+            ->where('status', PengajuanKompen::DITERIMA)->firstOrFail();
+
+        $this->actingAs($pa->user)
+            ->post(route('pengawas.pengajuan.selesaikan', $pengajuan->id), ['catat_jam' => 0],
+                ['Accept' => 'application/json'])
+            ->assertOk();
+
+        // Realisasi lama tetap ada, tetapi mahasiswa tidak lagi "berjalan" di ruang itu.
+        $this->actingAs($pa->user)->get(route('pengawas.dashboard'))
+            ->assertOk()
+            ->assertViewHas('mahasiswaBerjalan', 0);
+    }
+
     public function test_hapus_dan_ubah_dari_daftar_tetap_terotorisasi(): void
     {
         [, , , $pa, $pb, $ruangA] = $this->siapkanDuaRuang();
@@ -197,16 +215,16 @@ class PengawasanTest extends TestCase
             ->assertDontSee('data-hapus-realisasi', false);
     }
 
-    public function test_admin_melihat_pengawasan_tanpa_aksi_ubah(): void
+    public function test_admin_melihat_aksi_operasional(): void
     {
         $this->siapkanDuaRuang();
         $admin = $this->buatAkun('admin', 'admin_uji');
 
         $this->actingAs($admin)->get(route('pengawas.pengawasan'))
             ->assertOk()
-            ->assertSee('Mode lihat')
-            ->assertDontSee('data-catat-buka', false)
-            ->assertDontSee('data-ubah-realisasi', false)
-            ->assertDontSee('data-hapus-realisasi', false);
+            ->assertDontSee('Mode lihat')
+            ->assertSee('data-catat-buka', false)
+            ->assertSee('data-ubah-realisasi', false)
+            ->assertSee('data-hapus-realisasi', false);
     }
 }

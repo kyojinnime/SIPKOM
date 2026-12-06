@@ -11,17 +11,9 @@
 @section('konten')
     <section class="kelola-kepala">
         <div class="kontainer">
-            @if (auth()->user()->role === 'admin')
-                <span class="mode-halaman">Mode lihat</span>
-            @endif
+            <span class="mode-halaman">Operasional pengajuan</span>
             <h1>Pengajuan Kompensasi</h1>
-            <p>
-                @if (auth()->user()->role === 'admin')
-                    Pantau pengajuan mahasiswa dari seluruh ruang. Admin hanya dapat melihat.
-                @else
-                    Terima atau tolak pengajuan mahasiswa di ruang yang kamu pegang.
-                @endif
-            </p>
+            <p>Terima atau tolak pengajuan mahasiswa di ruang yang dipegang, atau seluruh ruang untuk admin.</p>
             <div class="ringkas">
                 <div class="ringkas__item">
                     <span class="ringkas__angka">{{ $hitung['menunggu'] ?? 0 }}</span>
@@ -85,7 +77,7 @@
             <div class="panel__kepala">
                 <h2>Daftar pengajuan</h2>
                 <div class="tab">
-                    @foreach (['menunggu' => 'Menunggu', 'diterima' => 'Diterima', 'ditolak' => 'Ditolak', 'dibatalkan' => 'Dibatalkan', 'kedaluwarsa' => 'Kedaluwarsa'] as $kode => $label)
+                    @foreach (['menunggu' => 'Menunggu', 'diterima' => 'Diterima', 'selesai' => 'Selesai', 'ditolak' => 'Ditolak', 'dibatalkan' => 'Dibatalkan', 'kedaluwarsa' => 'Kedaluwarsa'] as $kode => $label)
                         <a class="tab__btn {{ $status === $kode ? 'tab__btn--aktif' : '' }}"
                            href="{{ route('pengawas.pengajuan', array_merge(request()->except(['status', 'page']), ['status' => $kode])) }}">
                             {{ $label }}
@@ -99,15 +91,9 @@
                 <p class="kosong">
                     Tidak ada pengajuan dengan filter ini.
                     @if ($hitung->isEmpty())
-                        @if (auth()->user()->role === 'admin')
-                            Pengajuan baru muncul setelah mahasiswa mengajukan di
-                            <strong>Lokasi Kompensasi</strong> mereka dan pengawas ruang membuka sesi.
-                        @else
-                            Pengajuan baru muncul setelah mahasiswa mengajukan di
-                            <strong>Lokasi Kompensasi</strong> mereka, dan mahasiswa hanya bisa
-                            mengajukan bila ruangmu sedang dibuka di
-                            <a href="{{ route('pengawas.lokasi') }}">Ruang Saya</a>.
-                        @endif
+                        Pengajuan baru muncul setelah mahasiswa mengajukan di
+                        <strong>Lokasi Kompensasi</strong> mereka dan ruang sedang dibuka di
+                        <a href="{{ route('pengawas.lokasi') }}">Ruang Saya</a>.
                     @endif
                 </p>
             @else
@@ -139,7 +125,7 @@
                                     <td data-label="Batas">{{ $p->batas_waktu?->format('d/m/Y H:i') }}</td>
                                     <td data-label="Catatan">{{ $p->catatan ?: '-' }}</td>
                                     <td data-label="Status">
-                                        <span class="lencana-kompen lencana-kompen--{{ $p->status === 'diterima' ? 'selesai' : ($p->status === 'menunggu' ? 'berjalan' : 'dibatalkan') }}">
+                                        <span class="lencana-kompen lencana-kompen--{{ in_array($p->status, ['diterima', 'selesai'], true) ? 'selesai' : ($p->status === 'menunggu' ? 'berjalan' : 'dibatalkan') }}">
                                             {{ $p->label_status }}
                                         </span>
                                         @if ($p->alasan_tolak)
@@ -166,6 +152,8 @@
                                                         </form>
                                                     </details>
                                                 </div>
+                                            @elseif ($p->status === 'selesai')
+                                                <span class="sel-redup">Selesai {{ $p->selesai_pada?->format('d/m/Y H:i') ?? '-' }}</span>
                                             @else
                                                 <span class="sel-redup">{{ $p->diproses_pada?->format('d/m/Y H:i') ?? '-' }}</span>
                                             @endif

@@ -69,8 +69,8 @@ class RealisasiRequest extends FormRequest
 
             'kegiatan'     => ['nullable', 'string', 'max:255'],
 
-            // Tambah wajib 2-4 foto; ubah boleh menambah sebagian (total dicek di service)
-            'bukti'        => [$ubah ? 'nullable' : 'required', 'array', $ubah ? 'max:4' : 'min:2', 'max:4'],
+            // Tambah wajib 1-4 foto; ubah boleh menambah sebagian (total dicek di service)
+            'bukti'        => [$ubah ? 'nullable' : 'required', 'array', $ubah ? 'max:4' : 'min:1', 'max:4'],
             'bukti.*'      => ['image', 'mimes:jpeg,png', 'max:3072'],
 
             'hapus_bukti'   => ['nullable', 'array'],
@@ -90,17 +90,17 @@ class RealisasiRequest extends FormRequest
             'tanggal.required'      => 'Tanggal wajib diisi.',
             'tanggal.date'          => 'Tanggal tidak valid.',
             'tanggal.before_or_equal' => 'Tanggal tidak boleh di masa depan.',
-            'jam_kredit.required'   => 'Jam kredit wajib diisi.',
-            'jam_kredit.integer'    => 'Jam kredit harus bilangan bulat.',
-            'jam_kredit.min'        => 'Jam kredit minimal 1 jam.',
-            'jam_kredit.max'        => 'Jam kredit melebihi sisa jam mahasiswa.',
+            'jam_kredit.required'   => 'Realisasi jam kompensasi wajib diisi.',
+            'jam_kredit.integer'    => 'Realisasi jam kompensasi harus bilangan bulat.',
+            'jam_kredit.min'        => 'Realisasi jam kompensasi minimal 1 jam.',
+            'jam_kredit.max'        => 'Realisasi jam kompensasi melebihi sisa jam mahasiswa.',
             'jam_mulai.date_format' => 'Jam mulai harus berformat HH:MM.',
             'jam_selesai.date_format' => 'Jam selesai harus berformat HH:MM.',
             'jam_selesai.after'     => 'Jam selesai harus setelah jam mulai.',
-            'kegiatan.max'          => 'Kegiatan maksimal 255 karakter.',
-            'bukti.required'        => 'Bukti foto wajib diunggah (2 sampai 4 foto).',
+            'kegiatan.max'          => 'Deskripsi kegiatan kompensasi maksimal 255 karakter.',
+            'bukti.required'        => 'Bukti foto wajib diunggah (1 sampai 4 foto).',
             'bukti.array'           => 'Bukti harus berupa daftar foto.',
-            'bukti.min'             => 'Bukti minimal 2 foto.',
+            'bukti.min'             => 'Bukti minimal 1 foto.',
             'bukti.max'             => 'Bukti maksimal 4 foto.',
             'bukti.*.image'         => 'Semua bukti harus berupa gambar.',
             'bukti.*.mimes'         => 'Bukti harus berformat JPG atau PNG.',
@@ -125,7 +125,12 @@ class RealisasiRequest extends FormRequest
                     return;
                 }
 
-                if ($pengajuan->status !== PengajuanKompen::DITERIMA) {
+                // Catatan lama dari pengajuan yang sudah selesai tetap boleh diubah;
+                // jam baru hanya boleh menempel ke pengajuan yang masih diterima.
+                $boleh = $pengajuan->status === PengajuanKompen::DITERIMA
+                    || ($this->route('kelompok') !== null && $pengajuan->status === PengajuanKompen::SELESAI);
+
+                if (!$boleh) {
                     $validator->errors()->add('pengajuan_id', 'Pengajuan ini belum diterima.');
                 }
                 if ((int) $pengajuan->mahasiswa_id !== (int) $this->input('mahasiswa_id')) {

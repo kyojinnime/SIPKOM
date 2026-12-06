@@ -60,6 +60,17 @@
                 Pilih ruang yang dibuka, ajukan, lalu tunggu tanggapan pengawas (maksimal 3 hari).
             </p>
 
+            @if ($terikat)
+                <div class="panel panel--pesan">
+                    <p class="galat-umum">
+                        Kamu masih terikat di
+                        <strong>{{ $terikat->ruang?->nama_ruang ?? 'satu ruang' }}</strong>.
+                        Selesaikan kompensasi di sana dulu; setelah pengawas mencatat jam dan
+                        menutupnya, kuota kamu bebas untuk ruang lain.
+                    </p>
+                </div>
+            @endif
+
             {{-- ===== Pengajuan aktif ===== --}}
             @if ($aktif->isNotEmpty())
                 <div class="panel panel--jarak">
@@ -157,6 +168,11 @@
                                         <p class="kartu-lokasi__nonaktif">Kamu sudah mengajukan di sesi ini.</p>
                                     @elseif ($penuh)
                                         <p class="kartu-lokasi__nonaktif">Kuota pengajuan sesi ini sudah penuh.</p>
+                                    @elseif ($terikat)
+                                        <p class="kartu-lokasi__nonaktif">
+                                            Kamu masih terikat di {{ $terikat->ruang?->nama_ruang ?? 'satu ruang' }}.
+                                            Selesaikan dulu di sana.
+                                        </p>
                                     @elseif ($aktif->count() >= 2)
                                         <p class="kartu-lokasi__nonaktif">Batalkan salah satu pengajuan aktif dulu.</p>
                                     @else
@@ -218,14 +234,26 @@
                                                 <span class="lencana-kompen lencana-kompen--belum_mulai">Tutup</span>
                                             @endif
                                         </td>
-                                        <td data-label="Keterangan">{{ $r['alasan'] ?: 'Bisa diajukan sekarang.' }}</td>
+                                        <td data-label="Keterangan">
+                                            @if ($terikat)
+                                                Selesaikan dulu di {{ $terikat->ruang?->nama_ruang ?? 'ruang yang sedang berjalan' }}.
+                                            @else
+                                                {{ $r['alasan'] ?: 'Bisa diajukan sekarang.' }}
+                                            @endif
+                                        </td>
                                     </tr>
                                 @endforeach
                             </tbody>
                         </table>
                     </div>
 
-                    <p class="detail__teks">Daftar ini hanya informasi. Tombol Ajukan muncul pada kartu ruang yang sudah dibuka pengawas.</p>
+                    <p class="detail__teks">
+                        @if ($terikat)
+                            Kuota kamu sedang terkunci di {{ $terikat->ruang?->nama_ruang ?? 'ruang yang sedang berjalan' }}.
+                        @else
+                            Daftar ini hanya informasi. Tombol Ajukan muncul pada kartu ruang yang sudah dibuka pengawas.
+                        @endif
+                    </p>
                 </div>
             @endif
         @endif

@@ -378,3 +378,21 @@
     }
     /* Gaya filter di HP ada di app.css (komponen bersama). */
 }
+
+/* Checkbox "tidak ada jam baru" di popup Selesaikan.
+   Menimpa .field input yang membuat checkbox selebar input teks. */
+.modal .cek-selesai {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 0;
+    cursor: pointer;
+}
+.modal .cek-selesai input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+    margin: 2px 0 0;
+    padding: 0;
+    accent-color: var(--hijau);
+}

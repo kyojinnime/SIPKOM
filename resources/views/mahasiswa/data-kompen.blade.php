@@ -13,13 +13,13 @@
     <section class="kelola-kepala">
         <div class="kontainer">
             <h1>Data Kompensasi Saya</h1>
-            <p>Jam wajib, jam terlaksana, sisa, dan riwayat kompensasi kamu.</p>
+            <p>Jam Kompensasi, jam terlaksana, sisa, dan riwayat kompensasi kamu.</p>
 
             @if ($mahasiswa)
                 <div class="ringkas">
                     <div class="ringkas__item">
                         <span class="ringkas__angka">{{ $ring['wajib'] }}</span>
-                        <span class="ringkas__label">Jam wajib</span>
+                        <span class="ringkas__label">Jam Kompensasi</span>
                     </div>
                     <div class="ringkas__item">
                         <span class="ringkas__angka">{{ $ring['terlaksana'] }}</span>
@@ -95,7 +95,7 @@
                                         @if ($p->alasan_tolak) | {{ $p->alasan_tolak }} @endif
                                     </span>
                                 </div>
-                                <span class="lencana-kompen lencana-kompen--{{ $p->status === 'diterima' ? 'selesai' : ($p->status === 'menunggu' ? 'berjalan' : 'dibatalkan') }}">
+                                <span class="lencana-kompen lencana-kompen--{{ in_array($p->status, ['diterima', 'selesai'], true) ? 'selesai' : ($p->status === 'menunggu' ? 'berjalan' : 'dibatalkan') }}">
                                     {{ $p->label_status }}
                                 </span>
                                 @if ($p->status === 'menunggu')
@@ -110,11 +110,11 @@
                     </ul>
                 @endif
 
-                {{-- ===== Jam wajib per periode ===== --}}
-                <h2 class="detail__judul">Jam wajib per periode</h2>
+                {{-- ===== Jam Kompensasi per periode ===== --}}
+                <h2 class="detail__judul">Jam Kompensasi per periode</h2>
 
                 @if ($kewajiban->isEmpty())
-                    <p class="kosong kosong--cari">Belum ada jam wajib.</p>
+                    <p class="kosong kosong--cari">Belum ada jam kompensasi.</p>
                 @else
                     <div class="tab" data-tab-grup>
                         @foreach ($kewajiban as $i => $k)
@@ -132,7 +132,7 @@
                                     <thead>
                                         <tr>
                                             <th>Periode</th>
-                                            <th>Jam wajib</th>
+                                            <th>Jam Kompensasi</th>
                                             <th>Terlaksana</th>
                                             <th>Sisa</th>
                                             <th>Status</th>
@@ -141,7 +141,7 @@
                                     <tbody>
                                         <tr>
                                             <td data-label="Periode">{{ $k['periode'] }}</td>
-                                            <td data-label="Jam wajib">{{ $k['jam'] }} jam</td>
+                                            <td data-label="Jam Kompensasi">{{ $k['jam'] }} jam</td>
                                             <td data-label="Terlaksana">{{ $k['terlaksana'] }} jam</td>
                                             <td data-label="Sisa">{{ $k['sisa'] }} jam</td>
                                             <td data-label="Status">

@@ -37,10 +37,10 @@ class PengajuanPolicy
             && $pengajuan->status === PengajuanKompen::MENUNGGU;
     }
 
-    /** Hanya pengawas ruang (utama atau kedua) yang memproses; admin hanya melihat. */
+    /** Pengawas ruang (utama atau kedua) dan admin boleh memproses. */
     public function proses(User $user, PengajuanKompen $pengajuan): bool
     {
-        return $user->role === 'pengawas'
+        return in_array($user->role, ['pengawas', 'admin'], true)
             && $pengajuan->ruang !== null
             && CakupanRuang::bolehAkses($user, $pengajuan->ruang);
     }

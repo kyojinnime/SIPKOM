@@ -47,7 +47,7 @@ class OtorisasiPengawasTest extends TestCase
 
         $this->assertTrue($admin->can('view', $ruang));
         $this->assertTrue($admin->can('update', $ruang));
-        $this->assertFalse($admin->can('catatRealisasi', $ruang));
+        $this->assertTrue($admin->can('catatRealisasi', $ruang));
         $this->assertFalse($dosen->user->can('view', $ruang));
         $this->assertFalse($mhs->can('view', $ruang));
     }
@@ -100,11 +100,11 @@ class OtorisasiPengawasTest extends TestCase
         $this->assertTrue($mhs->user->can('view', $kompen));
         $this->assertFalse($mhs->user->can('update', $kompen));
 
-        // Admin hanya melihat realisasi, tidak boleh mengubah atau menghapus
+        // Admin boleh melihat dan mengelola realisasi
         $admin = $this->buatAkun('admin', 'admin_uji');
         $this->assertTrue($admin->can('view', $kompen));
-        $this->assertFalse($admin->can('update', $kompen));
-        $this->assertFalse($admin->can('delete', $kompen));
+        $this->assertTrue($admin->can('update', $kompen));
+        $this->assertTrue($admin->can('delete', $kompen));
     }
 
     public function test_pengawas_ruang_lain_tidak_boleh_mengelola_kompen(): void

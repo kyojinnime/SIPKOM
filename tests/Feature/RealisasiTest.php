@@ -92,15 +92,28 @@ class RealisasiTest extends TestCase
         $this->assertSame(0, Kompen::count());
     }
 
-    public function test_bukti_kurang_dari_dua_ditolak(): void
+    public function test_bukti_kosong_ditolak(): void
+    {
+        [$mhs, $pengawas, $ruang] = $this->siapkan();
+        $this->actingAs($pengawas->user);
+
+        $this->post(route('pengawas.realisasi.catat'), $this->dataRealisasi($mhs, $ruang, 2, [
+            'bukti' => [],
+        ]), ['Accept' => 'application/json'])
+            ->assertStatus(422)->assertJsonValidationErrors('bukti');
+    }
+
+    public function test_satu_bukti_cukup(): void
     {
         [$mhs, $pengawas, $ruang] = $this->siapkan();
         $this->actingAs($pengawas->user);
 
         $this->post(route('pengawas.realisasi.catat'), $this->dataRealisasi($mhs, $ruang, 2, [
             'bukti' => [UploadedFile::fake()->image('satu.jpg')],
-        ]), ['Accept' => 'application/json'])
-            ->assertStatus(422)->assertJsonValidationErrors('bukti');
+        ]), ['Accept' => 'application/json'])->assertStatus(201);
+
+        $baris = Kompen::firstOrFail();
+        $this->assertSame(1, KompenBukti::where('kelompok_id', $baris->kelompok_id)->count());
     }
 
     public function test_bukti_bukan_gambar_ditolak(): void
@@ -297,7 +310,7 @@ class RealisasiTest extends TestCase
         $this->assertDatabaseHas('notifikasi', ['user_id' => $dosen->user_id, 'jenis' => 'selesai']);
     }
 
-    public function test_ubah_tidak_boleh_menyisakan_kurang_dari_dua_bukti(): void
+    public function test_ubah_tidak_boleh_menyisakan_tanpa_bukti(): void
     {
         [$mhs, $pengawas, $ruang] = $this->siapkan();
         $this->actingAs($pengawas->user);
@@ -317,16 +330,31 @@ class RealisasiTest extends TestCase
         $this->assertSame(2, KompenBukti::where('kelompok_id', $kelompok)->count());
     }
 
-    public function test_admin_tidak_bisa_mencatat_realisasi(): void
+    public function test_admin_bisa_mencatat_realisasi(): void
     {
         [$mhs, , $ruang] = $this->siapkan();
         $admin = $this->buatAkun('admin', 'admin_uji');
         $this->actingAs($admin);
 
         $this->post(route('pengawas.realisasi.catat'), $this->dataRealisasi($mhs, $ruang, 2),
-            ['Accept' => 'application/json'])->assertForbidden();
+            ['Accept' => 'application/json'])->assertStatus(201);
 
-        $this->assertSame(0, Kompen::count());
+        $baris = Kompen::firstOrFail();
+        $this->assertSame($admin->id, (int) $baris->dicatat_oleh);
+        $this->assertNull($baris->divalidasi_oleh);
+        $this->assertNotNull($baris->divalidasi_pada);
+        $this->assertDatabaseHas('log_aktivitas', ['aksi' => 'realisasi_tambah']);
+
+        $kelompok = $baris->kelompok_id;
+
+        $this->put(route('pengawas.realisasi.ubah', $kelompok), $this->dataRealisasi($mhs, $ruang, 4, [
+            'bukti' => [],
+        ]), ['Accept' => 'application/json'])->assertOk();
+
+        $this->delete(route('pengawas.realisasi.hapus', $kelompok), [], ['Accept' => 'application/json'])
+            ->assertOk();
+
+        $this->assertSoftDeleted('kompen', ['kelompok_id' => $kelompok]);
     }
 
     public function test_bukti_hanya_untuk_yang_berhak(): void

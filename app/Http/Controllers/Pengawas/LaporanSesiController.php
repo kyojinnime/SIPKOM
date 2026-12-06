@@ -33,7 +33,8 @@ class LaporanSesiController extends Controller
 
         $pengajuan = PengajuanKompen::with(['mahasiswa.kelas.prodi'])
             ->where('sesi_ruang_id', $sesi->id)
-            ->where('status', PengajuanKompen::DITERIMA)
+            // Selesai di ruang tetap peserta sesi ini; riwayat dan jamnya tidak boleh hilang.
+            ->whereIn('status', [PengajuanKompen::DITERIMA, PengajuanKompen::SELESAI])
             ->orderBy('diproses_pada')
             ->orderBy('id')
             ->get();

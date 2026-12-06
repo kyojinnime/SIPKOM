@@ -123,6 +123,22 @@ class PengajuanService
                 ]);
             }
 
+            // Selama diterima di satu ruang, kuota mahasiswa terkunci di sana.
+            // Pengawas harus menyelesaikan pengajuan itu sebelum mahasiswa boleh
+            // mengajukan ke ruang lain.
+            $terikat = PengajuanKompen::with('ruang')
+                ->where('mahasiswa_id', $mahasiswaTerkunci->id)
+                ->where('status', PengajuanKompen::DITERIMA)
+                ->first();
+
+            if ($terikat) {
+                throw ValidationException::withMessages([
+                    'pengajuan' => 'Kamu masih terikat di '
+                        . ($terikat->ruang?->nama_ruang ?? 'satu ruang')
+                        . '. Selesaikan kompensasi di sana dulu sebelum mengajukan ke ruang lain.',
+                ]);
+            }
+
             // B14: yang ditolak di ruang ini boleh mencoba lagi mulai besok,
             // tetapi tetap boleh memakai ruang lain pada hari yang sama.
             $ditolakHariIni = PengajuanKompen::where('mahasiswa_id', $mahasiswa->id)
@@ -183,10 +199,11 @@ class PengajuanService
     public function terima(PengajuanKompen $pengajuan, User $pelaku): void
     {
         DB::transaction(function () use ($pengajuan, $pelaku) {
-            // Urutan lock sama dengan tutupSesi (sesi dulu, baru pengajuan)
-            // agar terima dan tutup sesi tidak saling deadlock.
-            $sesiId = (int) PengajuanKompen::whereKey($pengajuan->id)->value('sesi_ruang_id');
-            $sesi = SesiRuang::whereKey($sesiId)->lockForUpdate()->firstOrFail();
+            // Urutan lock: sesi -> mahasiswa -> pengajuan. Sama dengan ajukan()
+            // agar penerimaan dan pengajuan baru tidak saling mengunci salah urutan.
+            $meta = PengajuanKompen::whereKey($pengajuan->id)->firstOrFail();
+            $sesi = SesiRuang::whereKey((int) $meta->sesi_ruang_id)->lockForUpdate()->firstOrFail();
+            $mahasiswa = Mahasiswa::whereKey($meta->mahasiswa_id)->lockForUpdate()->firstOrFail();
 
             $item = PengajuanKompen::whereKey($pengajuan->id)->lockForUpdate()->firstOrFail();
             $this->pastikanMenunggu($item);
@@ -197,6 +214,28 @@ class PengajuanService
                 ]);
             }
 
+            // Pengajuan diterima lain tidak boleh digeser diam-diam: pengawas
+            // harus menyelesaikan ruang lama lebih dulu.
+            $lainDiterima = PengajuanKompen::with('ruang')
+                ->where('mahasiswa_id', $item->mahasiswa_id)
+                ->where('status', PengajuanKompen::DITERIMA)
+                ->whereKeyNot($item->id)
+                ->first();
+
+            if ($lainDiterima) {
+                throw ValidationException::withMessages([
+                    'pengajuan' => 'Mahasiswa sudah diterima di '
+                        . ($lainDiterima->ruang?->nama_ruang ?? 'ruang lain')
+                        . '. Selesaikan dulu pengajuan itu.',
+                ]);
+            }
+
+            if (KompenHitung::ringkasan($mahasiswa)['sisa'] <= 0) {
+                throw ValidationException::withMessages([
+                    'pengajuan' => 'Sisa jam kompensasi mahasiswa 0. Pengajuan tidak bisa diterima.',
+                ]);
+            }
+
             $item->update([
                 'status'        => PengajuanKompen::DITERIMA,
                 'diproses_oleh' => $pelaku->id,
@@ -204,10 +243,11 @@ class PengajuanService
                 'alasan_tolak'  => null,
             ]);
 
-            // Satu mahasiswa hanya boleh punya satu pengajuan diterima.
+            // Bebaskan pengajuan menunggu lain; pengajuan diterima lain sudah
+            // ditolak di atas agar tidak ada perpindahan ruang diam-diam.
             $lain = PengajuanKompen::with('ruang', 'mahasiswa')
                 ->where('mahasiswa_id', $item->mahasiswa_id)
-                ->aktif()->whereKeyNot($item->id)->lockForUpdate()->get();
+                ->menunggu()->whereKeyNot($item->id)->lockForUpdate()->get();
 
             foreach ($lain as $p) {
                 $p->update([
@@ -224,6 +264,15 @@ class PengajuanService
             $this->notifikasiMahasiswa($item, 'Pengajuan diterima',
                 'Pengajuanmu di ' . ($item->ruang->nama_ruang ?? 'ruang') . ' diterima. Silakan datang sesuai jadwal.');
             LogAktivitas::catat('pengajuan_terima', $item, null, ['diproses_oleh' => $pelaku->id]);
+
+            if ($pelaku->role === 'admin') {
+                $this->notifikasiPengawas(
+                    $item,
+                    'Pengajuan diproses admin',
+                    'Admin menerima pengajuan ' . ($item->mahasiswa?->nama_mahasiswa ?? 'mahasiswa')
+                        . ' di ' . ($item->ruang->nama_ruang ?? 'ruang') . '.'
+                );
+            }
         });
     }
 
@@ -246,6 +295,15 @@ class PengajuanService
             $this->notifikasiMahasiswa($item, 'Pengajuan ditolak',
                 'Pengajuanmu di ' . ($item->ruang->nama_ruang ?? 'ruang') . ' ditolak.' . ($alasan ? ' Alasan: ' . $alasan : ''));
             LogAktivitas::catat('pengajuan_tolak', $item, null, ['alasan' => $alasan]);
+
+            if ($pelaku->role === 'admin') {
+                $this->notifikasiPengawas(
+                    $item,
+                    'Pengajuan diproses admin',
+                    'Admin menolak pengajuan ' . ($item->mahasiswa?->nama_mahasiswa ?? 'mahasiswa')
+                        . ' di ' . ($item->ruang->nama_ruang ?? 'ruang') . '.'
+                );
+            }
         });
     }
 
@@ -267,6 +325,74 @@ class PengajuanService
                 ($item->mahasiswa?->nama_mahasiswa ?? 'Mahasiswa') . ' membatalkan pengajuan di ' . ($item->ruang->nama_ruang ?? 'ruang') . '.');
             LogAktivitas::catat('pengajuan_batal', $item, null, ['oleh_mahasiswa' => $pelaku->id]);
         });
+    }
+
+    /**
+     * Tutup pengajuan yang sudah diterima: kerja di ruang itu selesai dan
+     * kuota mahasiswa dilepas untuk ruang lain. Sisa jam tidak harus 0.
+     */
+    public function selesaikan(PengajuanKompen $pengajuan, User $pelaku): void
+    {
+        DB::transaction(function () use ($pengajuan, $pelaku) {
+            $meta = PengajuanKompen::whereKey($pengajuan->id)->firstOrFail();
+
+            // Urutan lock sama dengan terima(): mahasiswa dulu, baru pengajuan.
+            Mahasiswa::whereKey($meta->mahasiswa_id)->lockForUpdate()->firstOrFail();
+            $item = PengajuanKompen::with('ruang', 'mahasiswa')
+                ->whereKey($pengajuan->id)->lockForUpdate()->firstOrFail();
+
+            if ($item->status === PengajuanKompen::SELESAI) {
+                return; // idempoten: auto-selesai lalu tombol simpan tidak dobel
+            }
+
+            if ($item->status !== PengajuanKompen::DITERIMA) {
+                throw ValidationException::withMessages([
+                    'pengajuan' => 'Hanya pengajuan yang sudah diterima yang bisa diselesaikan.',
+                ]);
+            }
+
+            $item->update([
+                'status'       => PengajuanKompen::SELESAI,
+                'selesai_pada' => now(),
+            ]);
+
+            $sisa = KompenHitung::ringkasan($item->mahasiswa)['sisa'];
+            $this->notifikasiMahasiswa(
+                $item,
+                'Kompensasi di ruang selesai',
+                'Kompensasi kamu di ' . ($item->ruang?->nama_ruang ?? 'ruang')
+                    . ' sudah selesai. Sisa ' . $sisa . ' jam. Kamu bisa mengajukan ke ruang lain.'
+            );
+
+            // Samakan dengan terima()/tolak(): aksi admin atas pengajuan diberitahukan
+            // ke pengawas ruang agar perubahan roster tidak terjadi diam-diam.
+            if ($pelaku->role === 'admin') {
+                $this->notifikasiPengawas(
+                    $item,
+                    'Pengajuan diselesaikan admin',
+                    'Admin menyelesaikan kompensasi '
+                        . ($item->mahasiswa?->nama_mahasiswa ?? 'mahasiswa')
+                        . ' di ' . ($item->ruang?->nama_ruang ?? 'ruang') . '.'
+                );
+            }
+
+            LogAktivitas::catat('pengajuan_selesai', $item, null, [
+                'pelaku' => $pelaku->id,
+                'sisa'   => $sisa,
+            ]);
+        });
+    }
+
+    /** Sisa jam 0: tutup pengajuan diterima yang masih menahan kuota. */
+    public function tutupKarenaSisaNol(Mahasiswa $mahasiswa, User $pelaku): void
+    {
+        $pengajuan = PengajuanKompen::where('mahasiswa_id', $mahasiswa->id)
+            ->where('status', PengajuanKompen::DITERIMA)
+            ->first();
+
+        if ($pengajuan) {
+            $this->selesaikan($pengajuan, $pelaku);
+        }
     }
 
     /** Tandai pengajuan menunggu yang lewat 3 hari sebagai kedaluwarsa. */

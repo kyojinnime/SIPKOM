@@ -34,6 +34,9 @@ class LokasiKompenController extends Controller
                 ->where('mahasiswa_id', $mahasiswa->id)->aktif()->latest()->get()
             : collect();
 
+        // Selama satu pengajuan diterima, kuota mahasiswa terkunci di ruang itu.
+        $terikat = $aktif->firstWhere('status', PengajuanKompen::DITERIMA);
+
         // Kunci kombinasi sesi yang sudah diajukan agar tombol tidak dobel
         $sudahDiajukan = $aktif->pluck('sesi_ruang_id')->all();
 
@@ -78,6 +81,7 @@ class LokasiKompenController extends Controller
             'ring'        => $mahasiswa ? KompenHitung::ringkasan($mahasiswa) : null,
             'sesi'        => $sesi,
             'aktif'       => $aktif,
+            'terikat'     => $terikat,
             'sudahDiajukan' => $sudahDiajukan,
             'ruangAktif'  => $ruangAktif,
         ]);

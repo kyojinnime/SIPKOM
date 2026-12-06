@@ -65,10 +65,10 @@ class KompenPolicy
         return $this->bolehKelola($user, $kompen);
     }
 
-    /** Pemeriksaan bersama: hanya pengawas ruang itu (utama atau kedua); admin read-only. */
+    /** Pemeriksaan bersama: pengawas ruang itu (utama atau kedua) dan admin. */
     private function bolehKelola(User $user, Kompen $kompen): bool
     {
-        return $user->role === 'pengawas'
+        return in_array($user->role, ['pengawas', 'admin'], true)
             && $kompen->ruang !== null
             && CakupanRuang::bolehAkses($user, $kompen->ruang);
     }

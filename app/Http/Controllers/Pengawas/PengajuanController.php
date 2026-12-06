@@ -3,11 +3,14 @@
 namespace App\Http\Controllers\Pengawas;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Pengawas\SelesaikanPengajuanRequest;
 use App\Models\PengajuanKompen;
 use App\Models\SesiRuang;
 use App\Services\CakupanRuang;
 use App\Services\Pengajuan\PengajuanService;
+use App\Services\Realisasi\RealisasiService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -17,7 +20,7 @@ class PengajuanController extends Controller
 {
     private const PER_HALAMAN = 25;
 
-    private const STATUS = ['menunggu', 'diterima', 'ditolak', 'dibatalkan', 'kedaluwarsa'];
+    private const STATUS = ['menunggu', 'diterima', 'ditolak', 'dibatalkan', 'kedaluwarsa', 'selesai'];
 
     public function index(Request $request, PengajuanService $layanan): View
     {
@@ -101,6 +104,48 @@ class PengajuanController extends Controller
         }
 
         return $this->berhasil($request, 'Pengajuan ditolak.');
+    }
+
+    /**
+     * Selesaikan pengajuan yang diterima: opsional catat realisasi jam terakhir,
+     * lalu tutup pengajuan dan lepas kuota mahasiswa untuk ruang lain.
+     */
+    public function selesaikan(
+        SelesaikanPengajuanRequest $request,
+        PengajuanKompen $pengajuan,
+        PengajuanService $pengajuanService,
+        RealisasiService $realisasiService
+    ) {
+        $pesan = DB::transaction(function () use ($request, $pengajuan, $pengajuanService, $realisasiService) {
+            $pengajuan->loadMissing('mahasiswa', 'ruang');
+
+            if ($request->boolean('catat_jam')) {
+                $data = $request->validated();
+
+                $realisasiService->catat($request->user(), [
+                    'mahasiswa'    => $pengajuan->mahasiswa,
+                    'ruang'        => $pengajuan->ruang,
+                    'tanggal'      => $data['tanggal'],
+                    'jam_kredit'   => (int) $data['jam_kredit'],
+                    'jam_mulai'    => $data['jam_mulai'] ?? null,
+                    'jam_selesai'  => $data['jam_selesai'] ?? null,
+                    'kegiatan'     => $data['kegiatan'] ?? null,
+                    'pengajuan_id' => $pengajuan->id,
+                    'bukti'        => $request->file('bukti', []),
+                ]);
+            }
+
+            $pengajuanService->selesaikan($pengajuan, $request->user());
+
+            return 'Kompensasi di ' . ($pengajuan->ruang?->nama_ruang ?? 'ruang')
+                . ' selesai. Kuota kamu sudah bebas.';
+        });
+
+        if ($request->expectsJson()) {
+            return response()->json(['pesan' => $pesan]);
+        }
+
+        return back()->with('sukses', $pesan);
     }
 
     private function berhasil(Request $request, string $pesan)

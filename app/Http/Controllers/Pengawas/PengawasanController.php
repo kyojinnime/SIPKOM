@@ -91,6 +91,8 @@ class PengawasanController extends Controller
 
                 return [
                     'mahasiswa_id' => (int) $p->mahasiswa_id,
+                    'pengajuan_id' => (int) $p->id,
+                    'ruang_id'     => (int) $p->ruang_id,
                     'nim'          => $m?->nim,
                     'nama'         => $m?->nama_mahasiswa,
                     'kelas'        => $m?->kelas?->label ?? '-',
@@ -238,8 +240,10 @@ class PengawasanController extends Controller
      */
     private function dataLama(array $ruangIds, ?int $ruangId, string $q, string $status)
     {
+        // Pengajuan yang sudah selesai tetap dihitung sebagai peserta sah,
+        // supaya realisasinya tidak salah masuk kategori "data lama".
         $diterima = PengajuanKompen::whereIn('ruang_id', $ruangIds)
-            ->where('status', PengajuanKompen::DITERIMA)
+            ->whereIn('status', [PengajuanKompen::DITERIMA, PengajuanKompen::SELESAI])
             ->distinct()->pluck('mahasiswa_id')->all();
 
         $barisLama = Kompen::with(['mahasiswa.kelas.prodi', 'ruang'])

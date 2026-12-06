@@ -188,6 +188,143 @@ class PengajuanTest extends TestCase
         $this->assertSame(PengajuanKompen::DIBATALKAN, $pB->fresh()->status);
     }
 
+    public function test_mahasiswa_diterima_tidak_bisa_mengajukan_ke_ruang_lain(): void
+    {
+        [, , $mhs, $pengawas, $ruang] = $this->siapkan();
+        $sesi = $this->bukaSesi($ruang, 5);
+
+        $this->actingAs($mhs->user)->post(route('mahasiswa.ajukan', $sesi->id))->assertRedirect();
+        $pengajuan = PengajuanKompen::firstOrFail();
+        $this->actingAs($pengawas->user)
+            ->patch(route('pengawas.pengajuan.terima', $pengajuan->id))->assertRedirect();
+
+        $ruangLain = $this->buatRuang($pengawas, null, ['nama_ruang' => 'Lab Lain']);
+        $sesiLain = $this->bukaSesi($ruangLain, 5);
+
+        // Kuota mahasiswa terkunci di ruang yang sudah menerima.
+        $this->actingAs($mhs->user)->post(route('mahasiswa.ajukan', $sesiLain->id))
+            ->assertSessionHasErrors('pengajuan');
+
+        $this->assertSame(1, PengajuanKompen::where('mahasiswa_id', $mhs->id)->count());
+
+        // Halaman lokasi juga menjelaskan kunci itu, bukan hanya menolak diam-diam.
+        $this->actingAs($mhs->user)->get(route('mahasiswa.lokasi'))
+            ->assertOk()
+            ->assertSee('masih terikat di')
+            ->assertSee('Selesaikan dulu di');
+    }
+
+    public function test_selesaikan_tanpa_catat_jam_melepas_kuota(): void
+    {
+        [, , $mhs, $pengawas, $ruang] = $this->siapkan();
+        $sesi = $this->bukaSesi($ruang, 5);
+        $this->actingAs($mhs->user)->post(route('mahasiswa.ajukan', $sesi->id))->assertRedirect();
+
+        $pengajuan = PengajuanKompen::firstOrFail();
+        $this->actingAs($pengawas->user)
+            ->patch(route('pengawas.pengajuan.terima', $pengajuan->id))->assertRedirect();
+
+        $this->actingAs($pengawas->user)
+            ->post(route('pengawas.pengajuan.selesaikan', $pengajuan->id), ['catat_jam' => 0],
+                ['Accept' => 'application/json'])
+            ->assertOk();
+
+        $pengajuan->refresh();
+        $this->assertSame(PengajuanKompen::SELESAI, $pengajuan->status);
+        $this->assertNotNull($pengajuan->selesai_pada);
+        $this->assertDatabaseHas('log_aktivitas', ['aksi' => 'pengajuan_selesai']);
+
+        // Token bebas: pengajuan ke ruang lain diterima lagi.
+        $ruangLain = $this->buatRuang($pengawas, null, ['nama_ruang' => 'Lab Lain']);
+        $sesiLain = $this->bukaSesi($ruangLain, 5);
+        $this->actingAs($mhs->user)->post(route('mahasiswa.ajukan', $sesiLain->id))->assertRedirect();
+    }
+
+    public function test_selesaikan_dengan_realisasi_jam_terakhir(): void
+    {
+        Storage::fake('local');
+        [, , $mhs, $pengawas, $ruang] = $this->siapkan(4);
+        $sesi = $this->bukaSesi($ruang, 5);
+        $this->actingAs($mhs->user)->post(route('mahasiswa.ajukan', $sesi->id))->assertRedirect();
+
+        $pengajuan = PengajuanKompen::firstOrFail();
+        $this->actingAs($pengawas->user)
+            ->patch(route('pengawas.pengajuan.terima', $pengajuan->id))->assertRedirect();
+
+        $this->actingAs($pengawas->user)->post(route('pengawas.pengajuan.selesaikan', $pengajuan->id), [
+            'catat_jam' => 1,
+            'tanggal' => now()->toDateString(),
+            'jam_kredit' => 2,
+            'kegiatan' => 'Pekerjaan terakhir',
+            'bukti' => [UploadedFile::fake()->image('akhir.jpg')],
+        ], ['Accept' => 'application/json'])->assertOk();
+
+        $this->assertSame(PengajuanKompen::SELESAI, $pengajuan->fresh()->status);
+        $this->assertSame(2, KompenHitung::ringkasan($mhs)['sisa']);
+        $this->assertDatabaseHas('kompen', [
+            'pengajuan_id' => $pengajuan->id,
+            'jumlah_jam_pelaksanaan' => 2,
+        ]);
+    }
+
+    public function test_pengawas_ruang_lain_tidak_bisa_menyelesaikan(): void
+    {
+        [, , $mhs, $pengawas, $ruang] = $this->siapkan();
+        $sesi = $this->bukaSesi($ruang, 5);
+        $this->actingAs($mhs->user)->post(route('mahasiswa.ajukan', $sesi->id))->assertRedirect();
+
+        $pengajuan = PengajuanKompen::firstOrFail();
+        $this->actingAs($pengawas->user)
+            ->patch(route('pengawas.pengajuan.terima', $pengajuan->id))->assertRedirect();
+
+        $lain = $this->buatPengawas('Pengawas Lain', 'lain2');
+        $this->actingAs($lain->user)
+            ->post(route('pengawas.pengajuan.selesaikan', $pengajuan->id), ['catat_jam' => 0],
+                ['Accept' => 'application/json'])
+            ->assertForbidden();
+
+        $this->assertSame(PengajuanKompen::DITERIMA, $pengajuan->fresh()->status);
+    }
+
+    public function test_sisa_nol_otomatis_menutup_pengajuan(): void
+    {
+        Storage::fake('local');
+        [, , $mhs, $pengawas, $ruang] = $this->siapkan(2);
+        $sesi = $this->bukaSesi($ruang, 5);
+        $this->actingAs($mhs->user)->post(route('mahasiswa.ajukan', $sesi->id))->assertRedirect();
+
+        $pengajuan = PengajuanKompen::firstOrFail();
+        $this->actingAs($pengawas->user)
+            ->patch(route('pengawas.pengajuan.terima', $pengajuan->id))->assertRedirect();
+
+        $this->actingAs($pengawas->user)->post(route('pengawas.realisasi.catat'), [
+            'pengajuan_id' => $pengajuan->id,
+            'mahasiswa_id' => $mhs->id,
+            'ruang_id' => $ruang->id,
+            'tanggal' => now()->toDateString(),
+            'jam_kredit' => 2,
+            'bukti' => [UploadedFile::fake()->image('selesai.jpg')],
+        ], ['Accept' => 'application/json'])->assertStatus(201);
+
+        $this->assertSame(0, KompenHitung::ringkasan($mhs)['sisa']);
+        $this->assertSame(PengajuanKompen::SELESAI, $pengajuan->fresh()->status);
+    }
+
+    public function test_perintah_bersihkan_membatalkan_pengajuan_menunggu_saat_sudah_diterima(): void
+    {
+        [, , $mhs, $pengawas, $ruang] = $this->siapkan();
+        $diterima = $this->buatPengajuan($mhs, $ruang, null, PengajuanKompen::DITERIMA);
+
+        $ruangLain = $this->buatRuang($pengawas, null, ['nama_ruang' => 'Lab Lain']);
+        $menunggu = $this->buatPengajuan($mhs, $ruangLain, null, PengajuanKompen::MENUNGGU);
+
+        $this->artisan('pengajuan:bersihkan')->assertSuccessful();
+
+        $this->assertSame(PengajuanKompen::DITERIMA, $diterima->fresh()->status);
+        $this->assertSame(PengajuanKompen::DIBATALKAN, $menunggu->fresh()->status);
+        $this->assertStringContainsString('sudah diterima', (string) $menunggu->fresh()->alasan_tolak);
+    }
+
     public function test_maksimal_dua_pengajuan_aktif(): void
     {
         [, , $mhs, , $ruang] = $this->siapkan();
@@ -336,7 +473,30 @@ class PengajuanTest extends TestCase
         $this->actingAs($pengawas->user)->get(route('mahasiswa.form'))->assertForbidden();
     }
 
-    public function test_admin_hanya_melihat_pengajuan(): void
+    public function test_admin_menyelesaikan_pengajuan_menotifikasi_pengawas(): void
+    {
+        [, , $mhs, $pengawas, $ruang] = $this->siapkan();
+        $sesi = $this->bukaSesi($ruang, 5);
+        $this->actingAs($mhs->user)->post(route('mahasiswa.ajukan', $sesi->id))->assertRedirect();
+
+        $pengajuan = PengajuanKompen::firstOrFail();
+        $this->actingAs($pengawas->user)
+            ->patch(route('pengawas.pengajuan.terima', $pengajuan->id))->assertRedirect();
+
+        $admin = $this->buatAkun('admin', 'admin_uji');
+        $this->actingAs($admin)
+            ->post(route('pengawas.pengajuan.selesaikan', $pengajuan->id), ['catat_jam' => 0],
+                ['Accept' => 'application/json'])
+            ->assertOk();
+
+        $this->assertSame(PengajuanKompen::SELESAI, $pengajuan->fresh()->status);
+        $this->assertDatabaseHas('notifikasi', [
+            'user_id' => $pengawas->user_id,
+            'jenis'   => 'pengajuan',
+        ]);
+    }
+
+    public function test_admin_bisa_memproses_pengajuan(): void
     {
         [, , $mhs, , $ruang] = $this->siapkan();
         $sesi = $this->bukaSesi($ruang, 5);
@@ -346,18 +506,18 @@ class PengajuanTest extends TestCase
 
         $this->actingAs($admin)->get(route('pengawas.pengajuan'))
             ->assertOk()
-            ->assertSee('Mode lihat')
+            ->assertDontSee('Mode lihat')
             ->assertSee('Mahasiswa Satu')
-            ->assertDontSee('>Terima<', false)
-            ->assertDontSee('>Tolak<', false);
+            ->assertSee('>Terima<', false)
+            ->assertSee('>Tolak<', false);
 
         $this->actingAs($admin)
             ->patch(route('pengawas.pengajuan.terima', $pengajuan->id))
-            ->assertForbidden();
-        $this->actingAs($admin)
-            ->patch(route('pengawas.pengajuan.tolak', $pengajuan->id), ['alasan' => 'x'])
-            ->assertForbidden();
+            ->assertRedirect();
 
-        $this->assertSame(PengajuanKompen::MENUNGGU, $pengajuan->fresh()->status);
+        $pengajuan->refresh();
+        $this->assertSame(PengajuanKompen::DITERIMA, $pengajuan->status);
+        $this->assertSame($admin->id, (int) $pengajuan->diproses_oleh);
+        $this->assertDatabaseHas('log_aktivitas', ['aksi' => 'pengajuan_terima']);
     }
 }
