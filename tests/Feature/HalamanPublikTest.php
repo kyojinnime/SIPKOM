@@ -47,6 +47,19 @@ class HalamanPublikTest extends TestCase
             ->assertSee('css/app.css?v=', false);  // aset memakai versi filemtime
     }
 
+    public function test_data_kompensasi_publik_urut_nim_terkecil_dan_memakai_label_baru(): void
+    {
+        [$periode, $kelas] = $this->siapkan();                    // Budi, NIM 6304240058
+        $this->buatMahasiswa($kelas, '6304240002', 'Zulkifli', $periode, 2);
+        $this->buatMahasiswa($kelas, '6304240010', 'Andi', $periode, 2);
+
+        $this->get(route('publik.data'))->assertOk()
+            ->assertSee('Nama Mahasiswa')
+            ->assertSee('Jam Kompensasi')
+            // Urut NIM terkecil, bukan abjad nama
+            ->assertViewHas('daftar', fn ($d) => $d->pluck('nama')->all() === ['Zulkifli', 'Andi', 'Budi Santoso']);
+    }
+
     public function test_data_kompensasi_publik_tanpa_form_yang_mengubah_data(): void
     {
         $this->siapkan();
@@ -63,6 +76,43 @@ class HalamanPublikTest extends TestCase
         $this->assertStringNotContainsString('data-tambah-kewajiban', $html);
     }
 
+    public function test_kepala_tabel_publik_memakai_grid_tanpa_kolom_centang(): void
+    {
+        $this->siapkan();
+
+        $res = $this->get(route('publik.data'))->assertOk();
+
+        // Halaman publik tidak punya aksi pilih; modifier ini menjaga 7 kolom
+        // kepala sejajar dengan 7 area baris (admin tetap memakai 8 kolom).
+        $res->assertSee('kompen-tabel kompen-tabel--publik', false)
+            ->assertDontSee('kol-pilih', false);
+    }
+
+    public function test_ukuran_halaman_publik_hanya_menerima_pilihan_yang_diizinkan(): void
+    {
+        [$periode, $kelas] = $this->siapkan();
+        for ($i = 1; $i <= 24; $i++) {
+            $this->buatMahasiswa($kelas, '63042401'.str_pad((string) $i, 2, '0', STR_PAD_LEFT), 'Mahasiswa '.$i, $periode, 2);
+        }
+
+        // Default 20 meski tanpa parameter, dan parameter asing/array jatuh ke default
+        $this->get(route('publik.data'))->assertOk()
+            ->assertViewHas('perHalaman', 20)
+            ->assertViewHas('daftar', fn ($d) => $d->count() === 20);
+
+        $this->get(route('publik.data', ['per_page' => 9999]))->assertOk()
+            ->assertViewHas('perHalaman', 20);
+
+        $this->get(route('publik.data', ['per_page' => [50]]))->assertOk()
+            ->assertViewHas('perHalaman', 20);
+
+        // Pilihan sah dipakai dan menampilkan seluruh baris bila muat
+        $this->get(route('publik.data', ['per_page' => 50]))->assertOk()
+            ->assertViewHas('perHalaman', 50)
+            ->assertViewHas('daftar', fn ($d) => $d->count() === 25)
+            ->assertSee('Baris per halaman');
+    }
+
     public function test_data_kompensasi_publik_bisa_disaring_kelas_dan_nama(): void
     {
         [$periode, $kelas, $mhs] = $this->siapkan();
@@ -74,6 +124,47 @@ class HalamanPublikTest extends TestCase
 
         $this->get(route('publik.data', ['kelas' => $kelas->id]))->assertOk()
             ->assertViewHas('total', 2);
+    }
+
+    public function test_daftar_kelas_publik_tidak_memuat_kelas_dengan_kewajiban_batal(): void
+    {
+        [$periode, $kelas] = $this->siapkan();
+
+        $batal = $this->buatKelas($periode, null, 'D', 2023);
+        $mhs = $this->buatMahasiswa($batal, '6304240099', 'Dedi Batal', $periode, 8);
+        JumlahKompen::where('mahasiswa_id', $mhs->id)->update(['dibatalkan_pada' => now()]);
+
+        $this->get(route('publik.data'))->assertOk()
+            ->assertViewHas('daftarKelas', fn ($daftar) => $daftar->has($kelas->id) && ! $daftar->has($batal->id));
+    }
+
+    public function test_parameter_q_dan_kelas_berupa_array_tidak_menyebabkan_error(): void
+    {
+        [$periode, $kelas] = $this->siapkan();
+
+        $this->get(route('publik.data', ['q' => ['Budi'], 'kelas' => [$kelas->id]]))
+            ->assertOk()
+            ->assertViewHas('q', '')
+            ->assertViewHas('kelasId', null);
+    }
+
+    public function test_kelas_tidak_valid_diabaikan(): void
+    {
+        [$periode, $kelas] = $this->siapkan();
+
+        $this->get(route('publik.data', ['kelas' => 'bukan-angka']))
+            ->assertOk()->assertViewHas('kelasId', null);
+        $this->get(route('publik.data', ['kelas' => 999999]))
+            ->assertOk()->assertViewHas('kelasId', null);
+    }
+
+    public function test_kombinasi_kelas_dan_kata_kunci_tanpa_hasil_menampilkan_pesan(): void
+    {
+        [$periode, $kelas] = $this->siapkan();
+
+        $this->get(route('publik.data', ['kelas' => $kelas->id, 'q' => 'TidakAda']))
+            ->assertOk()
+            ->assertSee('Tidak ada mahasiswa yang cocok');
     }
 
     public function test_data_kompensasi_publik_menampilkan_pesan_bila_periode_belum_ada(): void

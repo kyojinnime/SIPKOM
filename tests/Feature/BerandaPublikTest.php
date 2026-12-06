@@ -80,14 +80,53 @@ class BerandaPublikTest extends TestCase
 
     public function test_form_cek_jam_mengarah_ke_data_kompensasi(): void
     {
-        $this->buatPeriode();
+        $periode = $this->buatPeriode();
+        $kelas = $this->buatKelas($periode, null);
+        $this->buatMahasiswa($kelas, '6304240001', 'Budi Santoso', $periode, 16);
 
         $this->get(route('beranda'))->assertOk()
             ->assertSee('action="'.route('publik.data').'"', false)
             ->assertSee('Masukkan NIM atau Nama Mahasiswa')
-            ->assertDontSee('Pilih Kelas')                     // dropdown kelas sudah dihapus
-            ->assertDontSee('name="kelas"', false)
+            ->assertSee('name="kelas"', false)
+            ->assertSee('Semua Kelas')
             ->assertDontSee('Nama Mahasiswa</span>', false);   // label lama sudah dihapus
+    }
+
+    public function test_kelas_di_beranda_terpilih_dan_terkirim_ke_data_kompensasi(): void
+    {
+        $periode = $this->buatPeriode();
+        $kelas = $this->buatKelas($periode, null);
+        $this->buatMahasiswa($kelas, '6304240001', 'Budi Santoso', $periode, 16);
+
+        $this->get(route('beranda', ['kelas' => $kelas->id]))->assertOk()
+            ->assertSee('<option value="'.$kelas->id.'" selected>', false);
+    }
+
+    public function test_kelas_tanpa_kewajiban_tidak_muncul_di_dropdown_beranda(): void
+    {
+        $periode = $this->buatPeriode();
+        $dengan = $this->buatKelas($periode, null, 'A', 2024);
+        $tanpa = $this->buatKelas($periode, null, 'B', 2023);
+        $this->buatMahasiswa($dengan, '6304240001', 'Budi Santoso', $periode, 8);
+
+        $this->get(route('beranda'))->assertOk()
+            ->assertSee('<option value="'.$dengan->id.'"', false)
+            ->assertDontSee('<option value="'.$tanpa->id.'"', false);
+    }
+
+    public function test_dropdown_kelas_beranda_tidak_tampil_tanpa_periode_aktif(): void
+    {
+        $this->get(route('beranda'))->assertOk()
+            ->assertDontSee('name="kelas"', false);
+    }
+
+    public function test_parameter_q_berupa_array_tidak_menyebabkan_error_di_beranda(): void
+    {
+        $periode = $this->buatPeriode();
+        $kelas = $this->buatKelas($periode, null);
+        $this->buatMahasiswa($kelas, '6304240001', 'Budi Santoso', $periode, 16);
+
+        $this->get(route('beranda', ['q' => ['Budi'], 'kelas' => [$kelas->id]]))->assertOk();
     }
 
     public function test_hasil_cari_tampil_di_halaman_data_kompensasi(): void

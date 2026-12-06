@@ -167,9 +167,9 @@
 }
 .hero-beranda__polbeng {
     flex: 0 0 auto;
-    width: clamp(120px, 11vw, 210px);
+    width: clamp(96px, 8vw, 150px);
     height: auto;
-    margin-top: 2px;
+    margin-top: 0;
 }
 .hero-beranda__ket {
     max-width: 36vw;
@@ -243,7 +243,7 @@
     border: 0; background: transparent; font: inherit; font-size: .85rem;
     color: var(--hijau); padding: 16px 14px; min-width: 0;
 }
-.cek__form select { width: 160px; border-right: 1px solid rgba(15, 138, 80, .25); cursor: pointer; }
+.cek__form select { width: clamp(160px, 20vw, 220px); border-right: 1px solid rgba(15, 138, 80, .25); cursor: pointer; }
 .cek__form input { flex: 1; }
 .cek__form input::placeholder { color: var(--hijau); opacity: .75; }
 .cek__form select:focus, .cek__form input:focus { outline: 2px solid var(--hijau-terang); outline-offset: -2px; }
@@ -440,7 +440,7 @@
     .hero-beranda__kepala { align-items: flex-start; gap: 14px; }
     .hero-beranda h1 { font-size: clamp(2rem, 7vw, 2.7rem); }
     .hero-beranda h2 { font-size: clamp(.66rem, 1.5vw, .82rem); letter-spacing: .08em; }
-    .hero-beranda__polbeng { width: clamp(104px, 18vw, 150px); }
+    .hero-beranda__polbeng { width: clamp(84px, 14vw, 120px); }
     .hero-beranda__ket { max-width: none; font-size: clamp(.8rem, 1.7vw, .92rem); line-height: 1.7; }
 
     /* Logo besar tidak perlu di layar kecil: logo sudah ada di header. */
@@ -496,7 +496,7 @@
     .hero-beranda__kepala { gap: 10px; }
     .hero-beranda h1 { font-size: 2rem; }
     .hero-beranda h2 { font-size: .62rem; }
-    .hero-beranda__polbeng { width: 96px; margin-top: 3px; }
+    .hero-beranda__polbeng { width: 76px; margin-top: 3px; }
     .hero-beranda__ket { margin-top: 12px; font-size: .8rem; line-height: 1.65; }
     .hero-beranda__foto { height: 200px; }
     .hero-beranda__kontak { gap: 8px 12px; font-size: .72rem; }

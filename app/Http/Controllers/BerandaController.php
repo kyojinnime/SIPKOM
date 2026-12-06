@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\JumlahKompen;
+use App\Models\Kelas;
 use App\Models\Periode;
 use App\Models\PesanKonsultasi;
 use App\Models\Ruang;
@@ -27,12 +28,21 @@ class BerandaController extends Controller
         // Periode aktif menentukan data mana yang dihitung di statistik
         $periode = Periode::yangAktif();
 
+        $q = $request->query('q', '');
+        $q = is_string($q) ? mb_substr(trim($q), 0, 50) : '';
+
+        $kelas = $request->query('kelas');
+        $kelasTerpilih = is_scalar($kelas) ? (int) $kelas : 0;
+
         return view('beranda', [
             'periode' => $periode,
             'semesterBerjalan' => SemesterHelper::semesterBerjalan(),
             'statistik' => $this->hitungStatistik($periode),
             'galeri' => $this->galeri(),
             'lokasi' => $this->lokasi(),
+            'daftarKelas' => $periode ? Kelas::pilihanBerkompen($periode) : collect(),
+            'q' => $q,
+            'kelasTerpilih' => $kelasTerpilih,
         ]);
     }
 

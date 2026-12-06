@@ -78,8 +78,18 @@
 
         {{-- Mengirim GET ke halaman Data Kompensasi; hasil pencarian tampil di sana --}}
         <form action="{{ route('publik.data') }}" method="GET" class="cek__form" role="search">
+            @if ($daftarKelas->isNotEmpty())
+                <label class="sr-only" for="kelas">Kelas</label>
+                <select id="kelas" name="kelas">
+                    <option value="">Semua Kelas</option>
+                    @foreach ($daftarKelas as $id => $nama)
+                        <option value="{{ $id }}" @selected($kelasTerpilih === (int) $id)>{{ $nama }}</option>
+                    @endforeach
+                </select>
+            @endif
+
             <label class="sr-only" for="q">NIM atau nama mahasiswa</label>
-            <input type="search" id="q" name="q" value="{{ request('q') }}" maxlength="50"
+            <input type="search" id="q" name="q" value="{{ $q }}" maxlength="50"
                    placeholder="Masukkan NIM atau Nama Mahasiswa" autocomplete="off">
 
             <button type="submit" class="cek__tombol">Cari</button>

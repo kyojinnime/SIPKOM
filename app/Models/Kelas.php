@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 /** Model kelas = satu angkatan dalam satu prodi, dengan satu dosen wali tetap. */
 class Kelas extends Model
@@ -51,5 +52,23 @@ class Kelas extends Model
     public function getLabelAttribute(): string
     {
         return $this->semester . $this->nama_kelas . ' - ' . ($this->prodi->nama_prodi ?? '-');
+    }
+
+    /**
+     * Kelas yang punya kewajiban kompen aktif pada periode ini, siap dipakai dropdown.
+     * Kelas yang semua kewajibannya dibatalkan tidak ikut.
+     *
+     * @return Collection<int, string>
+     */
+    public static function pilihanBerkompen(Periode $periode): Collection
+    {
+        return static::with('prodi')
+            ->whereHas('mahasiswa.jumlahKompen', fn ($q) => $q
+                ->where('periode_id', $periode->id)
+                ->whereNull('dibatalkan_pada'))
+            ->orderByDesc('angkatan')
+            ->orderBy('nama_kelas')
+            ->get()
+            ->mapWithKeys(fn (self $k) => [$k->id => $k->label]);
     }
 }

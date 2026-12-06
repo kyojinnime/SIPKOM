@@ -20,11 +20,18 @@ use Illuminate\View\View;
  */
 class HalamanPublikController extends Controller
 {
-    private const PER_HALAMAN = 25;
+    private const PER_HALAMAN = 20;
+
+    /** Pilihan jumlah baris per halaman yang boleh dipakai lewat alamat. */
+    private const UKURAN_HALAMAN = [20, 50, 100, 200, 500, 1000];
 
     /** Data Kompensasi publik: ringkasan dan daftar mahasiswa berkompensasi periode aktif. */
     public function data(Request $request): View
     {
+        $ukuran = $request->query('per_page');
+        $ukuran = is_scalar($ukuran) ? (int) $ukuran : 0;
+        $perHalaman = in_array($ukuran, self::UKURAN_HALAMAN, true) ? $ukuran : self::PER_HALAMAN;
+
         $periode = Periode::yangAktif();
 
         // Tanpa periode aktif tidak ada data yang bisa ditampilkan
@@ -42,15 +49,14 @@ class HalamanPublikController extends Controller
         }
 
         // Filter kelas dan pencarian nama/NIM, sama seperti cek jam di Beranda
-        $daftarKelas = Kelas::with('prodi')
-            ->whereHas('mahasiswa.jumlahKompen', fn ($q) => $q->where('periode_id', $periode->id))
-            ->orderByDesc('angkatan')->orderBy('nama_kelas')
-            ->get()
-            ->mapWithKeys(fn (Kelas $k) => [$k->id => $k->label]);
+        $daftarKelas = Kelas::pilihanBerkompen($periode);
 
-        $kelasId = (int) $request->query('kelas');
+        $kelas = $request->query('kelas');
+        $kelasId = is_scalar($kelas) ? (int) $kelas : 0;
         $kelasId = $daftarKelas->has($kelasId) ? $kelasId : null;
-        $q = mb_substr(trim((string) $request->query('q', '')), 0, 50);
+
+        $q = $request->query('q', '');
+        $q = is_string($q) ? mb_substr(trim($q), 0, 50) : '';
 
         // Semua baris kewajiban periode aktif (dibatalkan tidak dihitung).
         // denganJamTerlaksana menghitung jam terlaksana KHUSUS baris/periode ini,
@@ -79,9 +85,10 @@ class HalamanPublikController extends Controller
                 'label' => KompenHitung::label($status),
                 'cari' => mb_strtolower(($m?->nama_mahasiswa ?? '').' '.($m?->nim ?? '')),
                 'kelas_id' => $m?->kelas_id,
-                'urut' => mb_strtolower($m?->nama_mahasiswa ?? ''),
+                // NIM penuh dipakai untuk urutan; yang ditampilkan tetap versi samar.
+                'nim_urut' => $m?->nim ?? '',
             ];
-        })->sortBy('urut')->values();
+        })->sortBy('nim_urut', SORT_NATURAL)->values();
 
         // Tombol unduh form bergantung pada sisa TOTAL semua periode, bukan periode aktif saja.
         // Satu query ringkasan untuk semua mahasiswa di halaman ini.
@@ -109,12 +116,12 @@ class HalamanPublikController extends Controller
 
         // Pagination manual atas koleksi (data sudah dihitung di atas)
         $total = $disaring->count();
-        $terakhir = max(1, (int) ceil($total / self::PER_HALAMAN));
+        $terakhir = max(1, (int) ceil($total / $perHalaman));
         $halaman = min(max(1, (int) $request->query('page', 1)), $terakhir);
         $daftar = $disaring
-            ->forPage($halaman, self::PER_HALAMAN)
+            ->forPage($halaman, $perHalaman)
             ->values()
-            ->map(fn ($i) => array_diff_key($i, ['cari' => 1, 'urut' => 1, 'kelas_id' => 1]));
+            ->map(fn ($i) => array_diff_key($i, ['cari' => 1, 'nim_urut' => 1, 'kelas_id' => 1]));
 
         // Pesan: tidak ketemu, atau belum ada data sama sekali
         $adaPencarian = $q !== '' || $kelasId !== null;
@@ -131,7 +138,8 @@ class HalamanPublikController extends Controller
             'daftar' => $daftar,
             'total' => $total,
             'halaman' => $halaman,
-            'perHalaman' => self::PER_HALAMAN,
+            'perHalaman' => $perHalaman,
+            'ukuranHalaman' => self::UKURAN_HALAMAN,
             'daftarKelas' => $daftarKelas,
             'kelasId' => $kelasId,
             'q' => $q,

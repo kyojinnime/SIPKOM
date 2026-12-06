@@ -33,6 +33,12 @@
 
 /* ===== BAGIAN: Grid daftar. Kolom dipakai bersama oleh judul kolom dan tiap baris ===== */
 .kompen-tabel { --kolom: 36px 40px minmax(0, 2.2fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.7fr) 130px 124px; }
+/* Halaman publik tidak punya kolom centang. Tanpa ini, kepala 7 sel bergeser
+   satu lajur dari baris yang masih memesan area "pilih". */
+.kompen-tabel--publik { --kolom: 40px minmax(0, 2.2fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.7fr) 130px 124px; }
+@media (min-width: 721px) {
+    .kompen-tabel--publik .daftar--kompen .baris { grid-template-areas: "nomor identitas kelas jam progres status tindakan"; }
+}
 .daftar-kepala {
     display: grid; grid-template-columns: var(--kolom); gap: 14px;
     padding: 12px 8px 8px; font-size: .74rem; font-weight: 600; color: var(--teks-redup);
@@ -89,6 +95,25 @@
 .tindakan.tindakan--form { justify-content: flex-start; }
 
 /* Navigasi halaman memakai gaya bersama di app.css (.halaman). */
+
+/* ===== BAGIAN: Kaki daftar, jumlah tampil dan ukuran halaman ===== */
+.daftar-kaki {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 10px; padding: 12px 8px 0; font-size: .8rem; color: var(--teks-redup);
+}
+.halaman__ukuran { display: inline-flex; align-items: center; gap: 8px; }
+.halaman__ukuran select {
+    appearance: none; -webkit-appearance: none;
+    padding: 6px 30px 6px 12px;
+    border: 1px solid #d8e6de; border-radius: 999px;
+    background: var(--putih) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b6b63' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center / 12px;
+    font: inherit; font-size: .8rem; color: var(--teks); cursor: pointer;
+}
+.halaman__ukuran select:focus { outline: none; border-color: var(--hijau-terang); box-shadow: 0 0 0 3px rgba(18, 176, 95, .18); }
+
+@media (max-width: 720px) {
+    .halaman__ukuran { width: 100%; justify-content: space-between; }
+}
 
 /* ===== BAGIAN: Layar sempit (<= 720px): baris menjadi kartu ===== */
 @media (max-width: 720px) {

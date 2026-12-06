@@ -52,6 +52,9 @@
             @else
                 {{-- Penyaring: hanya kelas dan pencarian, karena kedua hal ini tidak mengubah data --}}
                 <form method="GET" action="{{ route('publik.data') }}" class="saring" data-form-saring>
+                    {{-- Ukuran halaman ikut terbawa saat filter berubah --}}
+                    <input type="hidden" name="per_page" value="{{ $perHalaman }}">
+
                     <label class="pilih">
                         <span class="sr-only">Kelas</span>
                         <select name="kelas" data-otomatis>
@@ -71,7 +74,7 @@
                     <button type="submit" class="btn btn--solid btn--kecil">Cari</button>
 
                     @if ($adaPencarian)
-                        <a href="{{ route('publik.data') }}" class="saring__reset">Reset filter</a>
+                        <a href="{{ route('publik.data', $perHalaman === min($ukuranHalaman) ? [] : ['per_page' => $perHalaman]) }}" class="saring__reset">Reset filter</a>
                     @endif
                 </form>
 
@@ -82,9 +85,9 @@
                 @if ($daftar->isEmpty())
                     <p class="kosong kosong--cari">{{ $pesan ?? 'Tidak ada mahasiswa yang cocok dengan filter ini.' }}</p>
                 @else
-                    <div class="kompen-tabel">
+                    <div class="kompen-tabel kompen-tabel--publik">
                         <div class="daftar-kepala" aria-hidden="true">
-                            <span>No</span><span>Mahasiswa</span><span>Kelas</span><span>Jam wajib</span><span>Progres</span><span>Status</span><span>Form</span>
+                            <span>No</span><span>Nama Mahasiswa</span><span>Kelas</span><span>Jam Kompensasi</span><span>Progres</span><span>Status</span><span>Form</span>
                         </div>
 
                         <ul class="daftar daftar--kompen">
@@ -107,7 +110,7 @@
                                     </div>
 
                                     <div class="kol-jam">
-                                        <span class="lbl">Jam wajib</span>
+                                        <span class="lbl">Jam Kompensasi</span>
                                         <strong>{{ $i['wajib'] }} jam</strong>
                                     </div>
 
@@ -140,6 +143,31 @@
                                 </li>
                             @endforeach
                         </ul>
+                    </div>
+
+                    {{-- Kaki daftar: jumlah yang tampil dan pilihan ukuran halaman --}}
+                    @php
+                        $mulai = ($halaman - 1) * $perHalaman + 1;
+                        $akhir = min($total, $halaman * $perHalaman);
+                    @endphp
+                    <div class="daftar-kaki">
+                        <span class="daftar-kaki__info">Menampilkan {{ $mulai }}–{{ $akhir }} dari {{ $total }} mahasiswa</span>
+
+                        <form method="GET" action="{{ route('publik.data') }}" class="halaman__ukuran" data-form-saring>
+                            {{-- Filter yang sedang aktif tetap terpakai saat ukuran halaman diganti --}}
+                            @foreach (request()->query() as $nama => $nilai)
+                                @if ($nama !== 'page' && $nama !== 'per_page' && is_scalar($nilai))
+                                    <input type="hidden" name="{{ $nama }}" value="{{ $nilai }}">
+                                @endif
+                            @endforeach
+
+                            <label for="per-halaman">Baris per halaman</label>
+                            <select id="per-halaman" name="per_page" data-otomatis>
+                                @foreach ($ukuranHalaman as $n)
+                                    <option value="{{ $n }}" @selected($perHalaman === $n)>{{ number_format($n, 0, ',', '.') }}</option>
+                                @endforeach
+                            </select>
+                        </form>
                     </div>
 
                     {{-- Navigasi halaman: tautan biasa, tidak butuh JavaScript --}}
