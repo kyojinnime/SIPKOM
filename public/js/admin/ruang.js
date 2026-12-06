@@ -1,7 +1,8 @@
 /* =====================================================================
    ruang.js - halaman Kelola Ruang (admin).
    Bergantung pada master-data.js (window.SIPKOM.master).
-   Admin hanya mengatur nama ruang dan pengawas; status dan kuota milik pengawas.
+   Admin mengatur nama, pengawas, foto, jenis pekerjaan, deskripsi, dan
+   kuota bawaan. Status buka/tutup tetap di Operasional Ruang.
    Urutan daftar mengikuti nama ruang, jadi server membalas seluruh daftar.
    ===================================================================== */
 (function () {
@@ -18,10 +19,18 @@
     var inNama = form.querySelector('[name="nama_ruang"]');
     var pilihUtama = form.querySelector('[name="pengawas_id"]');
     var pilihKedua = form.querySelector('[name="pengawas_kedua_id"]');
+    var inPekerjaan = form.querySelector('[name="jenis_pekerjaan"]');
+    var inDeskripsi = form.querySelector('[name="deskripsi"]');
+    var inKuota = form.querySelector('[name="kuota"]');
+    var inFoto = form.querySelector('[name="foto"]');
+    var pratinjauFoto = form.querySelector('[data-foto-preview]');
+    var kosongFoto = form.querySelector('[data-foto-kosong]');
+    var subjudul = dialog.querySelector('[data-subjudul]');
     var tombolSimpan = form.querySelector('[data-simpan]');
     var ringkasDibuka = document.querySelector('[data-ringkas="dibuka"]');
     var urlDasar = daftar.dataset.url;       // mis. /admin/ruang
     var barisDiubah = null;                  // null = mode tambah
+    var urlPratinjau = null;                 // object URL berkas yang sedang dipilih
 
     M.pasangDialog(dialog);
 
@@ -54,19 +63,66 @@
         M.toast(body.pesan);
     }
 
+    // ===== BAGIAN: Pratinjau foto =====
+    function tampilFoto(url) {
+        if (url) {
+            pratinjauFoto.src = url;
+            pratinjauFoto.hidden = false;
+            kosongFoto.hidden = true;
+        } else {
+            pratinjauFoto.removeAttribute('src');
+            pratinjauFoto.hidden = true;
+            kosongFoto.hidden = false;
+        }
+    }
+
+    function lepasPratinjau() {
+        if (urlPratinjau) {
+            URL.revokeObjectURL(urlPratinjau);
+            urlPratinjau = null;
+        }
+    }
+
     // ===== BAGIAN: Buka dialog =====
     // Mode tambah (baris null) atau ubah (baris terpilih)
     function bukaForm(baris) {
         barisDiubah = baris;
         dialog.querySelector('[data-judul]').textContent = baris ? 'Ubah Ruang' : 'Tambah Ruang';
+        subjudul.textContent = baris
+            ? 'Perubahan tersimpan dan tercatat di log aktivitas.'
+            : 'Ruang baru berstatus Tutup sampai pengawas membukanya.';
+
         inNama.value = baris ? baris.dataset.nama : '';
         pilihUtama.value = baris ? baris.dataset.pengawasId : '';
         pilihKedua.value = baris ? baris.dataset.pengawasKeduaId : '';
+        inDeskripsi.value = baris ? baris.dataset.deskripsi : '';
+        inKuota.value = baris ? baris.dataset.kuota : '';
+
+        var tag = [];
+        try { tag = JSON.parse((baris && baris.dataset.pekerjaan) || '[]') || []; } catch (err) { tag = []; }
+        inPekerjaan.value = tag.join(', ');
+
+        lepasPratinjau();
+        inFoto.value = '';
+        tampilFoto(baris ? baris.dataset.foto : '');
+
         M.bukaDialog(dialog);
         inNama.focus();
     }
 
     tombolTambah.addEventListener('click', function () { bukaForm(null); });
+
+    inFoto.addEventListener('change', function () {
+        lepasPratinjau();
+        if (inFoto.files && inFoto.files[0]) {
+            urlPratinjau = URL.createObjectURL(inFoto.files[0]);
+            tampilFoto(urlPratinjau);
+        } else {
+            tampilFoto(barisDiubah ? barisDiubah.dataset.foto : '');
+        }
+    });
+
+    dialog.addEventListener('close', lepasPratinjau);
 
     // ===== BAGIAN: Simpan (tambah atau ubah) =====
     form.addEventListener('submit', function (e) {
@@ -81,19 +137,30 @@
         if (pilihKedua.value && pilihKedua.value === pilihUtama.value) {
             galat.pengawas_kedua_id = ['Pengawas kedua harus orang yang berbeda dari pengawas utama.'];
         }
+        if (inKuota.value && (Number(inKuota.value) < 1 || Number(inKuota.value) > 10000)) {
+            galat.kuota = ['Kuota harus antara 1 dan 10000.'];
+        }
         if (Object.keys(galat).length) { M.tampilkanGalat(form, galat); return; }
 
         var ubah = barisDiubah !== null;
+        var data = new FormData(form);
+
+        // Tag dikirim sebagai larik, bukan satu teks berkoma
+        var tag = inPekerjaan.value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+        data.delete('jenis_pekerjaan');
+        if (tag.length === 0) {
+            data.append('jenis_pekerjaan', '');
+        } else {
+            tag.forEach(function (t, i) { data.append('jenis_pekerjaan[' + i + ']', t); });
+        }
+
+        // master-data.js mengubah multipart PUT menjadi POST + _method=PUT
         M.ajukan({
             form: form,
             tombol: tombolSimpan,
             method: ubah ? 'PUT' : 'POST',
             url: ubah ? urlDasar + '/' + barisDiubah.dataset.id : urlDasar,
-            data: {
-                nama_ruang: nama,
-                pengawas_id: Number(pilihUtama.value),
-                pengawas_kedua_id: pilihKedua.value ? Number(pilihKedua.value) : null
-            }
+            data: data
         }).then(function (body) {
             if (!body) { return; }              // gagal: galat sudah tampil di form
             M.tutupDialog(dialog);

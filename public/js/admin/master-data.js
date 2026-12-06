@@ -50,8 +50,18 @@
             headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf() }
         };
         if (data) {
-            opsi.headers['Content-Type'] = 'application/json';
-            opsi.body = JSON.stringify(data);
+            // FormData dikirim apa adanya agar unggahan berkas tidak diubah menjadi JSON
+            if (typeof FormData !== 'undefined' && data instanceof FormData) {
+                // PHP tidak mem-parse multipart pada PUT/PATCH/DELETE; spoof ke POST.
+                if (method !== 'POST') {
+                    data.append('_method', method);
+                    opsi.method = 'POST';
+                }
+                opsi.body = data;
+            } else {
+                opsi.headers['Content-Type'] = 'application/json';
+                opsi.body = JSON.stringify(data);
+            }
         }
         return fetch(url, opsi)
             .then(function (res) {
@@ -83,8 +93,16 @@
         var pertama = null;
         Object.keys(errors || {}).forEach(function (kolom) {
             var teks = errors[kolom][0];
-            var tempat = form.querySelector('[data-galat="' + kolom + '"]');
-            var input = form.querySelector('[name="' + kolom + '"]');
+            var kunci = kolom;
+            var tempat = form.querySelector('[data-galat="' + kunci + '"]');
+
+            // Galat bersarang (mis. jenis_pekerjaan.0) dipetakan ke kolom induknya
+            if (!tempat && kolom.indexOf('.') !== -1) {
+                kunci = kolom.split('.')[0];
+                tempat = form.querySelector('[data-galat="' + kunci + '"]');
+            }
+
+            var input = form.querySelector('[name="' + kunci + '"]');
             if (tempat) { tempat.textContent = teks; } else { sisa.push(teks); }
             if (input) {
                 input.setAttribute('aria-invalid', 'true');

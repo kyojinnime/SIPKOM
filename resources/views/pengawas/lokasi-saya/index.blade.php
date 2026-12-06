@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('judul', 'Lokasi Kompensasi Saya')
+@section('judul', $admin ? 'Operasional Ruang' : 'Lokasi Kompensasi Saya')
 
 @push('css')
     <link rel="stylesheet" href="{{ aset('css/kelola-akun.css') }}">
@@ -12,8 +12,8 @@
 @section('konten')
     <section class="kelola-kepala">
         <div class="kontainer">
-            <h1>Lokasi Kompensasi Saya</h1>
-            <p>Kelola ruang yang kamu awasi: jenis pekerjaan, deskripsi, kuota, dan status buka.</p>
+            <h1>{{ $admin ? 'Operasional Ruang' : 'Lokasi Kompensasi Saya' }}</h1>
+            <p>{{ $admin ? 'Kelola operasional seluruh ruang: jenis pekerjaan, deskripsi, kuota, dan status buka.' : 'Kelola ruang yang kamu awasi: jenis pekerjaan, deskripsi, kuota, dan status buka.' }}</p>
             <div class="ringkas">
                 <div class="ringkas__item">
                     <span class="ringkas__angka">{{ $ruang->count() }}</span>
@@ -30,7 +30,7 @@
     <section class="kontainer kelola pengawas">
         @if ($ruang->isEmpty())
             <div class="panel">
-                <p class="kosong">Belum ada ruang yang ditugaskan kepadamu. Hubungi admin.</p>
+                <p class="kosong">{{ $admin ? 'Belum ada ruang.' : 'Belum ada ruang yang ditugaskan kepadamu. Hubungi admin.' }}</p>
             </div>
         @else
             <div class="lokasi-grid">

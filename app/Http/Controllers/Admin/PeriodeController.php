@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\LogAktivitas;
 use App\Models\Periode;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -158,6 +159,12 @@ class PeriodeController extends Controller
                 $disalin = $this->salinPenugasan($lama, $baru);
             }
 
+            LogAktivitas::catat('periode_tambah', $baru, null, [
+                'tahun_ajaran' => $baru->tahun_ajaran,
+                'semester'     => $baru->semester,
+                'aktif'        => $baru->aktif,
+            ]);
+
             return $baru;
         });
 
@@ -179,8 +186,14 @@ class PeriodeController extends Controller
             ], 409);
         }
 
+        $lama = [
+            'tahun_ajaran' => $periode->tahun_ajaran,
+            'semester'     => $periode->semester,
+            'aktif'        => $periode->aktif,
+        ];
+
         $disalin = 0;
-        DB::transaction(function () use ($periode, $valid, $request, &$disalin) {
+        DB::transaction(function () use ($periode, $valid, $request, $lama, &$disalin) {
             $this->kunciSemua();
             $periode->update([
                 'tahun_ajaran' => $valid['tahun_ajaran'],
@@ -189,11 +202,17 @@ class PeriodeController extends Controller
 
             // Hanya bisa menaikkan menjadi aktif; yang lain dinonaktifkan, lalu dosen wali disalin
             if ($request->boolean('aktif') && !$periode->aktif) {
-                $lama = Periode::where('aktif', true)->first();
+                $lamaAktif = Periode::where('aktif', true)->first();
                 Periode::where('aktif', true)->update(['aktif' => false]);
                 $periode->update(['aktif' => true]);
-                $disalin = $this->salinPenugasan($lama, $periode);
+                $disalin = $this->salinPenugasan($lamaAktif, $periode);
             }
+
+            LogAktivitas::catat('periode_ubah', $periode, $lama, [
+                'tahun_ajaran' => $periode->tahun_ajaran,
+                'semester'     => $periode->semester,
+                'aktif'        => $periode->aktif,
+            ]);
         });
 
         return $this->balasan($periode, 'Periode diperbarui.' . $this->teksSalin($disalin));
@@ -215,6 +234,10 @@ class PeriodeController extends Controller
             Periode::where('aktif', true)->update(['aktif' => false]);
             $periode->update(['aktif' => true]);
             $disalin = $this->salinPenugasan($lama, $periode); // dosen wali ikut ke periode baru
+            LogAktivitas::catat('periode_aktif', $periode, null, [
+                'tahun_ajaran' => $periode->tahun_ajaran,
+                'semester'     => $periode->semester,
+            ]);
         });
 
         return $this->balasan($periode, 'Periode diaktifkan.' . $this->teksSalin($disalin));
@@ -244,6 +267,10 @@ class PeriodeController extends Controller
         DB::transaction(function () use ($periode, $id) {
             DB::table('penugasan_dosen_wali')->where('periode_id', $id)->delete();
             $periode->delete();
+            LogAktivitas::catat('periode_hapus', $periode, [
+                'tahun_ajaran' => $periode->tahun_ajaran,
+                'semester'     => $periode->semester,
+            ], null);
         });
 
         return response()->json(['pesan' => 'Periode dihapus.', 'id' => $id]);

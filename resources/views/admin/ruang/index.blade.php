@@ -12,7 +12,7 @@
 <section class="kelola-kepala">
     <div class="kontainer">
         <h1>Kelola Ruang</h1>
-        <p>Daftarkan ruang atau lab kompensasi dan tentukan pengawasnya. Pengawas yang membuka ruang dan mengatur kuota.</p>
+        <p>Daftarkan ruang atau lab kompensasi, lengkapi foto dan detailnya, lalu tentukan pengawasnya. Pengawas membuka ruang dan mengatur kuota sesi.</p>
         <div class="ringkas">
             <div class="ringkas__item">
                 <span class="ringkas__angka" data-ringkas="total">{{ $ruang->count() }}</span>
@@ -53,12 +53,13 @@
 </section>
 
 {{-- ===== BAGIAN: Dialog tambah / ubah ===== --}}
-<dialog class="modal" data-dialog="ruang" aria-labelledby="judul-dialog-ruang">
-    <form class="modal__isi" data-form novalidate>
+<dialog class="modal modal--lebar" data-dialog="ruang" aria-labelledby="judul-dialog-ruang">
+    <form class="modal__isi" data-form novalidate enctype="multipart/form-data">
+        @csrf
         <div class="modal__kepala">
             <div>
                 <h2 id="judul-dialog-ruang" data-judul>Tambah Ruang</h2>
-                <p>Ruang baru berstatus Tutup sampai pengawas membukanya.</p>
+                <p data-subjudul>Ruang baru berstatus Tutup sampai pengawas membukanya.</p>
             </div>
             <button type="button" class="modal__tutup" data-tutup aria-label="Tutup">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -95,6 +96,42 @@
                 </select>
                 <small>Pengganti sementara saat pengawas utama berhalangan.</small>
                 <span class="galat" data-galat="pengawas_kedua_id" role="alert"></span>
+            </div>
+
+            <div class="field">
+                <label for="foto">Foto Ruang <small>(opsional)</small></label>
+                <div class="foto-ruang">
+                    <div class="foto-ruang__pratinjau">
+                        <img data-foto-preview alt="" hidden>
+                        <span data-foto-kosong>Belum ada foto</span>
+                    </div>
+                    <div class="foto-ruang__pilih">
+                        <input type="file" id="foto" name="foto" accept="image/jpeg,image/png">
+                        <small>JPG atau PNG, maksimal 3 MB. Pilih berkas baru untuk mengganti foto lama.</small>
+                    </div>
+                </div>
+                <span class="galat" data-galat="foto" role="alert"></span>
+            </div>
+
+            <p class="info-password">Detail di bawah ini opsional.</p>
+
+            <div class="field">
+                <label for="jenis_pekerjaan">Jenis Pekerjaan <small>(opsional, pisahkan dengan koma, maksimal 10)</small></label>
+                <input type="text" id="jenis_pekerjaan" name="jenis_pekerjaan" autocomplete="off" placeholder="Contoh: Instal OS, Perawatan Jaringan">
+                <span class="galat" data-galat="jenis_pekerjaan" role="alert"></span>
+            </div>
+
+            <div class="field">
+                <label for="deskripsi">Deskripsi <small>(opsional)</small></label>
+                <textarea id="deskripsi" name="deskripsi" rows="3" maxlength="1000" placeholder="Tugas dan catatan untuk mahasiswa kompensasi."></textarea>
+                <span class="galat" data-galat="deskripsi" role="alert"></span>
+            </div>
+
+            <div class="field">
+                <label for="kuota">Kuota Bawaan <small>(opsional)</small></label>
+                <input type="number" id="kuota" name="kuota" min="1" max="10000" inputmode="numeric">
+                <small>Kosongkan bila pengawas akan mengatur kuota saat membuka sesi. Sesi yang sedang berjalan tidak berubah.</small>
+                <span class="galat" data-galat="kuota" role="alert"></span>
             </div>
         </div>
 

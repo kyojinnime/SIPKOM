@@ -1,0 +1,169 @@
+/* =====================================================================
+   log-aktivitas.css - halaman Log Aktivitas admin
+   Melengkapi app.css, kelola-akun.css, dan tabel .rel.
+   ===================================================================== */
+
+/* ===== BAGIAN: Filter ===== */
+.log-filter {
+    margin-bottom: 0;
+    border-bottom: 1px solid #e3ece7;
+}
+.log-filter .field {
+    flex: 1 1 180px;
+}
+
+/* ===== BAGIAN: Tabel ===== */
+.log-tabel {
+    table-layout: fixed;
+    min-width: 860px;
+}
+.log-kolom-waktu { width: 118px; }
+.log-kolom-pelaku { width: 168px; }
+.log-kolom-aksi { width: 196px; }
+.log-kolom-subjek { width: 150px; }
+
+.log-tabel tbody tr:hover { background: #f7fbf9; }
+.log-tabel td { overflow-wrap: anywhere; }
+
+/* Waktu dan pelaku: dua baris agar kolom tidak melebar karena nama panjang */
+.log-waktu strong,
+.log-pelaku strong,
+.log-subjek strong {
+    display: block;
+    font-weight: 600;
+}
+.log-waktu strong { white-space: nowrap; }
+.log-waktu span,
+.log-pelaku span,
+.log-subjek span {
+    display: block;
+    color: var(--teks-redup);
+    font-size: .76rem;
+}
+
+/* ===== BAGIAN: Lencana aksi ===== */
+.log-aksi {
+    display: inline-block;
+    flex: 0 0 auto;
+    max-width: 100%;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: .76rem;
+    font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+/* Di kartu HP setiap isi sel dibuat melebar; lencana aksi harus tetap sekecil isinya. */
+.rel--kartu td > .log-aksi { flex: 0 0 auto; }
+.log-aksi--tambah { background: #d9f2e3; color: #17603e; }
+.log-aksi--ubah   { background: #fdf0d5; color: #8a5a00; }
+.log-aksi--hapus  { background: var(--merah-pucat); color: #a33a46; }
+.log-aksi--lain   { background: #eef1ef; color: var(--teks-redup); }
+
+/* ===== BAGIAN: Kolom perubahan ===== */
+.log-perubahan {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.log-ubah {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 6px;
+    font-size: .8rem;
+    line-height: 1.45;
+}
+.log-kunci {
+    flex: 0 0 auto;
+    color: var(--teks-redup);
+    font-weight: 600;
+}
+.log-lama {
+    color: #a33a46;
+    text-decoration: line-through;
+    text-decoration-color: rgba(163, 58, 70, .55);
+}
+.log-panah {
+    color: var(--abu);
+}
+.log-baru {
+    font-weight: 600;
+    color: var(--teks);
+}
+.log-nihil {
+    color: var(--teks-redup);
+    font-size: .78rem;
+}
+
+/* Perubahan ke-4 dan seterusnya dilipat agar baris tetap ringkas */
+.log-lainnya { margin-top: 4px; }
+.log-lainnya > summary {
+    cursor: pointer;
+    color: var(--hijau-tua);
+    font-size: .76rem;
+    font-weight: 600;
+    list-style: none;
+}
+.log-lainnya > summary::-webkit-details-marker { display: none; }
+.log-lainnya > summary::before {
+    content: '+ ';
+    font-weight: 700;
+}
+.log-lainnya[open] > summary { margin-bottom: 5px; }
+.log-lainnya[open] > summary::before { content: '\2212\00a0'; }
+
+/* ===== BAGIAN: Layar kecil: tabel menjadi kartu ===== */
+@media (max-width: 720px) {
+    .log-tabel { min-width: 0; }
+
+    /* Filter bertumpuk: jangan biarkan flex-basis 180px menjadi tinggi tiap kolom */
+    .log-filter .field { flex: 0 0 auto; }
+
+    /* Waktu, pelaku, dan subjek: label kiri, dua baris nilai di kanan */
+    .log-tabel td.log-waktu,
+    .log-tabel td.log-pelaku,
+    .log-tabel td.log-subjek {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        grid-template-areas:
+            "label utama"
+            "label kedua";
+        align-items: center;
+        column-gap: 12px;
+    }
+    .log-tabel td.log-waktu::before,
+    .log-tabel td.log-pelaku::before,
+    .log-tabel td.log-subjek::before {
+        grid-area: label;
+        max-width: none;
+        text-align: left;
+    }
+    .log-tabel td.log-waktu > strong,
+    .log-tabel td.log-pelaku > strong,
+    .log-tabel td.log-subjek > strong { grid-area: utama; text-align: right; }
+    .log-tabel td.log-waktu > span,
+    .log-tabel td.log-pelaku > span,
+    .log-tabel td.log-subjek > span { grid-area: kedua; text-align: right; }
+
+    /* Perubahan: label full baris, lalu daftar perubahan rata kiri */
+    .log-tabel td.log-sel {
+        flex-wrap: wrap;
+        align-items: flex-start;
+        text-align: left;
+    }
+    .log-tabel td.log-sel::before {
+        flex: 0 0 100%;
+        max-width: 100%;
+        margin-bottom: 4px;
+        text-align: left;
+    }
+    .log-tabel td.log-sel > * {
+        flex: 1 1 100%;
+        text-align: left;
+    }
+    .log-ubah { justify-content: flex-start; text-align: left; }
+}

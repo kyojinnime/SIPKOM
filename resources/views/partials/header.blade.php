@@ -78,11 +78,12 @@
                     ['nama' => 'Kelas', 'url' => route('admin.kelas.index'), 'pola' => 'admin.kelas.*'],
                     ['nama' => 'Periode', 'url' => route('admin.periode.index'), 'pola' => 'admin.periode.*'],
                     ['nama' => 'Ruang Kompensasi', 'url' => route('admin.ruang.index'), 'pola' => 'admin.ruang.*'],
+                    ['nama' => 'Operasional Ruang', 'url' => route('admin.ruang.operasional'), 'pola' => 'admin.ruang.operasional'],
                 ],
             ],
             [
                 'nama' => 'Akun',
-                'pola' => ['admin.akun*', 'admin.pesan*'],
+                'pola' => ['admin.akun*', 'admin.pesan*', 'admin.log*'],
                 'anak' => [
                     ['nama' => 'Kelola Akun', 'url' => route('admin.akun'), 'pola' => 'admin.akun*'],
                     [
@@ -90,6 +91,7 @@
                         'url'  => route('admin.pesan.index'),
                         'pola' => 'admin.pesan*',
                     ],
+                    ['nama' => 'Log Aktivitas', 'url' => route('admin.log'), 'pola' => 'admin.log*'],
                 ],
             ],
         ];

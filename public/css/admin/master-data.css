@@ -90,6 +90,28 @@
 .field--galat select, .field--galat textarea { border-color: #c0504d; }
 .wajib { color: #c0504d; }
 
+/* Pratinjau foto ruang di dialog */
+.foto-ruang { display: flex; gap: 14px; align-items: flex-start; }
+.foto-ruang__pratinjau {
+    display: flex; align-items: center; justify-content: center; flex: 0 0 104px;
+    width: 104px; height: 72px; overflow: hidden; border-radius: 10px;
+    background: var(--hijau-pucat); color: var(--teks-redup);
+    font-size: .7rem; text-align: center;
+}
+.foto-ruang__pratinjau img { width: 100%; height: 100%; object-fit: cover; }
+.foto-ruang__pilih { flex: 1; min-width: 0; }
+.foto-ruang__pilih input[type="file"] { width: 100%; padding: 9px 12px; font-size: .8rem; }
+.avatar--foto { padding: 0; overflow: hidden; }
+.avatar--foto img { width: 100%; height: 100%; object-fit: cover; }
+
+/* Footer modal ruang tetap terlihat saat isi form panjang */
+.modal[data-dialog="ruang"] .modal__kaki {
+    position: sticky; bottom: 0; z-index: 1;
+    background: var(--putih);
+    border-top: 1px solid #e3eae6;
+    box-shadow: 0 -6px 16px rgba(10, 50, 32, .05);
+}
+
 /* Dua kolom sejajar (mis. Angkatan dan Nama Kelas) */
 .field-baris { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
@@ -124,6 +146,8 @@
     .pilih select { width: 100%; }
     .pilih { width: 100%; }
     .field-baris { grid-template-columns: 1fr; gap: 0; }
+    .foto-ruang { flex-direction: column; }
+    .foto-ruang__pratinjau { flex: none; width: 100%; height: 120px; }
 }
 
 /* =====================================================================

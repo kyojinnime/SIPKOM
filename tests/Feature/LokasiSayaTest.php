@@ -277,9 +277,30 @@ class LokasiSayaTest extends TestCase
         ])->assertStatus(422);
     }
 
-    public function test_admin_tidak_membuka_lokasi_saya(): void
+    public function test_admin_bisa_mengelola_operasional_ruang(): void
     {
+        $pengawas = $this->buatPengawas('Pengawas', 'p1');
+        $ruang = $this->buatRuang($pengawas, null, ['kuota' => 5]);
         $admin = $this->buatAkun('admin', 'admin_uji');
-        $this->actingAs($admin)->get(route('pengawas.lokasi'))->assertForbidden();
+        $this->actingAs($admin);
+
+        $this->get(route('admin.ruang.operasional'))
+            ->assertOk()
+            ->assertSee('Operasional Ruang')
+            ->assertSee($ruang->nama_ruang);
+
+        $this->putJson(route('pengawas.lokasi.ubah', $ruang->id), [
+            'jenis_pekerjaan' => ['Instal OS'],
+            'deskripsi' => 'Dikelola admin.',
+            'kuota' => 7,
+        ])->assertOk();
+
+        $this->patchJson(route('pengawas.lokasi.status', $ruang->id), [
+            'tersedia' => true,
+            'kuota' => 7,
+        ])->assertOk();
+
+        $this->assertTrue($ruang->fresh()->status_tersedia);
+        $this->assertSame(7, (int) $ruang->fresh()->kuota);
     }
 }

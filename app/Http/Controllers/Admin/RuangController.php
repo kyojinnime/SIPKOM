@@ -3,15 +3,18 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\RuangRequest;
+use App\Models\LogAktivitas;
 use App\Models\Pengawas;
 use App\Models\Ruang;
+use App\Services\Ruang\FotoRuang;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
 
 /**
- * Kelola Ruang (khusus admin): nama ruang, pengawas utama, pengawas kedua, dan nonaktifkan.
- * Status buka/tutup dan kuota adalah hak pengawas, jadi TIDAK diubah di sini.
+ * Kelola Ruang (khusus admin): identitas ruang, penugasan pengawas, dan detail
+ * isi ruang (foto, jenis pekerjaan, deskripsi, kuota bawaan).
+ * Status buka/tutup tetap dijalankan dari Operasional Ruang.
  */
 class RuangController extends Controller
 {
@@ -37,68 +40,69 @@ class RuangController extends Controller
         return $ruang->where('aktif', true)->where('status_tersedia', true)->count();
     }
 
-    /**
-     * Aturan penugasan pengawas: akun nonaktif tidak boleh ditugaskan baru.
-     * $idLama = pengawas yang sudah menjabat di kolom ini; tidak dicek ulang bila tidak diganti.
-     */
-    private function cekPengawasAktif(?int $idLama): \Closure
-    {
-        return function ($atribut, $nilai, $gagal) use ($idLama) {
-            if ((int) $idLama === (int) $nilai) { return; }
-            $p = Pengawas::with('user')->find($nilai);
-            if ($p && !$p->user?->is_active) {
-                $gagal('Akun pengawas ini nonaktif. Pilih pengawas lain.');
-            }
-        };
-    }
-
-    /** Aturan validasi tambah dan ubah. $lama diisi saat ubah agar nama miliknya sendiri tidak bentrok. */
-    private function aturan(?Ruang $lama = null): array
+    /** Nilai ruang yang dicatat di log; foto hanya path, bukan isi berkas. */
+    private function nilaiLog(Ruang $ruang): array
     {
         return [
-            'nama_ruang' => ['required', 'string', 'max:100',
-                             Rule::unique('ruang', 'nama_ruang')->ignore($lama?->id)],
-            // bail: berhenti di aturan pertama yang gagal, closure hanya jalan bila id ada
-            'pengawas_id' => ['bail', 'required', 'integer', Rule::exists('pengawas', 'id'),
-                              $this->cekPengawasAktif($lama?->pengawas_id)],
-            // Pengawas kedua boleh kosong, tapi tidak boleh orang yang sama dengan pengawas utama
-            'pengawas_kedua_id' => ['bail', 'nullable', 'integer', Rule::exists('pengawas', 'id'),
-                                    'different:pengawas_id',
-                                    $this->cekPengawasAktif($lama?->pengawas_kedua_id)],
+            'nama_ruang'        => $ruang->nama_ruang,
+            'pengawas_id'       => $ruang->pengawas_id,
+            'pengawas_kedua_id' => $ruang->pengawas_kedua_id,
+            'jenis_pekerjaan'   => $ruang->jenis_pekerjaan,
+            'deskripsi'         => $ruang->deskripsi,
+            'kuota'             => $ruang->kuota,
+            'foto'              => $ruang->foto,
         ];
     }
 
-    /** Pesan galat berbahasa Indonesia. */
-    private function pesan(): array
+    /** Simpan ruang baru. Langsung aktif, berstatus Tutup, detail opsional boleh kosong. */
+    public function store(RuangRequest $request): JsonResponse
     {
-        return [
-            'nama_ruang.required'          => 'Nama ruang wajib diisi.',
-            'nama_ruang.max'               => 'Nama ruang maksimal 100 karakter.',
-            'nama_ruang.unique'            => 'Ruang dengan nama ini sudah ada.',
-            'pengawas_id.required'         => 'Pengawas utama wajib dipilih.',
-            'pengawas_id.exists'           => 'Pengawas yang dipilih tidak valid.',
-            'pengawas_kedua_id.exists'     => 'Pengawas kedua yang dipilih tidak valid.',
-            'pengawas_kedua_id.different'  => 'Pengawas kedua harus orang yang berbeda dari pengawas utama.',
-        ];
-    }
+        $valid = $request->validated();
 
-    /** Simpan ruang baru. Langsung aktif, berstatus Tutup, kuota kosong (pengawas yang mengatur). */
-    public function store(Request $request): JsonResponse
-    {
-        $valid = $request->validate($this->aturan(), $this->pesan());
-        $ruang = Ruang::create($valid + ['aktif' => true, 'status_tersedia' => false]);
+        if ($request->hasFile('foto')) {
+            $valid['foto'] = FotoRuang::simpan($request->file('foto'));
+        } else {
+            unset($valid['foto']);
+        }
+
+        $ruang = DB::transaction(function () use ($valid) {
+            $ruang = Ruang::create($valid + ['aktif' => true, 'status_tersedia' => false]);
+            LogAktivitas::catat('ruang_tambah', $ruang, null, $this->nilaiLog($ruang));
+
+            return $ruang;
+        });
 
         return $this->balasan($ruang, 'Ruang ditambahkan.', 201);
     }
 
-    /** Simpan perubahan nama dan pengawas. Kuota, status, dan deskripsi milik pengawas, tidak disentuh. */
-    public function update(Request $request, int $id): JsonResponse
+    /** Simpan perubahan identitas dan detail ruang. Status buka/tutup tidak disentuh. */
+    public function update(RuangRequest $request, int $id): JsonResponse
     {
-        $ruang = Ruang::findOrFail($id);
-        $valid = $request->validate($this->aturan($ruang), $this->pesan());
-        $ruang->update($valid);
+        $hasil = DB::transaction(function () use ($request, $id) {
+            $ruang = Ruang::whereKey($id)->lockForUpdate()->firstOrFail();
+            $lama = $this->nilaiLog($ruang);
+            $valid = $request->validated();
+            $fotoLama = null;
 
-        return $this->balasan($ruang, 'Ruang diperbarui.');
+            // Simpan berkas baru dulu; berkas lama baru dihapus setelah data tersimpan
+            if ($request->hasFile('foto')) {
+                $valid['foto'] = FotoRuang::simpan($request->file('foto'));
+                $fotoLama = $ruang->foto;
+            } else {
+                unset($valid['foto']);
+            }
+
+            $ruang->update($valid);
+
+            LogAktivitas::catat('ruang_ubah', $ruang, $lama, $this->nilaiLog($ruang));
+
+            return ['ruang' => $ruang, 'fotoLama' => $fotoLama];
+        });
+
+        // Di luar transaksi: data sudah tersimpan, jadi berkas lama aman dibuang.
+        FotoRuang::hapusLama($hasil['fotoLama']);
+
+        return $this->balasan($hasil['ruang'], 'Ruang diperbarui.');
     }
 
     /**
@@ -108,21 +112,31 @@ class RuangController extends Controller
      */
     public function toggle(int $id): JsonResponse
     {
-        $ruang = Ruang::findOrFail($id);
+        $hasil = DB::transaction(function () use ($id) {
+            $ruang = Ruang::findOrFail($id);
+            $lama = ['aktif' => $ruang->aktif, 'status_tersedia' => $ruang->status_tersedia];
 
-        if ($ruang->aktif) {
-            // Menutup sesi yang masih berjalan sekaligus menolak pengajuan menunggu
-            if ($ruang->status_tersedia || $ruang->sesiTerbuka()->exists()) {
-                app(\App\Services\Pengajuan\PengajuanService::class)->tutupSesi($ruang, auth()->user());
+            if ($ruang->aktif) {
+                // Menutup sesi yang masih berjalan sekaligus menolak pengajuan menunggu
+                if ($ruang->status_tersedia || $ruang->sesiTerbuka()->exists()) {
+                    app(\App\Services\Pengajuan\PengajuanService::class)->tutupSesi($ruang, auth()->user());
+                }
+                $ruang->update(['aktif' => false, 'status_tersedia' => false]);
+                $pesan = 'Ruang dinonaktifkan.';
+            } else {
+                $ruang->update(['aktif' => true]);
+                $pesan = 'Ruang diaktifkan kembali. Status masih Tutup sampai pengawas membukanya.';
             }
-            $ruang->update(['aktif' => false, 'status_tersedia' => false]);
-            $pesan = 'Ruang dinonaktifkan.';
-        } else {
-            $ruang->update(['aktif' => true]);
-            $pesan = 'Ruang diaktifkan kembali. Status masih Tutup sampai pengawas membukanya.';
-        }
 
-        return $this->balasan($ruang, $pesan);
+            LogAktivitas::catat('ruang_toggle', $ruang, $lama, [
+                'aktif'           => $ruang->aktif,
+                'status_tersedia' => $ruang->status_tersedia,
+            ]);
+
+            return ['ruang' => $ruang, 'pesan' => $pesan];
+        });
+
+        return $this->balasan($hasil['ruang'], $hasil['pesan']);
     }
 
     /**

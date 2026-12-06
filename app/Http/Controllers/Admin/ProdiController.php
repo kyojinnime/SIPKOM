@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\LogAktivitas;
 use App\Models\Prodi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class ProdiController extends Controller
@@ -44,7 +46,13 @@ class ProdiController extends Controller
     public function store(Request $request): JsonResponse
     {
         $valid = $request->validate($this->aturan(), $this->pesan());
-        $prodi = Prodi::create($valid);
+
+        $prodi = DB::transaction(function () use ($valid) {
+            $prodi = Prodi::create($valid);
+            LogAktivitas::catat('prodi_tambah', $prodi, null, ['nama_prodi' => $prodi->nama_prodi]);
+
+            return $prodi;
+        });
 
         return $this->balasan($prodi, 'Program studi ditambahkan.', 201);
     }
@@ -53,8 +61,13 @@ class ProdiController extends Controller
     public function update(Request $request, int $id): JsonResponse
     {
         $prodi = Prodi::findOrFail($id);
+        $lama = ['nama_prodi' => $prodi->nama_prodi];
         $valid = $request->validate($this->aturan($id), $this->pesan());
-        $prodi->update($valid);
+
+        DB::transaction(function () use ($prodi, $valid, $lama) {
+            $prodi->update($valid);
+            LogAktivitas::catat('prodi_ubah', $prodi, $lama, ['nama_prodi' => $prodi->nama_prodi]);
+        });
 
         return $this->balasan($prodi, 'Program studi diperbarui.');
     }
@@ -72,7 +85,10 @@ class ProdiController extends Controller
             ], 409);
         }
 
-        $prodi->delete();
+        DB::transaction(function () use ($prodi) {
+            $prodi->delete();
+            LogAktivitas::catat('prodi_hapus', $prodi, ['nama_prodi' => $prodi->nama_prodi], null);
+        });
 
         return response()->json(['pesan' => 'Program studi dihapus.', 'id' => $id]);
     }

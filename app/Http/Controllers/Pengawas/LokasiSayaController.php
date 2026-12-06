@@ -12,9 +12,9 @@ use App\Models\Ruang;
 use App\Models\SesiRuang;
 use App\Services\CakupanRuang;
 use App\Services\Pengajuan\PengajuanService;
+use App\Services\Ruang\FotoRuang;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -28,6 +28,7 @@ class LokasiSayaController extends Controller
     {
         $user = auth()->user();
         $pengawas = CakupanRuang::pengawas($user);
+        $admin = CakupanRuang::semua($user);
 
         $ruang = CakupanRuang::ruang($user)
             ->with(['pengawas.user', 'pengawasKedua.user'])
@@ -38,7 +39,8 @@ class LokasiSayaController extends Controller
         // dan mengunduh laporan per sesi.
         $riwayatSesi = SesiRuang::with('ruang')
             ->withCount([
-                'pengajuan as diterima_count' => fn ($q) => $q->where('status', PengajuanKompen::DITERIMA),
+                'pengajuan as diterima_count' => fn ($q) => $q
+                    ->whereIn('status', [PengajuanKompen::DITERIMA, PengajuanKompen::SELESAI]),
                 'pengajuan as menunggu_count' => fn ($q) => $q->where('status', PengajuanKompen::MENUNGGU),
             ])
             ->whereIn('ruang_id', $ruang->pluck('id'))
@@ -50,7 +52,7 @@ class LokasiSayaController extends Controller
         // Jam tercatat per sesi, satu query agregat (bukan per baris)
         $jamPerSesi = $this->jamPerSesi($riwayatSesi->pluck('id')->all());
 
-        return view('pengawas.lokasi-saya.index', compact('ruang', 'pengawas', 'riwayatSesi', 'jamPerSesi'));
+        return view('pengawas.lokasi-saya.index', compact('ruang', 'pengawas', 'admin', 'riwayatSesi', 'jamPerSesi'));
     }
 
     /**
@@ -106,7 +108,7 @@ class LokasiSayaController extends Controller
 
             // Simpan berkas baru dulu; berkas lama baru dihapus setelah data tersimpan
             if ($request->hasFile('foto')) {
-                $data['foto'] = $request->file('foto')->store('ruang', 'public');
+                $data['foto'] = FotoRuang::simpan($request->file('foto'));
             } else {
                 unset($data['foto']);
             }
@@ -120,13 +122,8 @@ class LokasiSayaController extends Controller
                 'foto'            => $item->foto,
             ]);
 
-            // Hanya hapus berkas yang kita unggah sendiri (folder "ruang/");
-            // nilai seperti "images/..." adalah data contoh di folder public, jangan disentuh.
-            $hapusFoto = isset($data['foto']) && $fotoLama && str_starts_with($fotoLama, 'ruang/')
-                ? $fotoLama
-                : null;
-
-            return ['item' => $item, 'hapusFoto' => $hapusFoto];
+            // Hapus berkas lama setelah data tersimpan; service menjaga data contoh "images/".
+            return ['item' => $item, 'hapusFoto' => isset($data['foto']) ? $fotoLama : null];
         });
 
         if (isset($hasil['galat'])) {
@@ -135,7 +132,7 @@ class LokasiSayaController extends Controller
 
         // Di luar transaksi: data sudah tersimpan, jadi berkas lama aman dibuang.
         if ($hasil['hapusFoto']) {
-            Storage::disk('public')->delete($hasil['hapusFoto']);
+            FotoRuang::hapusLama($hasil['hapusFoto']);
         }
 
         return response()->json([

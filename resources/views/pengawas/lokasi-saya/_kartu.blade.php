@@ -21,7 +21,14 @@
     <div class="kartu-lokasi__isi">
         <h2>{{ $item->nama_ruang }}</h2>
         <p class="kartu-lokasi__peran">
-            Sebagai {{ $sebagaiKedua ? 'Pengawas Kedua' : 'Pengawas Utama' }}
+            @if ($pengawas === null)
+                Pengawas: {{ $item->pengawas?->nama_pengawas ?? '-' }}
+                @if ($item->pengawasKedua)
+                    / {{ $item->pengawasKedua->nama_pengawas }}
+                @endif
+            @else
+                Sebagai {{ $sebagaiKedua ? 'Pengawas Kedua' : 'Pengawas Utama' }}
+            @endif
         </p>
 
         <dl class="kartu-lokasi__meta">

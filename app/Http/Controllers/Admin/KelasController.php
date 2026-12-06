@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\DosenWali;
 use App\Models\Kelas;
+use App\Models\LogAktivitas;
 use App\Models\PenugasanDosenWali;
 use App\Models\Periode;
 use App\Models\Prodi;
@@ -187,6 +188,12 @@ class KelasController extends Controller
         $kelas = DB::transaction(function () use ($valid, $aktif) {
             $kelas = Kelas::create(Arr::only($valid, ['prodi_id', 'angkatan', 'nama_kelas']));
             $this->simpanDosen($kelas, $aktif, $valid['dosen_wali_id'] ?? null);
+            LogAktivitas::catat('kelas_tambah', $kelas, null, [
+                'prodi_id'      => $kelas->prodi_id,
+                'angkatan'      => $kelas->angkatan,
+                'nama_kelas'    => $kelas->nama_kelas,
+                'dosen_wali_id' => $valid['dosen_wali_id'] ?? null,
+            ]);
 
             return $kelas;
         });
@@ -215,9 +222,24 @@ class KelasController extends Controller
             ]);
         }
 
-        DB::transaction(function () use ($kelas, $valid, $aktif) {
+        $lama = [
+            'prodi_id'      => $kelas->prodi_id,
+            'angkatan'      => $kelas->angkatan,
+            'nama_kelas'    => $kelas->nama_kelas,
+            'dosen_wali_id' => PenugasanDosenWali::where('kelas_id', $kelas->id)
+                ->where('periode_id', $aktif->id)->value('dosen_wali_id'),
+        ];
+
+        DB::transaction(function () use ($kelas, $valid, $aktif, $lama) {
             $kelas->update(Arr::only($valid, ['prodi_id', 'angkatan', 'nama_kelas']));
             $this->simpanDosen($kelas, $aktif, $valid['dosen_wali_id'] ?? null);
+            LogAktivitas::catat('kelas_ubah', $kelas, $lama, [
+                'prodi_id'      => $kelas->prodi_id,
+                'angkatan'      => $kelas->angkatan,
+                'nama_kelas'    => $kelas->nama_kelas,
+                'dosen_wali_id' => PenugasanDosenWali::where('kelas_id', $kelas->id)
+                    ->where('periode_id', $aktif->id)->value('dosen_wali_id'),
+            ]);
         });
 
         return $this->balasan($kelas, 'Kelas diperbarui.', $aktif);
@@ -251,6 +273,11 @@ class KelasController extends Controller
         DB::transaction(function () use ($kelas) {
             PenugasanDosenWali::where('kelas_id', $kelas->id)->delete(); // FK restrict: penugasan dulu
             $kelas->delete();
+            LogAktivitas::catat('kelas_hapus', $kelas, [
+                'prodi_id'   => $kelas->prodi_id,
+                'angkatan'   => $kelas->angkatan,
+                'nama_kelas' => $kelas->nama_kelas,
+            ], null);
         });
 
         return response()->json(['pesan' => 'Kelas dihapus.', 'id' => $id]);

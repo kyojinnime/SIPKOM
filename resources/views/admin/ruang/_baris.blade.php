@@ -15,15 +15,22 @@
 <li class="baris {{ $aktif ? '' : 'baris--nonaktif' }}" data-baris data-id="{{ $item->id }}"
     data-nama="{{ $item->nama_ruang }}" data-pengawas-id="{{ $item->pengawas_id }}"
     data-pengawas-kedua-id="{{ $item->pengawas_kedua_id }}" data-aktif="{{ $aktif ? '1' : '0' }}"
+    data-foto="{{ $item->url_foto }}"
+    data-pekerjaan="{{ json_encode($item->jenis_pekerjaan ?? []) }}"
+    data-deskripsi="{{ $item->deskripsi }}" data-kuota="{{ $item->kuota }}"
     data-cari="{{ mb_strtolower($item->nama_ruang . ' ' . $utama . ' ' . $kedua) }}">
 
     {{-- Nomor urut: diisi ulang oleh JS --}}
     <span class="nomor">{{ $nomor ?? '' }}</span>
 
-    {{-- Identitas: ikon ruang, nama, kuota (hanya lihat, diatur pengawas) --}}
+    {{-- Identitas: foto (bila ada) atau ikon ruang, nama, kuota (diatur pengawas) --}}
     <div class="identitas">
-        <span class="avatar" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg>
+        <span class="avatar {{ $item->url_foto ? 'avatar--foto' : '' }}" aria-hidden="true">
+            @if($item->url_foto)
+                <img src="{{ $item->url_foto }}" alt="" loading="lazy">
+            @else
+                <svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg>
+            @endif
         </span>
         <div class="identitas__teks">
             <strong class="identitas__nama">{{ $item->nama_ruang }}</strong>
