@@ -150,6 +150,37 @@ class ProfilTest extends TestCase
             ->assertDontSee('name="username"', false);
     }
 
+    public function test_password_salah_tidak_menyimpan_password_di_sesi(): void
+    {
+        $dosen = $this->buatDosen('Eva Yumami', 'eva');
+
+        $this->actingAs($dosen->user)
+            ->from(route('profil.keamanan'))
+            ->put(route('akun.password'), [
+                'password_lama'              => 'salahSekali',
+                'password_baru'              => 'passwordBaru9',
+                'password_baru_confirmation' => 'passwordBaru9',
+            ])
+            ->assertRedirect(route('profil.keamanan'))
+            ->assertSessionHasErrors('password_lama');
+
+        $old = session()->getOldInput();
+        $this->assertArrayNotHasKey('password_lama', $old);
+        $this->assertArrayNotHasKey('password_baru', $old);
+        $this->assertArrayNotHasKey('password_baru_confirmation', $old);
+    }
+
+    public function test_input_foto_bisa_difokus(): void
+    {
+        $dosen = $this->buatDosen('Eva Yumami', 'eva');
+
+        $this->actingAs($dosen->user)
+            ->get(route('profil'))
+            ->assertOk()
+            ->assertSee('class="profil-identitas__input"', false)
+            ->assertDontSee('data-url="' . route('profil.foto') . '" hidden', false);
+    }
+
     public function test_email_bentrok_ditolak(): void
     {
         $dosenA = $this->buatDosen('Dosen A', 'a');

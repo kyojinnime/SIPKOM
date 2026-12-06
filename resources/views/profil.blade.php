@@ -41,8 +41,9 @@
                     <label class="profil-identitas__kamera" title="Ganti foto">
                         <span class="sr-only">Ganti foto</span>
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-2h6l2 2h3v12H4z"/><circle cx="12" cy="13" r="3"/></svg>
-                        <input type="file" id="input-foto" accept="image/jpeg,image/png"
-                               data-url="{{ route('profil.foto') }}" hidden>
+                        <input type="file" id="input-foto" class="profil-identitas__input"
+                               accept="image/jpeg,image/png"
+                               data-url="{{ route('profil.foto') }}">
                     </label>
                 </div>
 

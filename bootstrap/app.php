@@ -17,5 +17,10 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // Password dari form halaman tidak boleh ikut ter-flash ke sesi saat validasi gagal.
+        $exceptions->dontFlash([
+            'password_lama',
+            'password_baru',
+            'password_baru_confirmation',
+        ]);
     })->create();
