@@ -108,6 +108,48 @@ class ProfilTest extends TestCase
         $this->assertFalse($user->must_change_password);
     }
 
+    public function test_halaman_pengawas_menampilkan_lab_aktif_tanpa_duplikat(): void
+    {
+        $pengawas = $this->buatPengawas('Pak Budi', 'budi');
+        $kedua = $this->buatPengawas('Pak Kedua', 'kedua');
+
+        $this->buatRuang($pengawas, $kedua, ['nama_ruang' => 'Lab Jaringan']);
+        $this->buatRuang($pengawas, null, ['nama_ruang' => 'Lab Jaringan']); // duplikat
+        $this->buatRuang($pengawas, null, ['nama_ruang' => 'Lab Lama', 'aktif' => false]);
+
+        $this->actingAs($pengawas->user)
+            ->get(route('profil'))
+            ->assertOk()
+            ->assertSee('Profil Pengawas Lapangan &amp; Ruang', false)
+            ->assertSee('Lab Jaringan')
+            ->assertDontSee('Lab Lama');
+    }
+
+    public function test_halaman_dosen_tidak_menampilkan_lab(): void
+    {
+        $dosen = $this->buatDosen('Eva Yumami', 'eva');
+        $pengawas = $this->buatPengawas('Pak Budi', 'budi');
+        $this->buatRuang($pengawas, null, ['nama_ruang' => 'Lab Jaringan']);
+
+        $this->actingAs($dosen->user)
+            ->get(route('profil'))
+            ->assertOk()
+            ->assertSee('Profil Dosen Wali')
+            ->assertDontSee('Lab Jaringan');
+    }
+
+    public function test_halaman_keamanan_tanpa_field_username(): void
+    {
+        $dosen = $this->buatDosen('Eva Yumami', 'eva');
+
+        $this->actingAs($dosen->user)
+            ->get(route('profil.keamanan'))
+            ->assertOk()
+            ->assertSee('name="password_lama"', false)
+            ->assertSee('name="password_baru"', false)
+            ->assertDontSee('name="username"', false);
+    }
+
     public function test_email_bentrok_ditolak(): void
     {
         $dosenA = $this->buatDosen('Dosen A', 'a');
