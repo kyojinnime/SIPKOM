@@ -17,7 +17,7 @@
         <h1>{{ $mahasiswa->nama_mahasiswa }}</h1>
         <p>NIM {{ $mahasiswa->nim }} | {{ $mahasiswa->kelas?->label ?? 'Kelas tidak tercatat' }}</p>
         <div class="ringkas">
-            <div class="ringkas__item"><span class="ringkas__angka">{{ $ring['wajib'] }}</span><span class="ringkas__label">Jam wajib (semua periode)</span></div>
+            <div class="ringkas__item"><span class="ringkas__angka">{{ $ring['wajib'] }}</span><span class="ringkas__label">Jam Kompensasi (semua periode)</span></div>
             <div class="ringkas__item"><span class="ringkas__angka">{{ $ring['terlaksana'] }}</span><span class="ringkas__label">Jam terlaksana</span></div>
             <div class="ringkas__item"><span class="ringkas__angka">{{ $ring['sisa'] }}</span><span class="ringkas__label">Sisa jam</span></div>
             <div class="ringkas__item"><span class="ringkas__angka ringkas__angka--teks">{{ $ring['label'] }}</span><span class="ringkas__label">Status</span></div>
@@ -76,17 +76,17 @@
                         <li class="periode-baris {{ $k['batal'] ? 'periode-baris--batal' : '' }}">
                             <div class="periode-baris__info">
                                 <strong>{{ $k['periode'] }}</strong>
-                                <span>{{ $k['jam'] }} jam wajib{{ $k['ket'] ? ' (' . $k['ket'] . ')' : '' }}, terlaksana {{ $k['terlaksana'] }} jam</span>
+                                <span>{{ $k['jam'] }} jam kompensasi{{ $k['ket'] ? ' (' . $k['ket'] . ')' : '' }}, terlaksana {{ $k['terlaksana'] }} jam</span>
                                 @if ($k['batal'])
                                     <small>Dibatalkan {{ $k['tgl_batal'] }}: {{ $k['alasan'] }}</small>
                                 @endif
                             </div>
                             <span class="lencana-kompen lencana-kompen--{{ $k['batal'] ? 'dibatalkan' : 'berjalan' }}">{{ $k['batal'] ? 'Dibatalkan' : 'Berlaku' }}</span>
-                            @unless ($k['batal'])
+                            @if (! $k['batal'] && $k['boleh'])
                                 <div class="tindakan">
                                     @include('kompen._aksi', ['id' => $k['id'], 'nama' => $mahasiswa->nama_mahasiswa, 'nim' => $mahasiswa->nim, 'jam' => $k['jam'], 'min' => $k['jam_min'], 'terlaksana' => $ring['terlaksana']])
                                 </div>
-                            @endunless
+                            @endif
                         </li>
                     @endforeach
                 </ul>

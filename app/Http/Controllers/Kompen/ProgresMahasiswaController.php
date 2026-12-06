@@ -38,7 +38,7 @@ class ProgresMahasiswaController extends Controller
         $perKewajiban = KompenHitung::terlaksanaPerKewajiban([$mahasiswa->id]);
 
         // Kewajiban per periode, periode terbaru di atas (genap setelah ganjil pada tahun ajaran yang sama)
-        $kewajiban = JumlahKompen::with('periode')
+        $kewajiban = JumlahKompen::with('periode', 'mahasiswa')
             ->where('mahasiswa_id', $mahasiswa->id)->get()
             ->sortByDesc(fn ($b) => $b->periode->tahun_ajaran . $b->periode->semester)
             ->values()
@@ -49,6 +49,7 @@ class ProgresMahasiswaController extends Controller
                 'ket'        => $b->keterangan,
                 'terlaksana' => (int) ($perKewajiban[$b->id] ?? 0),
                 'batal'      => $b->dibatalkan_pada !== null,
+                'boleh'      => Gate::forUser($request->user())->allows('update', $b),
                 'tgl_batal'  => $b->dibatalkan_pada?->locale('id')->translatedFormat('j F Y'),
                 'alasan'     => $b->alasan_batal,
                 // Batas bawah jam untuk popup ubah jam

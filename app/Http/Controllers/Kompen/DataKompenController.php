@@ -109,10 +109,10 @@ class DataKompenController extends Controller
         $ring = KompenHitung::ringkasanBanyak($perMahasiswa->keys()->all(), $periodeId);
         $ambang = (int) config('sipkom.ambang_merah_jam', 64);
 
-        // Susun item tampilan, urut nama A-Z
+        // Susun item tampilan, urut NIM terkecil (bukan nama)
         $semua = $perMahasiswa
             ->map(fn (Collection $rows, $mid) => $this->bangunItem($rows, $ring[$mid], $periode, $ambang))
-            ->sortBy('urut')->values();
+            ->sortBy('nim', SORT_NATURAL)->values();
 
         // ===== BAGIAN 4: kartu ringkasan (mengikuti periode, kelas, dan dosen; tidak ikut pencarian dan status) =====
         $kartu = ['berkompen' => 0, 'selesai' => 0, 'belum' => 0, 'sisa' => 0, 'besar' => 0];
@@ -141,6 +141,22 @@ class DataKompenController extends Controller
             $tabel->count(), self::PER_HALAMAN, $halaman,
             ['path' => $request->url()]
         ))->withQueryString();
+
+        // Tombol ubah/batal/hapus hanya untuk baris yang boleh dikelola akun ini.
+        // Diperiksa hanya untuk baris halaman ini (maks 25), bukan seluruh hasil filter.
+        $daftar->setCollection($daftar->getCollection()->map(function (array $i) use ($perMahasiswa, $user) {
+            $aktif = $perMahasiswa[$i['mahasiswa_id']]->whereNull('dibatalkan_pada');
+            $satu = $aktif->count() === 1 ? $aktif->first() : null;
+
+            if ($satu === null || ! Gate::forUser($user)->allows('update', $satu)) {
+                $i['jumlah_id'] = null;
+                $i['bisa_hapus'] = false;
+                $i['hapus_id'] = null;
+                $i['jam_min'] = 1;
+            }
+
+            return $i;
+        }));
 
         // Pilihan mahasiswa untuk popup tambah kewajiban: seluruh mahasiswa dalam cakupan akun.
         // Cakupan periode tetap diperiksa lagi oleh TambahKewajibanRequest.
@@ -203,14 +219,15 @@ class DataKompenController extends Controller
             'ket' => $periode ? $rows->first()->keterangan : null,   // mis. "SP II"; tidak ditampilkan di semua periode
             'jumlah_periode' => $rows->count(),
             'mahasiswa_id' => $m->id,
-            // Aksi ubah/batal hanya di mode satu periode (satu baris = satu kewajiban); di semua periode lewat halaman detail
-            'jumlah_id' => ($periode && $aktif->isNotEmpty()) ? $rows->first()->id : null,
-            // Hapus manual hanya di mode satu periode dan bila belum ada realisasi (termasuk yang di-soft-delete)
-            'bisa_hapus' => $periode !== null && $aktif->count() === 1
+            // Aksi ubah/batal butuh tepat satu kewajiban aktif agar tidak salah periode;
+            // bila lebih dari satu, detail per periode ada di halaman detail mahasiswa.
+            'jumlah_id' => $aktif->count() === 1 ? $aktif->first()->id : null,
+            // Hapus manual hanya bila belum ada realisasi (termasuk yang di-soft-delete)
+            'bisa_hapus' => $aktif->count() === 1
                 && (int) ($aktif->first()->kompen_count ?? 0) === 0,
-            'hapus_id' => $periode !== null && $aktif->isNotEmpty() ? $aktif->first()->id : null,
-            'jam_min' => ($periode && $aktif->isNotEmpty())
-                ? max(1, KompenHitung::hitungJamMinimum($r['terlaksana'], $r['wajib'], (int) $rows->first()->jumlah_jam))
+            'hapus_id' => $aktif->count() === 1 ? $aktif->first()->id : null,
+            'jam_min' => $aktif->count() === 1
+                ? max(1, KompenHitung::hitungJamMinimum($r['terlaksana'], $r['wajib'], (int) $aktif->first()->jumlah_jam))
                 : 1,
             'terlaksana' => $r['terlaksana'],           // total semua periode
             'wajib_total' => $r['wajib'],                // total semua periode (termasuk sisa terbawa)
@@ -220,7 +237,6 @@ class DataKompenController extends Controller
             'label' => KompenHitung::label($status),
             // Tanda merah (F16): ada kewajiban aktif yang mencapai ambang
             'besar' => $aktif->contains(fn ($b) => (int) $b->jumlah_jam >= $ambang),
-            'urut' => mb_strtolower($m->nama_mahasiswa),
             'cari' => mb_strtolower($m->nama_mahasiswa.' '.$m->nim),
         ];
     }
