@@ -50,7 +50,7 @@
                 &ndash; {{ $sampai ? \Illuminate\Support\Carbon::parse($sampai)->format('d/m/Y') : 'Sekarang' }}</td>
         </tr>
         <tr>
-            <td><strong>Jam wajib</strong></td>
+            <td><strong>Jam Kompensasi</strong></td>
             <td>: {{ $ring['wajib'] }} jam</td>
             <td><strong>Terlaksana</strong></td>
             <td>: {{ $ring['terlaksana'] }} jam</td>

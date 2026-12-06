@@ -545,29 +545,30 @@ a {
 /* ===== BAGIAN: Footer ===== */
 .footer {
     text-align: center;
-    padding: 28px 20px;
-    border-top: 2px solid var(--hijau-kartu);
+    padding: 16px 20px;
+    border-top: 1px solid var(--hijau-kartu);
     background: var(--latar);
     font-size: 0.8rem;
-    color: var(--teks-redup);
+    color: var(--hijau);
 }
 /* Isi footer dibatasi selebar kontainer agar tidak melebar penuh di layar besar */
 .footer__isi {
     width: 100%;
     max-width: var(--lebar-maks);
     margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
 }
 .footer__logo {
-    width: 128px;
+    flex: 0 0 auto;
+    width: 56px;
     height: auto;
-    margin: 0 auto 10px;
 }
 .footer p {
     margin: 0;
-}
-.footer__nama {
-    font-weight: 600;
-    color: var(--hijau);
 }
 
 /* ===== BAGIAN: Toast (pesan melayang) ===== */

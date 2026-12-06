@@ -6,7 +6,7 @@
     <form class="modal__isi" novalidate>
         <div class="modal__kepala">
             <div>
-                <h2 id="ubah-judul">Ubah Jam Wajib</h2>
+                <h2 id="ubah-judul">Ubah Jam Kompensasi</h2>
                 <p data-sub></p>
             </div>
             <button type="button" class="modal__tutup" data-tutup aria-label="Tutup">
@@ -18,7 +18,7 @@
             <p class="galat-umum" data-galat-umum role="alert" hidden></p>
 
             <div class="field">
-                <label for="ubah-jam">Jam wajib baru</label>
+                <label for="ubah-jam">Jam Kompensasi baru</label>
                 <input type="number" id="ubah-jam" name="jumlah_jam" min="1" max="999" step="1" inputmode="numeric" required>
                 <small data-bantuan></small>
                 <span class="galat" data-galat="jumlah_jam" role="alert"></span>
@@ -57,7 +57,7 @@
             {{-- Muncul hanya bila mahasiswa sudah punya jam terlaksana --}}
             <p class="catatan-kuning" data-peringatan hidden></p>
 
-            <p class="batal-info">Data tidak dihapus. Kewajiban ditandai Dibatalkan dan tidak dihitung dalam jam wajib. Import berikutnya dapat mengaktifkannya kembali.</p>
+            <p class="batal-info">Data tidak dihapus. Kewajiban ditandai Dibatalkan dan tidak dihitung dalam jam kompensasi. Import berikutnya dapat mengaktifkannya kembali.</p>
 
             <div class="field">
                 <label for="batal-alasan">Alasan pembatalan <span class="wajib">*</span></label>

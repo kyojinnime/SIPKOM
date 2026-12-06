@@ -11,10 +11,10 @@ use App\Services\KompenHitung;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 
-/** Aksi pada satu kewajiban kompensasi: ubah jam wajib dan batalkan. Balasan JSON untuk popup. */
+/** Aksi pada satu kewajiban kompensasi: ubah jam kompensasi dan batalkan. Balasan JSON untuk popup. */
 class JamKompenController extends Controller
 {
-    /** Ubah jam wajib. Tidak boleh di bawah jam yang sudah terlaksana. */
+    /** Ubah jam kompensasi. Tidak boleh di bawah jam yang sudah terlaksana. */
     public function ubah(UbahJamRequest $request, JumlahKompen $jumlahKompen): JsonResponse
     {
         $jam = (int) $request->validated('jumlah_jam');
@@ -32,20 +32,20 @@ class JamKompenController extends Controller
             // Periksa ulang batas bawah di dalam transaksi (data bisa berubah sejak validasi)
             $min = max(1, KompenHitung::jamMinimum((int) $baris->mahasiswa_id, $baris));
             if ($jam < $min) {
-                $pesan = "Jam wajib tidak boleh kurang dari {$min} jam karena sebagian sudah terlaksana.";
+                $pesan = "Jam Kompensasi tidak boleh kurang dari {$min} jam karena sebagian sudah terlaksana.";
                 return response()->json(['message' => $pesan, 'errors' => ['jumlah_jam' => [$pesan]]], 422);
             }
 
             $lama = (int) $baris->jumlah_jam;
             if ($lama === $jam) {
-                return response()->json(['pesan' => 'Jam wajib tidak berubah.']);
+                return response()->json(['pesan' => 'Jam Kompensasi tidak berubah.']);
             }
 
             $baris->update(['jumlah_jam' => $jam]);
             LogAktivitas::catat('ubah_jam', $baris, ['jumlah_jam' => $lama], ['jumlah_jam' => $jam, 'alasan' => $alasan]);
 
             return response()->json([
-                'pesan' => "Jam wajib {$baris->mahasiswa->nama_mahasiswa} diubah dari {$lama} menjadi {$jam} jam.",
+                'pesan' => "Jam Kompensasi {$baris->mahasiswa->nama_mahasiswa} diubah dari {$lama} menjadi {$jam} jam.",
             ]);
         });
     }

@@ -6,10 +6,10 @@ use App\Models\JumlahKompen;
 use App\Services\KompenHitung;
 use Illuminate\Foundation\Http\FormRequest;
 
-/** Validasi ubah jam wajib satu kewajiban (satu baris jumlah_kompen). */
+/** Validasi ubah jam kompensasi satu kewajiban (satu baris jumlah_kompen). */
 class UbahJamRequest extends FormRequest
 {
-    // Batas atas jam wajib per kewajiban
+    // Batas atas jam kompensasi per kewajiban
     public const MAKS_JAM = 999;
 
     /** Hanya akun yang boleh mengubah baris ini (admin, atau dosen wali pemegang kelasnya). */
@@ -42,12 +42,12 @@ class UbahJamRequest extends FormRequest
         $min = $this->jamMinimum();
 
         return [
-            'jumlah_jam.required' => 'Jam wajib harus diisi.',
-            'jumlah_jam.integer'  => 'Jam wajib harus bilangan bulat.',
+            'jumlah_jam.required' => 'Jam Kompensasi harus diisi.',
+            'jumlah_jam.integer'  => 'Jam Kompensasi harus bilangan bulat.',
             'jumlah_jam.min'      => $min > 1
-                ? "Jam wajib tidak boleh kurang dari {$min} jam karena sebagian sudah terlaksana."
-                : 'Jam wajib minimal 1 jam. Untuk menghapus kewajiban, gunakan Batalkan.',
-            'jumlah_jam.max'      => 'Jam wajib maksimal ' . self::MAKS_JAM . ' jam.',
+                ? "Jam Kompensasi tidak boleh kurang dari {$min} jam karena sebagian sudah terlaksana."
+                : 'Jam Kompensasi minimal 1 jam. Untuk menghapus kewajiban, gunakan Batalkan.',
+            'jumlah_jam.max'      => 'Jam Kompensasi maksimal ' . self::MAKS_JAM . ' jam.',
             'alasan.max'          => 'Alasan maksimal 255 karakter.',
         ];
     }

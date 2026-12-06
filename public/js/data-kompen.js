@@ -1,6 +1,6 @@
 /* =====================================================================
    data-kompen.js - halaman Data Kompen dan Detail Progres
-   Isi: kirim otomatis filter, popup ubah jam wajib, popup batalkan kewajiban.
+   Isi: kirim otomatis filter, popup ubah jam kompensasi, popup batalkan kewajiban.
    Mandiri: tidak memakai master-data.js.
    ===================================================================== */
 
@@ -43,7 +43,7 @@
 
     // Keadaan baris yang sedang diproses
     var idAktif = null;      // id jumlah_kompen
-    var minAktif = 1;        // batas bawah jam wajib
+    var minAktif = 1;        // batas bawah jam kompensasi
     var terlaksanaAktif = 0; // jam terlaksana mahasiswa
 
     // Pesan bila server tidak memberi pesan sendiri
@@ -182,15 +182,15 @@
             return { jumlah_jam: form.elements['jumlah_jam'].value.trim(), alasan: form.elements['alasan'].value.trim() };
         },
         function (d) {
-            if (d.jumlah_jam === '') { return { jumlah_jam: ['Jam wajib harus diisi.'] }; }
-            if (!/^\d+$/.test(d.jumlah_jam)) { return { jumlah_jam: ['Jam wajib harus bilangan bulat.'] }; }
+            if (d.jumlah_jam === '') { return { jumlah_jam: ['Jam Kompensasi harus diisi.'] }; }
+            if (!/^\d+$/.test(d.jumlah_jam)) { return { jumlah_jam: ['Jam Kompensasi harus bilangan bulat.'] }; }
             var n = Number(d.jumlah_jam);
             if (n < minAktif) {
                 return { jumlah_jam: [minAktif > 1
-                    ? 'Jam wajib tidak boleh kurang dari ' + minAktif + ' jam karena sebagian sudah terlaksana.'
-                    : 'Jam wajib minimal 1 jam. Untuk menghapus kewajiban, gunakan Batalkan.'] };
+                    ? 'Jam Kompensasi tidak boleh kurang dari ' + minAktif + ' jam karena sebagian sudah terlaksana.'
+                    : 'Jam Kompensasi minimal 1 jam. Untuk menghapus kewajiban, gunakan Batalkan.'] };
             }
-            if (n > 999) { return { jumlah_jam: ['Jam wajib maksimal 999 jam.'] }; }
+            if (n > 999) { return { jumlah_jam: ['Jam Kompensasi maksimal 999 jam.'] }; }
             return null;
         });
 
@@ -246,10 +246,10 @@
                     if (d.kelas_id === '') { return { kelas_id: ['Kelas wajib dipilih untuk mahasiswa baru.'] }; }
                 }
                 if (!d.periode_id) { return { periode_id: ['Periode wajib dipilih.'] }; }
-                if (d.jumlah_jam === '') { return { jumlah_jam: ['Jam wajib harus diisi.'] }; }
-                if (!/^\d+$/.test(d.jumlah_jam)) { return { jumlah_jam: ['Jam wajib harus bilangan bulat.'] }; }
+                if (d.jumlah_jam === '') { return { jumlah_jam: ['Jam Kompensasi harus diisi.'] }; }
+                if (!/^\d+$/.test(d.jumlah_jam)) { return { jumlah_jam: ['Jam Kompensasi harus bilangan bulat.'] }; }
                 var n = Number(d.jumlah_jam);
-                if (n < 1 || n > 999) { return { jumlah_jam: ['Jam wajib antara 1 dan 999 jam.'] }; }
+                if (n < 1 || n > 999) { return { jumlah_jam: ['Jam Kompensasi antara 1 dan 999 jam.'] }; }
                 return null;
             });
     }

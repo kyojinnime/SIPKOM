@@ -6,7 +6,7 @@
     <form class="modal__isi" novalidate>
         <div class="modal__kepala">
             <div>
-                <h2>Tambah Kewajiban</h2>
+                <h2>Tambah Data Kompensasi</h2>
                 <p>Untuk mahasiswa yang belum punya kewajiban pada periode tertentu.</p>
             </div>
             <button type="button" class="modal__tutup" data-tutup aria-label="Tutup">
@@ -18,7 +18,7 @@
             <p class="galat-umum" data-galat-umum role="alert" hidden></p>
 
             <div class="field">
-                <label for="tambah-mahasiswa">Mahasiswa</label>
+                <label for="tambah-mahasiswa">Nama Mahasiswa</label>
                 <select id="tambah-mahasiswa" name="mahasiswa_id" required>
                     <option value="">Mahasiswa baru (belum terdaftar)...</option>
                     @foreach ($daftarMahasiswa as $m)
@@ -68,7 +68,7 @@
             </div>
 
             <div class="field">
-                <label for="tambah-jam">Jam wajib</label>
+                <label for="tambah-jam">Jam Kompensasi</label>
                 <input type="number" id="tambah-jam" name="jumlah_jam" min="1" max="999" step="1" inputmode="numeric" required>
                 <span class="galat" data-galat="jumlah_jam" role="alert"></span>
             </div>

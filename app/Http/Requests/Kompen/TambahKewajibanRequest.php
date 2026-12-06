@@ -93,10 +93,10 @@ class TambahKewajibanRequest extends FormRequest
             'kelas_id.exists' => 'Kelas yang dipilih tidak valid.',
             'periode_id.required' => 'Periode wajib dipilih.',
             'periode_id.exists' => 'Periode tidak ditemukan.',
-            'jumlah_jam.required' => 'Jam wajib harus diisi.',
-            'jumlah_jam.integer' => 'Jam wajib harus bilangan bulat.',
-            'jumlah_jam.min' => 'Jam wajib minimal 1 jam.',
-            'jumlah_jam.max' => 'Jam wajib maksimal '.self::MAKS_JAM.' jam.',
+            'jumlah_jam.required' => 'Jam Kompensasi harus diisi.',
+            'jumlah_jam.integer' => 'Jam Kompensasi harus bilangan bulat.',
+            'jumlah_jam.min' => 'Jam Kompensasi minimal 1 jam.',
+            'jumlah_jam.max' => 'Jam Kompensasi maksimal '.self::MAKS_JAM.' jam.',
             'keterangan.max' => 'Keterangan maksimal 100 karakter.',
         ];
     }

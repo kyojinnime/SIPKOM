@@ -70,7 +70,7 @@
                 </div>
 
                 @if ($mahasiswaBesar->isEmpty())
-                    <p class="kosong">Tidak ada mahasiswa dengan jam wajib {{ $ambang }} atau lebih pada periode ini.</p>
+                    <p class="kosong">Tidak ada mahasiswa dengan jam kompensasi {{ $ambang }} atau lebih pada periode ini.</p>
                 @else
                     <div class="rel-bungkus">
                         <table class="rel rel--kartu">
@@ -79,7 +79,7 @@
                                     <th>Nama</th>
                                     <th>NIM</th>
                                     <th>Kelas</th>
-                                    <th>Jam wajib</th>
+                                    <th>Jam Kompensasi</th>
                                     <th>Sisa</th>
                                     <th></th>
                                 </tr>
@@ -90,7 +90,7 @@
                                         <td data-label="Nama">{{ $b->mahasiswa?->nama_mahasiswa ?? '-' }}</td>
                                         <td data-label="NIM">{{ $b->mahasiswa?->nim ?? '-' }}</td>
                                         <td data-label="Kelas">{{ $b->mahasiswa?->kelas?->label ?? '-' }}</td>
-                                        <td data-label="Jam wajib">{{ (int) $b->jumlah_jam }} jam</td>
+                                        <td data-label="Jam Kompensasi">{{ (int) $b->jumlah_jam }} jam</td>
                                         <td data-label="Sisa">{{ (int) ($ring[$b->mahasiswa_id]['sisa'] ?? 0) }} jam</td>
                                         <td data-label="Aksi">
                                             <a href="{{ route('kompen.mahasiswa', $b->mahasiswa_id) }}" class="btn btn--garis btn--kecil">Detail</a>

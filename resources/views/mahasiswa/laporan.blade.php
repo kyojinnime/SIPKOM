@@ -18,7 +18,7 @@
                 <div class="ringkas">
                     <div class="ringkas__item">
                         <span class="ringkas__angka">{{ $ring['wajib'] }}</span>
-                        <span class="ringkas__label">Jam wajib</span>
+                        <span class="ringkas__label">Jam Kompensasi</span>
                     </div>
                     <div class="ringkas__item">
                         <span class="ringkas__angka">{{ $ring['terlaksana'] }}</span>
