@@ -28,7 +28,7 @@
             </svg>
         </span>
         <p class="login__info-teks">
-            Sistem terintegrasi yang mendukung pengelolaan kompensasi mahasiswa Politeknik Negeri Bengkalis.
+            Sistem terintegrasi yang mendukung pengelolaan kompensasi mahasiswa Jurusan Teknik Informatika Politeknik Negeri Bengkalis.
         </p>
     </div>
 </div>

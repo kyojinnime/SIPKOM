@@ -91,9 +91,9 @@ class KelolaAkunTest extends TestCase
         $this->assertSame('87654321', $pengawas->fresh()->nip);
     }
 
-    public function test_nip_dosen_dan_pengawas_boleh_sama_karena_jenis_akun_berbeda(): void
+    public function test_nip_dosen_dan_pengawas_tidak_boleh_sama(): void
     {
-        // Satu orang yang memegang dua peran tetap punya dua akun (peran hanya satu per akun)
+        // NIP dipakai untuk login, jadi satu NIP hanya boleh menunjuk satu akun.
         $admin = $this->buatAkun('admin', 'admin_uji');
         $dosen = $this->buatDosen('Dosen A', 'dosen_a');
         $dosen->update(['nip' => '12345678']);
@@ -104,9 +104,9 @@ class KelolaAkunTest extends TestCase
             'nama'  => 'Pengawas A',
             'email' => 'pengawas_a@uji.test',
             'nip'   => '12345678',
-        ])->assertOk();
+        ])->assertStatus(422)->assertJsonValidationErrors('nip');
 
-        $this->assertSame('12345678', $pengawas->fresh()->nip);
+        $this->assertNull($pengawas->fresh()->nip);
     }
 
     public function test_nip_bukan_angka_ditolak(): void

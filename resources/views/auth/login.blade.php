@@ -19,7 +19,7 @@
             <div class="galat-umum" role="alert" data-galat>{{ $errors->first() }}</div>
         @endif
 
-        <label class="kolom__label" for="username">Username, Email, atau NIM</label>
+        <label class="kolom__label" for="username">Username, Email, NIM, atau NIP</label>
         <div class="kolom">
             <span class="kolom__ikon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
@@ -29,7 +29,7 @@
                 </svg>
             </span>
             <input type="text" id="username" name="username" value="{{ old('username') }}"
-                placeholder="Masukkan NIM, Email atau Username" maxlength="50"
+                placeholder="Masukkan NIM, NIP, Email, atau Username" maxlength="50"
                 autocomplete="username" autofocus required>
         </div>
 

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\DosenWali;
+use App\Models\Pengawas;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,6 +20,12 @@ class LoginController extends Controller
     /** Lama kunci dalam detik. */
     private const DETIK_KUNCI = 60;
 
+    /** Jumlah kegagalan login per IP sebelum IP dikunci. */
+    private const MAKS_GAGAL_IP = 30;
+
+    /** Lama kunci per IP dalam detik. */
+    private const DETIK_KUNCI_IP = 600;
+
     /** Menampilkan halaman login. */
     public function tampil()
     {
@@ -32,25 +40,30 @@ class LoginController extends Controller
             'password' => ['required', 'string', 'max:100'],
             'remember' => ['nullable', 'boolean'],
         ], [
-            'username.required' => 'NIM atau email wajib diisi.',
+            'username.required' => 'NIM, NIP, email, atau username wajib diisi.',
             'password.required' => 'Password wajib diisi.',
         ]);
 
         $username = trim($data['username']);
 
-        // Cari akun lewat username dulu; bila tidak ada, coba lewat email.
-        // Admin bisa masuk dengan "admin" atau dengan emailnya.
-        $user = User::where('username', $username)->first()
-            ?? User::where('email', $username)->first();
+        // Cari akun lewat username, email, lalu NIP dosen/pengawas.
+        $user = $this->cariAkun($username);
 
         // Kunci pembatas: satu akun dihitung satu, apa pun nama yang diketik (username atau email),
         // supaya bergantian memakai keduanya tidak menggandakan jatah percobaan.
         // Nama yang tidak terdaftar dihitung per teks yang diketik. Keduanya digabung dengan alamat IP.
         $kunci = ($user ? 'akun' . $user->id : 'tamu' . Str::lower($username)) . '|' . $request->ip();
+        $kunciIp = 'ip|' . $request->ip();
 
         // Sudah terlalu banyak gagal: tolak dan kirim sisa detik untuk hitung mundur di layar
         if (RateLimiter::tooManyAttempts($kunci, self::MAKS_PERCOBAAN)) {
             $detik = RateLimiter::availableIn($kunci);
+            return $this->gagal($request, "Terlalu banyak percobaan. Coba lagi dalam {$detik} detik.", $detik);
+        }
+
+        // Batas per IP menahan percobaan satu password pada banyak NIP dari satu alamat.
+        if (RateLimiter::tooManyAttempts($kunciIp, self::MAKS_GAGAL_IP)) {
+            $detik = RateLimiter::availableIn($kunciIp);
             return $this->gagal($request, "Terlalu banyak percobaan. Coba lagi dalam {$detik} detik.", $detik);
         }
 
@@ -66,6 +79,7 @@ class LoginController extends Controller
         // Username atau password salah: pesan umum, tidak menyebut mana yang salah
         if (!$benar) {
             RateLimiter::hit($kunci, self::DETIK_KUNCI);
+            RateLimiter::hit($kunciIp, self::DETIK_KUNCI_IP);
             return $this->gagal($request, 'Username atau password salah.');
         }
 
@@ -84,6 +98,40 @@ class LoginController extends Controller
         // 'ganti_password' dibaca popup wajib ganti password (Langkah 8) pada halaman berikutnya.
         return redirect()->intended(route('beranda'))
             ->with('ganti_password', (bool) $user->must_change_password);
+    }
+
+    /** Cari akun lewat username, email, lalu NIP dosen/pengawas. */
+    private function cariAkun(string $pengenal): ?User
+    {
+        $akun = User::where('username', $pengenal)->first()
+            ?? User::where('email', $pengenal)->first();
+
+        if ($akun) {
+            return $akun;
+        }
+
+        // NIP boleh diketik dengan spasi, titik, atau strip.
+        $nomor = preg_replace('/[\s.\-]/', '', $pengenal) ?? '';
+
+        if (! ctype_digit($nomor) || strlen($nomor) < 8 || strlen($nomor) > 30) {
+            return null;
+        }
+
+        $kandidat = DosenWali::with('user')->where('nip', $nomor)->get()
+            ->merge(Pengawas::with('user')->where('nip', $nomor)->get())
+            ->pluck('user')
+            ->filter()
+            ->unique('id')
+            ->values();
+
+        // Satu NIP harus menunjuk tepat satu akun; data lama yang ganda gagal tertutup.
+        if ($kandidat->count() !== 1) {
+            return null;
+        }
+
+        $user = $kandidat->first();
+
+        return in_array($user->role, ['dosen_wali', 'pengawas'], true) ? $user : null;
     }
 
     /** Keluar: hapus sesi dan token CSRF, kembali ke Beranda. */
