@@ -71,7 +71,7 @@
                     @endif
 
                     <p class="profil-identitas__petunjuk">JPG atau PNG, maksimal 2 MB.</p>
-                    <span class="galat" data-foto-galat></span>
+                    <span class="galat" role="alert" data-foto-galat></span>
 
                     @if ($user->foto)
                         <button type="button" class="profil-identitas__hapus"

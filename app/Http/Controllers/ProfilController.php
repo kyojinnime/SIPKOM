@@ -39,6 +39,7 @@ class ProfilController extends Controller
                     $q->where('pengawas_id', $profil->id)
                         ->orWhere('pengawas_kedua_id', $profil->id);
                 })
+                ->orderBy('id')
                 ->pluck('nama_ruang')
                 ->filter()
                 ->unique(fn ($nama) => mb_strtolower(trim($nama)))

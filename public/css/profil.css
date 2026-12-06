@@ -193,10 +193,13 @@
     font-size: .73rem;
 }
 .profil-identitas__hapus {
-    display: inline-block;
-    margin-top: 6px;
-    padding: 2px;
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    margin-top: 2px;
+    padding: 0 8px;
     border: 0;
+    border-radius: 6px;
     background: none;
     color: #a33a46;
     font: inherit;
@@ -204,6 +207,13 @@
     text-decoration: underline;
     text-underline-offset: 2px;
     cursor: pointer;
+}
+.profil-identitas__hapus:hover {
+    background: #fdf2f3;
+}
+.profil-identitas__hapus:disabled {
+    opacity: .6;
+    cursor: progress;
 }
 .profil-identitas__hapus:focus-visible {
     outline: 2px solid var(--hijau-tua);
@@ -330,7 +340,7 @@
 }
 .profil-form-grid .field input::placeholder,
 .profil-form-grid .field textarea::placeholder {
-    color: #71817a;
+    color: var(--teks-redup);
     opacity: 1;
 }
 .profil-form-grid .field input:focus,

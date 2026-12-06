@@ -175,6 +175,11 @@ class ProfilTest extends TestCase
         $this->assertArrayNotHasKey('password_lama', $old);
         $this->assertArrayNotHasKey('password_baru', $old);
         $this->assertArrayNotHasKey('password_baru_confirmation', $old);
+
+        $this->get(route('profil.keamanan'))
+            ->assertOk()
+            ->assertSee('field--galat', false)
+            ->assertSee('aria-invalid="true"', false);
     }
 
     public function test_input_foto_bisa_difokus(): void
@@ -226,6 +231,26 @@ class ProfilTest extends TestCase
 
         $this->postJson(route('profil.foto'), ['foto' => $berkas])
             ->assertStatus(422)->assertJsonValidationErrors('foto');
+    }
+
+    public function test_foto_profil_diunggah_dan_dihapus(): void
+    {
+        Storage::fake('public');
+        $dosen = $this->buatDosen('Eva Yumami', 'eva');
+        $this->actingAs($dosen->user);
+
+        $this->postJson(route('profil.foto'), [
+            'foto' => UploadedFile::fake()->image('foto.jpg', 160, 160),
+        ])->assertOk();
+
+        $foto = $dosen->user->fresh()->foto;
+        $this->assertNotNull($foto);
+        Storage::disk('public')->assertExists($foto);
+
+        $this->deleteJson(route('profil.foto.hapus'))->assertOk();
+
+        $this->assertNull($dosen->user->fresh()->foto);
+        Storage::disk('public')->assertMissing($foto);
     }
 
     public function test_halaman_profil_terbuka_untuk_semua_peran(): void

@@ -29,6 +29,7 @@
     function bersihGalat() {
         form.querySelectorAll('[data-galat]').forEach(function (s) { s.textContent = ''; });
         form.querySelectorAll('.field--galat').forEach(function (f) { f.classList.remove('field--galat'); });
+        form.querySelectorAll('[aria-invalid]').forEach(function (i) { i.removeAttribute('aria-invalid'); });
         galatUmum.hidden = true;
         galatUmum.textContent = '';
         if (galatFoto) { galatFoto.textContent = ''; }
@@ -40,6 +41,8 @@
         if (span) {
             span.textContent = teks;
             span.closest('.field').classList.add('field--galat');
+            var isian = form.querySelector('[name="' + kolom + '"]');
+            if (isian) { isian.setAttribute('aria-invalid', 'true'); }
         }
     }
 
@@ -82,7 +85,7 @@
                 Object.keys(errors).forEach(function (k) { tampilGalat(k, errors[k][0]); });
                 return;
             }
-            if (res.status === 419) { galatUmumTampil('Sesi habis. Muat ulang halaman lalu coba lagi.'); return; }
+            if (res.status === 401 || res.status === 419) { galatUmumTampil('Sesi habis. Muat ulang halaman lalu coba lagi.'); return; }
             if (!res.ok) { galatUmumTampil(json.message || 'Terjadi kesalahan. Coba lagi.'); return; }
 
             sukses(json.pesan || 'Profil diperbarui.');
@@ -97,11 +100,16 @@
     if (inputFoto) {
         inputFoto.addEventListener('change', async function () {
             if (!inputFoto.files.length) { return; }
+
+            // Ambil berkas lalu kosongkan input agar berkas yang sama bisa dipilih
+            // lagi ketika unggahan sebelumnya ditolak.
+            var berkas = inputFoto.files[0];
+            inputFoto.value = '';
             if (galatFoto) { galatFoto.textContent = ''; }
 
             var data = new FormData();
             data.append('_token', csrf);
-            data.append('foto', inputFoto.files[0]);
+            data.append('foto', berkas);
 
             try {
                 var res = await fetch(inputFoto.getAttribute('data-url'), {
@@ -115,7 +123,7 @@
                     if (galatFoto && json.errors && json.errors.foto) { galatFoto.textContent = json.errors.foto[0]; }
                     return;
                 }
-                if (res.status === 419) { if (galatFoto) galatFoto.textContent = 'Sesi habis. Muat ulang halaman lalu coba lagi.'; return; }
+                if (res.status === 401 || res.status === 419) { if (galatFoto) galatFoto.textContent = 'Sesi habis. Muat ulang halaman lalu coba lagi.'; return; }
                 if (!res.ok) { if (galatFoto) galatFoto.textContent = json.message || 'Gagal mengunggah foto.'; return; }
 
                 sukses(json.pesan || 'Foto diperbarui.');
@@ -142,6 +150,10 @@
                 });
                 var json = await res.json().catch(function () { return {}; });
 
+                if (res.status === 401 || res.status === 419) {
+                    if (galatFoto) { galatFoto.textContent = 'Sesi habis. Muat ulang halaman lalu coba lagi.'; }
+                    return;
+                }
                 if (!res.ok) {
                     if (galatFoto) { galatFoto.textContent = json.message || 'Gagal menghapus foto.'; }
                     return;
