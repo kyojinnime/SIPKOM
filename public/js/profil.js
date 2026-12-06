@@ -6,10 +6,8 @@
     'use strict';
 
     var form = document.getElementById('form-profil');
-    if (!form) { return; }
-
-    var tombolSimpan = form.querySelector('[data-simpan]');
-    var galatUmum = form.querySelector('[data-galat-umum]');
+    var tombolSimpan = form ? form.querySelector('[data-simpan]') : null;
+    var galatUmum = form ? form.querySelector('[data-galat-umum]') : null;
     var inputFoto = document.getElementById('input-foto');
     var tombolHapusFoto = document.querySelector('[data-hapus-foto]');
     var galatFoto = document.querySelector('[data-foto-galat]');
@@ -64,7 +62,7 @@
     }
 
     // ===== Simpan data diri =====
-    form.addEventListener('submit', async function (e) {
+    if (form) form.addEventListener('submit', async function (e) {
         e.preventDefault();
         bersihGalat();
 

@@ -115,14 +115,20 @@ class ProfilTest extends TestCase
 
         $this->buatRuang($pengawas, $kedua, ['nama_ruang' => 'Lab Jaringan']);
         $this->buatRuang($pengawas, null, ['nama_ruang' => 'Lab Jaringan']); // duplikat
+        $this->buatRuang($pengawas, null, ['nama_ruang' => 'lab jaringan']); // duplikat beda huruf
         $this->buatRuang($pengawas, null, ['nama_ruang' => 'Lab Lama', 'aktif' => false]);
+        $this->buatRuang($kedua, $pengawas, ['nama_ruang' => 'Lab Kedua']); // pengawas kedua
 
-        $this->actingAs($pengawas->user)
-            ->get(route('profil'))
-            ->assertOk()
+        $response = $this->actingAs($pengawas->user)->get(route('profil'));
+
+        $response->assertOk()
             ->assertSee('Profil Pengawas Lapangan &amp; Ruang', false)
             ->assertSee('Lab Jaringan')
-            ->assertDontSee('Lab Lama');
+            ->assertSee('Lab Kedua')
+            ->assertDontSee('Lab Lama')
+            ->assertDontSee('lab jaringan');
+
+        $this->assertSame(1, substr_count($response->getContent(), 'Lab Jaringan'));
     }
 
     public function test_halaman_dosen_tidak_menampilkan_lab(): void
@@ -147,6 +153,7 @@ class ProfilTest extends TestCase
             ->assertOk()
             ->assertSee('name="password_lama"', false)
             ->assertSee('name="password_baru"', false)
+            ->assertSee('name="password_baru_confirmation"', false)
             ->assertDontSee('name="username"', false);
     }
 

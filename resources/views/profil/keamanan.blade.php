@@ -6,10 +6,6 @@
         <div class="profil-alert" role="status">{{ session('pesan') }}</div>
     @endif
 
-    @if ($errors->has('password_lama') || $errors->has('password_baru'))
-        <div class="galat-umum" role="alert">{{ $errors->first() }}</div>
-    @endif
-
     <form method="POST" action="{{ route('akun.password') }}" class="profil-form-grid">
         @csrf
         @method('PUT')

@@ -41,7 +41,7 @@ class ProfilController extends Controller
                 })
                 ->pluck('nama_ruang')
                 ->filter()
-                ->unique()
+                ->unique(fn ($nama) => mb_strtolower(trim($nama)))
                 ->values();
         }
 
