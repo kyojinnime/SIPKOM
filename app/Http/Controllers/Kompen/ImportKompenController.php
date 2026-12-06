@@ -121,6 +121,17 @@ class ImportKompenController extends Controller
         $kunci = $this->kunciCache($user->id, $token);
         Cache::put($kunci, $rencana, now()->addMinutes(30));
 
+        // Baris yang punya checkbox saat pratinjau. Dipakai saat simpan agar baris yang tadinya
+        // merah (tanpa checkbox) tidak dianggap sengaja dilewati bila sudah menjadi valid.
+        $tersedia = [];
+        foreach ($rencana['blok'] as $i => $b) {
+            foreach ($b['baris'] as $j => $r) {
+                if ($r['status'] !== 'merah') {
+                    $tersedia[] = "{$i}:{$j}";
+                }
+            }
+        }
+
         // Data mentah hasil baca PDF ikut disimpan: saat Simpan ditekan, pemeriksaan diulang
         // terhadap database terbaru memakai data ini
         Cache::put($kunci.':data', [
@@ -128,6 +139,7 @@ class ImportKompenController extends Controller
             'periode_id' => $periode->id,
             'nama_berkas' => $rencana['nama_berkas'],
             'hash' => $rencana['hash'],
+            'pilih_tersedia' => $tersedia,
         ], now()->addMinutes(30));
 
         return redirect()->route('kompen.import.lihat', $token);
@@ -176,13 +188,19 @@ class ImportKompenController extends Controller
                 ->withErrors(['berkas' => 'Pratinjau sudah kedaluwarsa atau sudah disimpan. Unggah ulang file Anda bila perlu.']);
         }
 
-        // Centang dari form: nomor blok (timpa) dan id jumlah_kompen (nolkan)
+        // Centang dari form: nomor blok (timpa), id jumlah_kompen (nolkan), dan indeks baris (pilih)
         $input = $request->validate([
             'timpa' => ['nullable', 'array'],
             'timpa.*' => ['integer', 'min:0'],
             'nolkan' => ['nullable', 'array'],
             'nolkan.*' => ['integer', 'min:1'],
+            'pilih_dikirim' => ['nullable', 'boolean'],
+            'pilih' => ['nullable', 'array'],
+            'pilih.*' => ['string', 'regex:/^\d+:\d+$/'],
         ]);
+
+        // Form lama tanpa penanda = simpan semua baris. Penanda tanpa isi = tidak ada yang dipilih.
+        $pilih = $request->boolean('pilih_dikirim') ? ($input['pilih'] ?? []) : null;
 
         // Dosen wali hanya boleh mengimpor ke periode aktif (aturan yang sama dengan halaman unggah)
         $periode = Periode::findOrFail($data['periode_id']);
@@ -199,7 +217,8 @@ class ImportKompenController extends Controller
         try {
             $ringkasan = $service->simpan(
                 $data['hasil'], $periode, $user, $data['nama_berkas'], $data['hash'],
-                $input['timpa'] ?? [], $input['nolkan'] ?? []
+                $input['timpa'] ?? [], $input['nolkan'] ?? [], $pilih,
+                $data['pilih_tersedia'] ?? null
             );
         } catch (Throwable $e) {
             report($e);   // galat lengkap masuk storage/logs/laravel.log

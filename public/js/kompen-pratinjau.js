@@ -51,13 +51,109 @@
 })();
 
 
-/* ===== BAGIAN: Kunci tombol Simpan agar tidak terkirim dua kali ===== */
+/* ===== BAGIAN: Pilihan baris + kunci tombol Simpan agar tidak terkirim dua kali ===== */
 (function () {
     'use strict';
 
     var form = document.querySelector('[data-form-simpan]');
     var tombol = form ? form.querySelector('[data-simpan]') : null;
     if (!tombol) { return; }
+
+    var kotak = form.querySelectorAll('[data-pilih-baris]');
+    var info = form.querySelector('[data-pilih-info]');
+    var angkaSiap = document.querySelector('[data-ringkas-siap]');
+    var angkaJam = document.querySelector('[data-ringkas-jam]');
+    var angkaLewat = document.querySelector('[data-ringkas-dilewati]');
+
+    /** Ada penurunan jam (nolkan) yang dicentang? */
+    function adaNolkan() {
+        return Array.prototype.some.call(form.querySelectorAll('input[name="nolkan[]"]'), function (k) {
+            return k.checked;
+        });
+    }
+
+    /** Hitung baris/jam terpilih, redupkan baris dilewati, dan perbarui tombol. */
+    function hitung() {
+        if (!kotak.length) { return; }
+
+        var terpilih = 0;
+        var jam = 0;
+
+        form.querySelectorAll('[data-blok]').forEach(function (blok) {
+            var isi = blok.querySelectorAll('[data-pilih-baris]');
+            var pilih = blok.querySelectorAll('[data-pilih-baris]:checked');
+            var hitungEl = blok.querySelector('[data-hitung-blok]');
+            if (hitungEl) { hitungEl.textContent = pilih.length + ' dari ' + isi.length + ' dipilih'; }
+
+            var tombolBlok = blok.querySelector('[data-pilih-blok]');
+            if (tombolBlok) {
+                tombolBlok.textContent = isi.length > 0 && pilih.length === isi.length
+                    ? 'Kosongkan kelas' : 'Pilih semua kelas';
+            }
+
+            isi.forEach(function (k) {
+                var baris = k.closest('[data-status]');
+                if (!baris) { return; }
+                var lewat = !k.checked;
+                baris.classList.toggle('pt__baris--dilewati', lewat);
+                var label = baris.querySelector('[data-dilewati-label]');
+                if (label) { label.hidden = !lewat; }
+            });
+        });
+
+        kotak.forEach(function (k) {
+            if (!k.checked) { return; }
+            terpilih++;
+            var baris = k.closest('[data-status]');
+            jam += parseInt(baris ? baris.getAttribute('data-jam') : '0', 10) || 0;
+        });
+
+        var lewat = kotak.length - terpilih;
+
+        if (info) {
+            info.textContent = terpilih + ' dari ' + kotak.length + ' baris akan disimpan (' + jam + ' jam)'
+                + (lewat > 0 ? ', ' + lewat + ' baris dilewati.' : '.');
+        }
+        if (angkaSiap) { angkaSiap.textContent = terpilih; }
+        if (angkaJam) { angkaJam.textContent = jam; }
+        if (angkaLewat) { angkaLewat.textContent = lewat; }
+
+        tombol.disabled = terpilih === 0 && !adaNolkan();
+        tombol.textContent = terpilih === 0
+            ? (adaNolkan() ? 'Simpan Perubahan Jam' : 'Tidak Ada Baris Dipilih')
+            : 'Simpan ' + terpilih + ' Baris';
+    }
+
+    kotak.forEach(function (k) { k.addEventListener('change', hitung); });
+    form.querySelectorAll('input[name="nolkan[]"]').forEach(function (k) { k.addEventListener('change', hitung); });
+
+    var semua = form.querySelector('[data-pilih-semua]');
+    var kosong = form.querySelector('[data-pilih-kosong]');
+    if (semua) {
+        semua.addEventListener('click', function () {
+            kotak.forEach(function (k) { k.checked = true; });
+            hitung();
+        });
+    }
+    if (kosong) {
+        kosong.addEventListener('click', function () {
+            kotak.forEach(function (k) { k.checked = false; });
+            hitung();
+        });
+    }
+
+    // Tombol per kelas: pilih semua bila belum semua terpilih, kosongkan bila sudah semua.
+    form.querySelectorAll('[data-pilih-blok]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var blok = btn.closest('[data-blok]');
+            var isi = blok ? blok.querySelectorAll('[data-pilih-baris]') : [];
+            var semuaTerpilih = isi.length > 0 && Array.prototype.every.call(isi, function (k) {
+                return k.checked;
+            });
+            isi.forEach(function (k) { k.checked = !semuaTerpilih; });
+            hitung();
+        });
+    });
 
     form.addEventListener('submit', function (e) {
         // Klik kedua atau tombol memang nonaktif: jangan kirim
@@ -66,9 +162,15 @@
         tombol.textContent = 'Menyimpan...';
     });
 
-    // Tombol Kembali di browser (halaman dari cache): buka kunci, kecuali memang nonaktif dari awal
+    // Tombol Kembali di browser (halaman dari cache): hitung ulang dan buka kunci
     window.addEventListener('pageshow', function () {
-        tombol.disabled = tombol.hasAttribute('data-mati');
-        tombol.textContent = 'Simpan Data';
+        if (kotak.length) {
+            hitung();
+        } else {
+            tombol.disabled = tombol.hasAttribute('data-mati');
+            tombol.textContent = tombol.getAttribute('data-label-tetap') || 'Simpan Data';
+        }
     });
+
+    hitung();
 })();

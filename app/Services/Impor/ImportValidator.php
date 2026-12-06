@@ -214,17 +214,21 @@ class ImportValidator
         $mhsPeta = collect();
         $jkPeta = collect();
         $userPeta = collect();
+        $ringkasanPeta = collect();
         if (!$galatBlok) {
-            // Tiga query untuk seluruh blok (bukan satu per baris)
+            // Beberapa query untuk seluruh blok (bukan satu per baris)
             $mhsPeta = Mahasiswa::with('kelas')->whereIn('nim', $nims)->get()->keyBy('nim');
             $jkPeta = JumlahKompen::where('periode_id', $periode->id)
                 ->whereIn('mahasiswa_id', $mhsPeta->pluck('id'))->get()->keyBy('mahasiswa_id');
             $userPeta = User::whereIn('username', $nims)->pluck('id', 'username');
+            // Batas bawah jam (B06) memakai ringkasan semua mahasiswa sekaligus, bukan satu query per baris.
+            $ringkasanPeta = collect(KompenHitung::ringkasanBanyak($mhsPeta->pluck('id')->all()));
         }
 
         foreach ($baris as $r) {
             $hasil['baris'][] = $this->nilaiBaris(
-                $r, $hasil, $kelas, $versi, $galatBlok, $mhsPeta, $jkPeta, $userPeta, $ctx['duplikat'], $angkatan
+                $r, $hasil, $kelas, $versi, $galatBlok, $mhsPeta, $jkPeta, $userPeta,
+                $ringkasanPeta, $ctx['duplikat'], $angkatan
             );
         }
 
@@ -358,7 +362,7 @@ class ImportValidator
     /** Menilai satu baris mahasiswa: status, pesan, dan tindakan yang akan dilakukan saat simpan. */
     private function nilaiBaris(array $r, array $hasil, ?Kelas $kelas, ?string $versi, bool $galatBlok,
                                 Collection $mhsPeta, Collection $jkPeta, Collection $userPeta,
-                                array $duplikat, ?int $angkatan): array
+                                Collection $ringkasanPeta, array $duplikat, ?int $angkatan): array
     {
         $jam = (float) $r['a'];
         $jamInt = (int) round($jam);
@@ -385,8 +389,13 @@ class ImportValidator
             if ($uid !== null && (!$mhs || (int) $mhs->user_id !== (int) $uid)) {
                 $merah = 'Username NIM ini sudah dipakai akun lain.';
             } elseif ($jk) {
-                // B06: jam baru tidak boleh di bawah jam yang sudah terlaksana
-                $min = KompenHitung::jamMinimum($mhs->id, $jk);
+                // B06: jam baru tidak boleh di bawah jam yang sudah terlaksana.
+                // Memakai ringkasan blok yang sudah dihitung sekaligus (tanpa query per baris).
+                $ring = $ringkasanPeta[$mhs->id] ?? ['terlaksana' => 0, 'wajib' => 0];
+                $jamBarisIni = $jk->dibatalkan_pada ? 0 : (int) $jk->jumlah_jam;
+                $min = KompenHitung::hitungJamMinimum(
+                    (int) $ring['terlaksana'], (int) $ring['wajib'], $jamBarisIni
+                );
                 if ($jamInt < $min) {
                     $merah = "Jam baru ({$jamInt}) lebih kecil dari jam yang sudah terlaksana (minimal {$min}).";
                 }

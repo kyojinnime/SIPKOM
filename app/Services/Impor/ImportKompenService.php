@@ -34,10 +34,12 @@ class ImportKompenService
      * @param array $hasil    keluaran PdfSiakadParser::parse()
      * @param int[] $timpa    nomor blok yang dicentang "timpa file lama" (hanya berlaku untuk admin)
      * @param int[] $nolkan   id jumlah_kompen yang dicentang "turunkan jam" (mahasiswa hilang di file)
+     * @param string[]|null $pilih     indeks "blok:baris" yang dicentang; null = semua baris
+     * @param string[]|null $tersedia  indeks yang punya checkbox saat pratinjau; null = semua baris non-merah
      * @return array ringkasan untuk halaman selesai
      */
     public function simpan(array $hasil, Periode $periode, User $user, string $namaBerkas, string $hash,
-                           array $timpa = [], array $nolkan = []): array
+                           array $timpa = [], array $nolkan = [], ?array $pilih = null, ?array $tersedia = null): array
     {
         // Pemeriksaan ulang terhadap database saat ini
         $rencana = $this->validator->analisis($hasil, $periode, $user, $namaBerkas, $hash);
@@ -56,6 +58,8 @@ class ImportKompenService
             'dicetak'       => $dicetak,
             'timpa'         => array_flip(array_map('intval', $timpa)),
             'nolkan'        => array_flip(array_map('intval', $nolkan)),
+            'pilih'         => $pilih === null ? null : array_flip($pilih),
+            'tersedia'      => $tersedia === null ? null : array_flip($tersedia),
             'ambang_notif'  => (int) config('sipkom.ambang_notifikasi_jam', 16),
             'ambang_merah'  => (int) config('sipkom.ambang_merah_jam', 64),
         ];
@@ -71,7 +75,7 @@ class ImportKompenService
     {
         $total = ['disimpan' => 0, 'ditolak' => 0, 'jam' => 0, 'kelas_baru' => 0, 'mhs_baru' => 0,
                   'akun_baru' => 0, 'diubah' => 0, 'diaktifkan' => 0, 'tidak_berubah' => 0,
-                  'dinolkan' => 0, 'notifikasi' => 0];
+                  'dinolkan' => 0, 'dilewati_pengguna' => 0, 'notifikasi' => 0];
         $blokHasil = [];
         $galat = [];       // baris yang tidak disimpan (untuk CSV)
         $notifMhs = [];    // notifikasi untuk mahasiswa
@@ -92,11 +96,11 @@ class ImportKompenService
                 $entri = $this->tolakBlok($entri, $b, 'dilewati',
                     'File lebih lama dari import terakhir dan kotak "Timpa" tidak dicentang.', $galat);
             } else {
-                $entri = $this->simpanBlok($b, $entri, $ctx, $galat, $notifMhs, $perDosen);
+                $entri = $this->simpanBlok($i, $b, $entri, $ctx, $galat, $notifMhs, $perDosen);
             }
 
             // Jumlahkan ke total seluruh file
-            foreach (['disimpan', 'ditolak', 'jam', 'mhs_baru', 'akun_baru', 'diubah', 'diaktifkan', 'tidak_berubah', 'dinolkan'] as $k) {
+            foreach (['disimpan', 'ditolak', 'jam', 'mhs_baru', 'akun_baru', 'diubah', 'diaktifkan', 'tidak_berubah', 'dinolkan', 'dilewati_pengguna'] as $k) {
                 $total[$k] += $entri[$k];
             }
             $total['kelas_baru'] += $entri['kelas_baru'] ? 1 : 0;
@@ -140,10 +144,68 @@ class ImportKompenService
     }
 
     /** Menyimpan satu blok kelas yang lolos. Mengembalikan entri blok yang sudah terisi hitungan. */
-    private function simpanBlok(array $b, array $entri, array $ctx, array &$galat, array &$notifMhs, array &$perDosen): array
+    private function simpanBlok(int $blokIndex, array $b, array $entri, array $ctx, array &$galat, array &$notifMhs, array &$perDosen): array
     {
         /** @var Periode $periode */
         $periode = $ctx['periode'];
+        $pilih = $ctx['pilih'];
+        $tersedia = $ctx['tersedia'];
+
+        // Baris tanpa checkbox saat pratinjau (merah) tidak boleh dianggap "dilewati pengimpor".
+        // Baris seperti itu mengikuti pemeriksaan ulang: ditolak bila masih merah, disimpan bila sudah valid.
+        if ($pilih !== null) {
+            $dipilih = 0;
+            $bisaDipilih = 0;
+            $nonMerah = 0;
+            $adaBaruValid = false;
+
+            foreach ($b['baris'] as $j => $r) {
+                $kunci = $blokIndex.':'.$j;
+                $punyaCheckbox = $tersedia === null || isset($tersedia[$kunci]);
+
+                if ($r['status'] !== 'merah') {
+                    $nonMerah++;
+                }
+
+                if ($punyaCheckbox) {
+                    $bisaDipilih++;
+                    if (isset($pilih[$kunci])) {
+                        $dipilih++;
+                    }
+                } elseif ($r['status'] !== 'merah') {
+                    $adaBaruValid = true;
+                }
+            }
+
+            $adaNolkan = false;
+            foreach ($b['hilang'] as $h) {
+                if (isset($ctx['nolkan'][$h['jumlah_kompen_id']])) {
+                    $adaNolkan = true;
+                    break;
+                }
+            }
+
+            // Semua baris kini merah, atau semua baris yang punya checkbox dilepas pengimpor
+            // dan tidak ada baris baru yang valid: tidak ada yang dibuat.
+            if (! $adaNolkan && ($nonMerah === 0 || ($bisaDipilih > 0 && $dipilih === 0 && ! $adaBaruValid))) {
+                $entri['status'] = $nonMerah === 0 ? 'ditolak' : 'dilewati_pengguna';
+                $entri['alasan'] = $nonMerah === 0
+                    ? 'Semua baris kelas ini ditolak.'
+                    : 'Semua baris kelas ini dilewati oleh pengimpor.';
+                foreach ($b['baris'] as $r) {
+                    if ($r['status'] === 'merah') {
+                        $entri['ditolak']++;
+                        $galat[] = $this->barisGalat($entri['label'], $r, implode(' ', $r['pesan']));
+                    } else {
+                        $entri['dilewati_pengguna']++;
+                        $galat[] = $this->barisGalat($entri['label'], $r, 'Dilewati oleh pengimpor.');
+                    }
+                }
+
+                return $entri;
+            }
+        }
+
         $entri['status'] = 'disimpan';
 
         // ----- Kelas: cari atau buat (kunci unik: prodi, angkatan, nama kelas) -----
@@ -168,10 +230,20 @@ class ImportKompenService
         $jumlahBesar = 0;
 
         // ----- Baris mahasiswa -----
-        foreach ($b['baris'] as $r) {
+        foreach ($b['baris'] as $j => $r) {
             if ($r['status'] === 'merah') {
                 $galat[] = $this->barisGalat($entri['label'], $r, implode(' ', $r['pesan']));
                 $entri['ditolak']++;
+                continue;
+            }
+
+            // Dilewati pengimpor: hanya baris yang punya checkbox saat pratinjau.
+            // Baris yang tadinya merah tetap diproses dan diperiksa ulang.
+            $kunci = $blokIndex.':'.$j;
+            $punyaCheckbox = $tersedia === null || isset($tersedia[$kunci]);
+            if ($pilih !== null && $punyaCheckbox && ! isset($pilih[$kunci])) {
+                $entri['dilewati_pengguna']++;
+                $galat[] = $this->barisGalat($entri['label'], $r, 'Dilewati oleh pengimpor.');
                 continue;
             }
 
@@ -330,7 +402,7 @@ class ImportKompenService
         return ['label' => $label, 'status' => 'kosong', 'alasan' => null,
                 'disimpan' => 0, 'ditolak' => 0, 'jam' => 0, 'kelas_baru' => false,
                 'mhs_baru' => 0, 'akun_baru' => 0, 'baru' => 0, 'diubah' => 0,
-                'diaktifkan' => 0, 'tidak_berubah' => 0, 'dinolkan' => 0];
+                'diaktifkan' => 0, 'tidak_berubah' => 0, 'dinolkan' => 0, 'dilewati_pengguna' => 0];
     }
 
     /** Blok tidak disimpan: semua barisnya masuk daftar galat dengan satu alasan. */

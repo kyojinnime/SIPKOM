@@ -114,6 +114,21 @@
 .pt__baris--hijau td:first-child { box-shadow: inset 4px 0 0 var(--hijau-terang); }
 .pt__baris--merah td { background: #fdf6f7; }
 
+/* Pilihan baris yang akan disimpan */
+.pilih-aksi { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 0 0 6px; }
+.pilih-info { margin: 0; font-size: .83rem; color: var(--teks-redup); }
+.pilih-aksi__tombol { display: flex; gap: 8px; }
+.blok__pilih { display: flex; align-items: center; gap: 10px; margin: 4px 0 0 !important; font-size: .78rem; color: var(--teks-redup); }
+.blok__pilih-btn { border: 0; background: none; padding: 0; color: var(--hijau); font: inherit; font-size: .78rem; text-decoration: underline; cursor: pointer; }
+.blok__pilih-btn:hover { color: var(--hijau-tua); }
+.pt__pilih { width: 58px; text-align: center; }
+.pt__pilih input { width: 18px; height: 18px; margin: 0; accent-color: var(--hijau-terang); cursor: pointer; }
+.pt__pilih-tanda { color: var(--teks-redup); }
+/* Baris yang dilepas: tetap terlihat untuk ditinjau, tetapi jelas tidak akan disimpan */
+.pt__baris--dilewati td:not(.pt__pilih) { opacity: .5; }
+.pt__baris--dilewati .pt__pilih { background: #f6f8f7; }
+.pt__dilewati { color: #a33a46 !important; font-weight: 600; }
+
 /* Kotak centang konfirmasi (timpa file lama, nolkan jam) */
 .hilang { margin-top: 14px; padding: 14px 16px; border-radius: var(--radius); background: var(--kuning-pucat); }
 .hilang h3 { margin: 0 0 4px; font-size: .95rem; color: var(--kuning-teks); }

@@ -13,18 +13,22 @@
     // Ringkasan seluruh file dan teks tampilan
     $rg = $rencana['ringkasan'];
     $labelStatus = ['hijau' => 'Siap', 'kuning' => 'Peringatan', 'merah' => 'Ditolak'];
-    $labelAksi = ['baru' => 'Baru', 'ubah' => 'Ubah jam', 'sama' => 'Tidak berubah', 'aktifkan' => 'Aktifkan kembali', 'dilewati' => 'Dilewati'];
+    $labelAksi = ['baru' => 'Baru', 'ubah' => 'Ubah jam', 'sama' => 'Tidak berubah', 'aktifkan' => 'Aktifkan kembali', 'dilewati' => 'Tidak disimpan'];
+    $labelSimpan = $rg['siap'] > 0
+        ? 'Simpan '.$rg['siap'].' Baris'
+        : ($rg['hilang'] > 0 ? 'Simpan Perubahan Jam' : 'Simpan Data');
 @endphp
 
 {{-- ===== Kepala halaman + ringkasan ===== --}}
 <section class="kelola-kepala">
     <div class="kontainer">
         <h1>Pratinjau Import</h1>
-        <p>Periksa hasil bacaan sebelum disimpan. Baris merah tidak akan disimpan.</p>
+        <p>Periksa hasil bacaan sebelum disimpan. Baris merah tidak akan disimpan. Lepas centang baris yang tidak ingin disimpan.</p>
         <div class="ringkas">
-            <div class="ringkas__item"><span class="ringkas__angka">{{ $rg['siap'] }}</span><span class="ringkas__label">Siap disimpan</span></div>
-            <div class="ringkas__item"><span class="ringkas__angka">{{ $rg['merah'] }}</span><span class="ringkas__label">Ditolak</span></div>
-            <div class="ringkas__item"><span class="ringkas__angka">{{ $rg['jam'] }}</span><span class="ringkas__label">Total jam</span></div>
+            <div class="ringkas__item"><span class="ringkas__angka" data-ringkas-siap>{{ $rg['siap'] }}</span><span class="ringkas__label">Akan disimpan</span></div>
+            {{-- <div class="ringkas__item"><span class="ringkas__angka">{{ $rg['merah'] }}</span><span class="ringkas__label">Ditolak</span></div> --}}
+            {{-- <div class="ringkas__item"><span class="ringkas__angka" data-ringkas-dilewati>0</span><span class="ringkas__label">Dilewati</span></div> --}}
+            <div class="ringkas__item"><span class="ringkas__angka" data-ringkas-jam>{{ $rg['jam'] }}</span><span class="ringkas__label">Total jam</span></div>
             <div class="ringkas__item"><span class="ringkas__angka">{{ $rg['kelas_baru'] }}</span><span class="ringkas__label">Kelas baru</span></div>
             <div class="ringkas__item"><span class="ringkas__angka">{{ $rg['akun_baru'] }}</span><span class="ringkas__label">Akun baru</span></div>
         </div>
@@ -76,6 +80,18 @@
                 <form method="POST" action="{{ route('kompen.import.simpan', $token) }}" data-form-simpan>
                     @csrf
                     <input type="hidden" name="token" value="{{ $token }}">
+                    {{-- Penanda agar server bisa membedakan "tidak ada baris dipilih" dari form lama tanpa fitur ini. --}}
+                    <input type="hidden" name="pilih_dikirim" value="1">
+
+                    @if ($rg['siap'] > 0)
+                        <div class="pilih-aksi">
+                            <p class="pilih-info" data-pilih-info aria-live="polite">Semua {{ $rg['siap'] }} baris siap disimpan.</p>
+                            <div class="pilih-aksi__tombol">
+                                <button type="button" class="btn btn--garis btn--kecil" data-pilih-semua>Pilih semua</button>
+                                <button type="button" class="btn btn--garis btn--kecil" data-pilih-kosong>Kosongkan</button>
+                            </div>
+                        </div>
+                    @endif
 
                     @foreach ($rencana['blok'] as $i => $b)
                         <article class="blok" data-blok>
@@ -85,6 +101,12 @@
                                 <div>
                                     <h2>{{ $b['prodi_pdf'] ?: 'Program studi tidak terbaca' }} | Semester {{ $b['semester'] ?? '-' }} | Kelas {{ $b['kelas'] ?? '-' }}</h2>
                                     <p>DPA: {{ $b['dpa'] ?: '-' }} | {{ $b['dibaca'] }} mahasiswa dibaca, {{ count($b['baris']) }} beralpa</p>
+                                    @if (!empty($b['baris']) && empty($b['galat']) && $b['ringkas']['siap'] > 0)
+                                        <p class="blok__pilih">
+                                            <span data-hitung-blok></span>
+                                            <button type="button" class="blok__pilih-btn" data-pilih-blok>Pilih semua kelas</button>
+                                        </p>
+                                    @endif
                                 </div>
                                 @if (!empty($b['baris']) && empty($b['galat']))
                                     <span class="lencana-pt {{ $b['kelas_baru'] ? 'lencana-pt--kuning' : 'lencana-pt--hijau' }}">
@@ -117,11 +139,19 @@
                                 <div class="pt-bungkus">
                                     <table class="pt">
                                         <thead>
-                                            <tr><th>NIM</th><th>Nama</th><th>Jam alpa</th><th>Keterangan</th><th>Tindakan</th><th>Status</th></tr>
+                                            <tr><th>Simpan</th><th>NIM</th><th>Nama</th><th>Jam alpa</th><th>Keterangan</th><th>Tindakan</th><th>Status</th></tr>
                                         </thead>
                                         <tbody>
-                                            @foreach ($b['baris'] as $r)
-                                                <tr class="pt__baris pt__baris--{{ $r['status'] }}" data-status="{{ $r['status'] }}">
+                                            @foreach ($b['baris'] as $j => $r)
+                                                <tr class="pt__baris pt__baris--{{ $r['status'] }}" data-status="{{ $r['status'] }}" data-jam="{{ $r['a'] }}">
+                                                    <td data-label="Simpan" class="pt__pilih">
+                                                        @if ($r['status'] !== 'merah')
+                                                            <input type="checkbox" name="pilih[]" value="{{ $i }}:{{ $j }}" checked
+                                                                   data-pilih-baris aria-label="Simpan {{ $r['nim'] }} {{ $r['nama'] }}">
+                                                        @else
+                                                            <span class="pt__pilih-tanda" aria-hidden="true">&mdash;</span>
+                                                        @endif
+                                                    </td>
                                                     <td data-label="NIM">{{ $r['nim'] }}</td>
                                                     <td data-label="Nama"><strong>{{ $r['nama'] }}</strong></td>
                                                     <td data-label="Jam alpa">{{ $r['a'] }} jam</td>
@@ -140,6 +170,9 @@
                                                         @foreach ($r['pesan'] as $ps)
                                                             <small class="pt__pesan">{{ $ps }}</small>
                                                         @endforeach
+                                                        @if ($r['status'] !== 'merah')
+                                                            <small class="pt__pesan pt__dilewati" data-dilewati-label hidden>Tidak akan disimpan.</small>
+                                                        @endif
                                                     </td>
                                                 </tr>
                                             @endforeach
@@ -149,12 +182,12 @@
                                 <p class="kosong kosong--cari" data-kosong-filter hidden>Tidak ada baris untuk filter ini.</p>
                             @endif
 
-                            {{-- Mahasiswa yang hilang pada file ini: kotak konfirmasi untuk menjadikan jam wajib 0 --}}
+                            {{-- Mahasiswa yang hilang pada file ini: kotak konfirmasi untuk menjadikan jam kompensasi 0 --}}
                             @if (!empty($b['hilang']))
                                 <div class="hilang">
                                     <h3>Tidak ada nilai alpa di file ini</h3>
                                     <p>Mahasiswa berikut punya jam kompensasi dari import sebelumnya, tetapi tidak punya nilai alpa di file ini.
-                                       Centang untuk mengubah jam wajibnya. Tanpa centang, jam lama dibiarkan.</p>
+                                       Centang untuk mengubah jam kompensasinya. Tanpa centang, jam lama dibiarkan.</p>
                                     @foreach ($b['hilang'] as $h)
                                         <label class="cek-baris">
                                             <input type="checkbox" name="nolkan[]" value="{{ $h['jumlah_kompen_id'] }}">
@@ -172,8 +205,9 @@
                     <div class="impor__aksi">
                         <a href="{{ route('kompen.import') }}" class="btn btn--garis">Unggah Ulang</a>
                         {{-- Nonaktif hanya bila tidak ada yang bisa disimpan sama sekali --}}
-                        <button type="submit" class="btn btn--solid" data-simpan
-                                @if ($rg['siap'] === 0 && $rg['hilang'] === 0) disabled data-mati @endif>Simpan Data</button>                    </div>
+                        <button type="submit" class="btn btn--solid" data-simpan data-label-tetap="{{ $labelSimpan }}"
+                                @if ($rg['siap'] === 0 && $rg['hilang'] === 0) disabled data-mati @endif>{{ $labelSimpan }}</button>
+                    </div>
                 </form>
 
             </div>

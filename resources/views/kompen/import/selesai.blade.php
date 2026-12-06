@@ -12,8 +12,10 @@
 @php
     // Total seluruh file dan teks tampilan
     $t = $ringkasan['total'];
-    $labelBlok = ['disimpan' => 'Disimpan', 'dilewati' => 'Dilewati', 'ditolak' => 'Ditolak', 'kosong' => 'Tidak ada data'];
-    $warnaBlok = ['disimpan' => 'hijau', 'dilewati' => 'kuning', 'ditolak' => 'merah', 'kosong' => 'netral'];
+    $labelBlok = ['disimpan' => 'Disimpan', 'dilewati' => 'File lama tidak ditimpa',
+                  'dilewati_pengguna' => 'Dilewati sesuai pilihan', 'ditolak' => 'Ditolak', 'kosong' => 'Tidak ada data'];
+    $warnaBlok = ['disimpan' => 'hijau', 'dilewati' => 'kuning', 'dilewati_pengguna' => 'kuning',
+                  'ditolak' => 'merah', 'kosong' => 'netral'];
 @endphp
 
 {{-- ===== Kepala halaman + ringkasan ===== --}}
@@ -24,6 +26,9 @@
         <div class="ringkas">
             <div class="ringkas__item"><span class="ringkas__angka">{{ $t['disimpan'] }}</span><span class="ringkas__label">Baris tersimpan</span></div>
             <div class="ringkas__item"><span class="ringkas__angka">{{ $t['ditolak'] }}</span><span class="ringkas__label">Ditolak</span></div>
+            @if (($t['dilewati_pengguna'] ?? 0) > 0)
+                <div class="ringkas__item"><span class="ringkas__angka">{{ $t['dilewati_pengguna'] }}</span><span class="ringkas__label">Dilewati</span></div>
+            @endif
             <div class="ringkas__item"><span class="ringkas__angka">{{ $t['jam'] }}</span><span class="ringkas__label">Total jam</span></div>
             <div class="ringkas__item"><span class="ringkas__angka">{{ $t['akun_baru'] }}</span><span class="ringkas__label">Akun baru</span></div>
             <div class="ringkas__item"><span class="ringkas__angka">{{ $t['notifikasi'] }}</span><span class="ringkas__label">Notifikasi terkirim</span></div>
@@ -57,7 +62,7 @@
                             <div>
                                 <h2>{{ $b['label'] }}</h2>
                                 @if ($b['status'] === 'disimpan')
-                                    <p>{{ $b['disimpan'] }} baris tersimpan, total {{ $b['jam'] }} jam{{ $b['ditolak'] ? ", {$b['ditolak']} ditolak" : '' }}</p>
+                                    <p>{{ $b['disimpan'] }} baris tersimpan, total {{ $b['jam'] }} jam{{ $b['ditolak'] ? ", {$b['ditolak']} ditolak" : '' }}{{ ($b['dilewati_pengguna'] ?? 0) ? ", {$b['dilewati_pengguna']} dilewati" : '' }}</p>
                                 @endif
                             </div>
                             <span class="lencana-pt lencana-pt--{{ $warnaBlok[$b['status']] }}">{{ $labelBlok[$b['status']] }}</span>
@@ -78,6 +83,7 @@
                                 @if ($b['diaktifkan'])<li><strong>{{ $b['diaktifkan'] }}</strong> diaktifkan kembali</li>@endif
                                 @if ($b['tidak_berubah'])<li><strong>{{ $b['tidak_berubah'] }}</strong> tidak berubah</li>@endif
                                 @if ($b['dinolkan'])<li><strong>{{ $b['dinolkan'] }}</strong> jam diturunkan</li>@endif
+                                @if ($b['dilewati_pengguna'] ?? 0)<li><strong>{{ $b['dilewati_pengguna'] }}</strong> dilewati sesuai pilihan</li>@endif
                             </ul>
                         @endif
                     </article>
@@ -86,7 +92,7 @@
                 {{-- Pratinjau daftar baris yang tidak disimpan; CSV diunduh dari halaman itu --}}
                 @if (!empty($ringkasan['galat']))
                     <div class="galat-unduh">
-                        <p><strong>{{ count($ringkasan['galat']) }} baris tidak disimpan.</strong> Periksa daftarnya beserta alasan, lalu unduh untuk diperbaiki.</p>
+                        <p><strong>{{ count($ringkasan['galat']) }} baris tidak disimpan.</strong> Periksa daftarnya beserta alasan, lalu unduh bila perlu.</p>
                         <a href="{{ route('kompen.import.galat.pratinjau', $token) }}" class="btn btn--bahaya">Pratinjau Daftar Galat</a>
                     </div>
                 @endif

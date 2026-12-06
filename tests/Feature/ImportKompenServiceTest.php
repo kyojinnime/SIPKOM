@@ -182,4 +182,63 @@ class ImportKompenServiceTest extends TestCase
         $this->assertSame('6399990004', $r['galat'][0]['nim']);
         $this->assertSame(21, (int) $baris->fresh()->jumlah_jam);   // jam lama tidak berubah
     }
+
+    public function test_hanya_baris_terpilih_yang_disimpan(): void
+    {
+        [$periode, $admin, , $hasil] = $this->siapkan();
+
+        $r = app(ImportKompenService::class)->simpan($hasil, $periode, $admin, 'uji.pdf', 'hash1', [], [], ['0:0']);
+
+        $this->assertSame(1, $r['total']['disimpan']);
+        $this->assertSame(9, $r['total']['dilewati_pengguna']);
+        $this->assertSame(1, Mahasiswa::count());
+        $this->assertSame(1, User::where('role', 'mahasiswa')->count());
+        $this->assertSame(1, JumlahKompen::where('periode_id', $periode->id)->count());
+    }
+
+    public function test_semua_baris_dilewati_tidak_membuat_kelas(): void
+    {
+        [$periode, $admin, , $hasil] = $this->siapkan();
+
+        $r = app(ImportKompenService::class)->simpan($hasil, $periode, $admin, 'uji.pdf', 'hash1', [], [], []);
+
+        $this->assertSame(0, $r['total']['disimpan']);
+        $this->assertSame(10, $r['total']['dilewati_pengguna']);
+        $this->assertSame(0, Kelas::count());
+        $this->assertSame(['dilewati_pengguna', 'dilewati_pengguna'], array_column($r['blok'], 'status'));
+    }
+
+    public function test_baris_merah_tetap_ditolak_walau_dipilih(): void
+    {
+        [$periode, $admin, , $hasil] = $this->siapkan();
+        $hasil['blok'][0]['baris'][0]['total_sia'] = $hasil['blok'][0]['baris'][0]['a'] + 1;
+
+        $r = app(ImportKompenService::class)->simpan($hasil, $periode, $admin, 'uji.pdf', 'hash1', [], [], ['0:0', '0:1']);
+
+        $this->assertSame(1, $r['total']['disimpan']);
+        $this->assertSame(1, $r['total']['ditolak']);
+        $this->assertSame(1, Mahasiswa::count());
+    }
+
+    public function test_baris_tanpa_checkbox_di_pratinjau_tetap_disimpan(): void
+    {
+        [$periode, $admin, , $hasil] = $this->siapkan();
+
+        // Simulasikan baris 0:0 merah saat pratinjau (tidak punya checkbox),
+        // lalu menjadi valid saat simpan karena data master diperbaiki.
+        $semua = [];
+        foreach ($hasil['blok'] as $i => $b) {
+            foreach ($b['baris'] as $j => $r) {
+                $semua[] = "{$i}:{$j}";
+            }
+        }
+        $tersedia = array_values(array_diff($semua, ['0:0']));
+
+        $r = app(ImportKompenService::class)->simpan(
+            $hasil, $periode, $admin, 'uji.pdf', 'hash1', [], [], $tersedia, $tersedia
+        );
+
+        $this->assertSame(10, $r['total']['disimpan']);
+        $this->assertSame(0, $r['total']['dilewati_pengguna']);
+    }
 }
