@@ -28,6 +28,10 @@ class User extends Authenticatable
         'must_change_password', // [BARU] wajib ganti password saat login
         'telepon',              // [BARU] nomor telepon profil (boleh kosong)
         'foto',                 // [BARU] path foto profil di storage/app/public
+        'tempat_lahir',         // [BARU] data pribadi profil
+        'tanggal_lahir',        // [BARU]
+        'jenis_kelamin',        // [BARU]
+        'alamat',               // [BARU]
     ];
     /**
      * The attributes that should be hidden for serialization.
@@ -51,6 +55,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_active' => 'boolean',            // [BARU] dibaca true/false, bukan 1/0
             'must_change_password' => 'boolean', // [BARU]
+            'tanggal_lahir' => 'date',           // [BARU] Carbon/null
         ];
     }
 
