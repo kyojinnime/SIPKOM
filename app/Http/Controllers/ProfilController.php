@@ -53,8 +53,13 @@ class ProfilController extends Controller
             if (array_key_exists('email', $data)) {
                 $user->email = $data['email'];
             }
-            if (array_key_exists('telepon', $data)) {
-                $user->telepon = $data['telepon'];
+            // Field pribadi: kosong disimpan sebagai null.
+            // Nilai tempat/tanggal lahir, jenis kelamin, dan alamat sengaja tidak
+            // dimasukkan ke log (lihat $lama/$baru di bawah).
+            foreach (['telepon', 'tempat_lahir', 'tanggal_lahir', 'jenis_kelamin', 'alamat'] as $kolom) {
+                if (array_key_exists($kolom, $data)) {
+                    $user->{$kolom} = $data[$kolom] !== '' ? $data[$kolom] : null;
+                }
             }
 
             // Dosen wali dan pengawas: username selalu mengikuti email

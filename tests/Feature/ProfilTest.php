@@ -20,10 +20,14 @@ class ProfilTest extends TestCase
         $this->actingAs($dosen->user);
 
         $this->putJson(route('profil.perbarui'), [
-            'nama'    => 'Eva Baru',
-            'email'   => 'eva.baru@uji.test',
-            'telepon' => '081234567890',
-            'nip'     => '12345678',   // dikirim, tetapi harus diabaikan
+            'nama'          => 'Eva Baru',
+            'email'         => 'eva.baru@uji.test',
+            'telepon'       => '081234567890',
+            'tempat_lahir'  => 'Bengkalis',
+            'tanggal_lahir' => '1990-01-02',
+            'jenis_kelamin' => 'Perempuan',
+            'alamat'        => 'Jl. Contoh No. 1',
+            'nip'           => '12345678',   // dikirim, tetapi harus diabaikan
         ])->assertOk();
 
         $this->assertSame('Eva Baru', $dosen->user->fresh()->name);
@@ -31,6 +35,57 @@ class ProfilTest extends TestCase
         $this->assertSame('eva.baru@uji.test', $dosen->user->fresh()->username); // username ikut email
         $this->assertSame('Eva Baru', $dosen->fresh()->nama_dosen);
         $this->assertSame('11112222', $dosen->fresh()->nip);   // NIP hanya diubah admin
+
+        $user = $dosen->user->fresh();
+        $this->assertSame('Bengkalis', $user->tempat_lahir);
+        $this->assertSame('1990-01-02', $user->tanggal_lahir->format('Y-m-d'));
+        $this->assertSame('Perempuan', $user->jenis_kelamin);
+        $this->assertSame('Jl. Contoh No. 1', $user->alamat);
+    }
+
+    public function test_field_pribadi_boleh_kosong(): void
+    {
+        $dosen = $this->buatDosen('Eva Yumami', 'eva');
+        $this->actingAs($dosen->user);
+
+        $this->putJson(route('profil.perbarui'), [
+            'nama'          => 'Eva Yumami',
+            'email'         => 'eva@uji.test',
+            'tempat_lahir'  => '',
+            'tanggal_lahir' => '',
+            'jenis_kelamin' => '',
+            'alamat'        => '',
+        ])->assertOk();
+
+        $user = $dosen->user->fresh();
+        $this->assertNull($user->tempat_lahir);
+        $this->assertNull($user->tanggal_lahir);
+        $this->assertNull($user->jenis_kelamin);
+        $this->assertNull($user->alamat);
+    }
+
+    public function test_tanggal_lahir_masa_depan_ditolak(): void
+    {
+        $dosen = $this->buatDosen('Eva Yumami', 'eva');
+        $this->actingAs($dosen->user);
+
+        $this->putJson(route('profil.perbarui'), [
+            'nama'          => 'Eva Yumami',
+            'email'         => 'eva@uji.test',
+            'tanggal_lahir' => now()->addDay()->toDateString(),
+        ])->assertStatus(422)->assertJsonValidationErrors('tanggal_lahir');
+    }
+
+    public function test_jenis_kelamin_tidak_valid_ditolak(): void
+    {
+        $dosen = $this->buatDosen('Eva Yumami', 'eva');
+        $this->actingAs($dosen->user);
+
+        $this->putJson(route('profil.perbarui'), [
+            'nama'          => 'Eva Yumami',
+            'email'         => 'eva@uji.test',
+            'jenis_kelamin' => 'Lainnya',
+        ])->assertStatus(422)->assertJsonValidationErrors('jenis_kelamin');
     }
 
     public function test_email_bentrok_ditolak(): void

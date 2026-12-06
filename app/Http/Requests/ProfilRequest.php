@@ -39,6 +39,14 @@ class ProfilRequest extends FormRequest
             ];
         }
 
+        // Data pribadi hanya untuk dosen wali dan pengawas.
+        if (in_array($role, ['dosen_wali', 'pengawas'], true)) {
+            $aturan['tempat_lahir']  = ['nullable', 'string', 'max:100'];
+            $aturan['tanggal_lahir'] = ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'];
+            $aturan['jenis_kelamin'] = ['nullable', Rule::in(['Laki-laki', 'Perempuan'])];
+            $aturan['alamat']        = ['nullable', 'string', 'max:255'];
+        }
+
         return $aturan;
     }
 
@@ -52,6 +60,11 @@ class ProfilRequest extends FormRequest
             'email.max'          => 'Email maksimal 50 karakter.',
             'email.unique'       => 'Email sudah dipakai akun lain.',
             'telepon.max'        => 'Telepon maksimal 20 karakter.',
+            'tempat_lahir.max'           => 'Tempat lahir maksimal 100 karakter.',
+            'tanggal_lahir.date_format'  => 'Format tanggal lahir tidak valid.',
+            'tanggal_lahir.before_or_equal' => 'Tanggal lahir tidak boleh melewati hari ini.',
+            'jenis_kelamin.in'           => 'Jenis kelamin harus Laki-laki atau Perempuan.',
+            'alamat.max'                 => 'Alamat maksimal 255 karakter.',
         ];
     }
 }
