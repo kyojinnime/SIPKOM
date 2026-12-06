@@ -54,7 +54,7 @@
     /** Mengunci / membuka tombol Simpan. */
     function aturSimpan(sedang) {
         tombolSimpan.disabled = sedang;
-        tombolSimpan.textContent = sedang ? 'Menyimpan...' : 'Simpan';
+        tombolSimpan.textContent = sedang ? 'Menyimpan...' : 'Simpan Profil';
     }
 
     /** Simpan pesan lalu muat ulang agar nama dan avatar di header ikut terbarui. */
