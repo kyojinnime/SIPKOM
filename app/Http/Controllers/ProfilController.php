@@ -7,6 +7,7 @@ use App\Models\DosenWali;
 use App\Models\LogAktivitas;
 use App\Models\Mahasiswa;
 use App\Models\Pengawas;
+use App\Models\Ruang;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -29,7 +30,27 @@ class ProfilController extends Controller
             $profil = Mahasiswa::with('kelas.prodi')->where('user_id', $user->id)->first();
         }
 
-        return view('profil', compact('user', 'profil'));
+        // Nama lab hanya untuk pengawas: ruang aktif, utama atau kedua, unik.
+        $ruangNama = collect();
+        if ($user->role === 'pengawas' && $profil) {
+            $ruangNama = Ruang::query()
+                ->where('aktif', true)
+                ->where(function ($q) use ($profil) {
+                    $q->where('pengawas_id', $profil->id)
+                        ->orWhere('pengawas_kedua_id', $profil->id);
+                })
+                ->pluck('nama_ruang')
+                ->filter()
+                ->unique()
+                ->values();
+        }
+
+        return view('profil', [
+            'user'      => $user,
+            'profil'    => $profil,
+            'ruangNama' => $ruangNama,
+            'tab'       => request()->routeIs('profil.keamanan') ? 'keamanan' : 'data',
+        ]);
     }
 
     /** Memperbarui data diri. Satu transaksi agar user dan profil peran selalu sinkron. */

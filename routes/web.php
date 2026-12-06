@@ -27,7 +27,6 @@ use App\Http\Controllers\Kompen\JamKompenController;
 use App\Http\Controllers\Kompen\ProgresMahasiswaController;
 use App\Http\Controllers\Kompen\ResetPasswordMahasiswaController;
 use App\Http\Controllers\NotifikasiController;
-use App\Http\Controllers\Kompen\RekapSisaController;
 
 // Beranda publik; statistik, daftar lokasi, dan galeri. Pencarian jam ada di halaman Data Kompensasi.
 Route::get('/', [BerandaController::class, 'index'])->name('beranda');
@@ -88,6 +87,8 @@ Route::put('/akun/password', [AkunController::class, 'ubahPassword'])
 // ===== Profil Saya: semua peran (role: juga mengeluarkan akun yang dinonaktifkan) =====
 Route::middleware(['auth', 'role:admin,dosen_wali,pengawas,mahasiswa'])->group(function () {
     Route::get('/profil', [ProfilController::class, 'index'])->name('profil');
+    // Halaman Ganti Password: memakai form HTML biasa ke route akun.password.
+    Route::get('/profil/keamanan', [ProfilController::class, 'index'])->name('profil.keamanan');
     Route::put('/profil', [ProfilController::class, 'perbarui'])->name('profil.perbarui');
     Route::post('/profil/foto', [ProfilController::class, 'foto'])->middleware('throttle:20,1')->name('profil.foto');
     Route::delete('/profil/foto', [ProfilController::class, 'hapusFoto'])->middleware('throttle:20,1')->name('profil.foto.hapus');
@@ -114,13 +115,12 @@ Route::middleware(['auth', 'role:admin,dosen_wali,pengawas,mahasiswa'])->prefix(
 // ===== Sprint 3: area pengawas (pengawas utama dan kedua punya hak sama) =====
 // Cakupan ruang dibatasi di CakupanRuang dan policy, bukan di sini.
 Route::middleware(['auth', 'role:pengawas,admin'])->name('pengawas.')->group(function () {
-    // W2 Lokasi Kompensasi Saya: hanya pengawas, admin mengatur ruang di Data Master
-    Route::get('/lokasi-saya', [LokasiSayaController::class, 'index'])
-        ->middleware('role:pengawas')->name('lokasi');
+    // W2 Lokasi Kompensasi Saya: pengawas dan admin (operasional ruang)
+    Route::get('/lokasi-saya', [LokasiSayaController::class, 'index'])->name('lokasi');
     Route::put('/lokasi-saya/{ruang}', [LokasiSayaController::class, 'ubah'])
-        ->whereNumber('ruang')->middleware('role:pengawas')->name('lokasi.ubah');
+        ->whereNumber('ruang')->name('lokasi.ubah');
     Route::patch('/lokasi-saya/{ruang}/status', [LokasiSayaController::class, 'status'])
-        ->whereNumber('ruang')->middleware('role:pengawas')->name('lokasi.status');
+        ->whereNumber('ruang')->name('lokasi.status');
 
     // W4 Data kompensasi diawasi + pencarian mahasiswa untuk form realisasi
     Route::get('/pengawasan', [PengawasanController::class, 'index'])->name('pengawasan');
@@ -234,17 +234,11 @@ Route::middleware(['auth', 'role:dosen_wali,admin'])->prefix('data-kompen')->nam
     Route::patch('mahasiswa/{mahasiswa}/reset-password', ResetPasswordMahasiswaController::class)
         ->whereNumber('mahasiswa')->middleware('throttle:10,1')->name('reset');
 
-    // Pratinjau sebelum unduh: rekap sisa (Excel) dan laporan perwalian (PDF)
-    Route::get('rekap-sisa/pratinjau', [\App\Http\Controllers\Kompen\PratinjauUnduhanController::class, 'rekap'])
-        ->name('rekap.pratinjau');
+    // Pratinjau sebelum unduh laporan kompensasi (PDF)
     Route::get('laporan-perwalian/pratinjau', [\App\Http\Controllers\Kompen\PratinjauUnduhanController::class, 'laporan'])
         ->name('laporan.perwalian.pratinjau');
 
-    // Unduh rekap sisa kompensasi (Excel); dibatasi 10 per menit karena membuat berkas
-    Route::get('rekap-sisa', RekapSisaController::class)
-        ->middleware('throttle:10,1')->name('rekap');
-
-    // Laporan PDF seluruh mahasiswa perwalian (selesai dan belum), mengikuti filter halaman
+    // Laporan PDF kompensasi seluruh mahasiswa (selesai dan belum), mengikuti filter halaman
     Route::get('laporan-perwalian', \App\Http\Controllers\Kompen\LaporanPerwalianController::class)
         ->middleware('throttle:10,1')->name('laporan.perwalian');
 
@@ -268,6 +262,9 @@ Route::middleware(['auth', 'role:dosen_wali,admin'])->prefix('data-kompen')->nam
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
     // Dashboard admin: ringkasan periode aktif dan tindak lanjut
     Route::get('dashboard', [\App\Http\Controllers\Admin\DashboardController::class, 'index'])->name('dashboard');
+
+    // Log aktivitas: baca saja, menampilkan pelaku dan nilai lama/baru
+    Route::get('log', [\App\Http\Controllers\Admin\LogAktivitasController::class, 'index'])->name('log');
 
     // Pesan dari formulir "pesan ke admin" di halaman Tentang SIPKOM
     Route::get('pesan', [\App\Http\Controllers\Admin\PesanKonsultasiController::class, 'index'])->name('pesan.index');
@@ -304,6 +301,8 @@ Route::resource('periode', \App\Http\Controllers\Admin\PeriodeController::class)
 // [BARU] Jadikan periode aktif
 Route::patch('periode/{id}/aktifkan', [\App\Http\Controllers\Admin\PeriodeController::class, 'aktifkan'])
     ->whereNumber('id')->name('periode.aktifkan');    // [UBAH] Ruang: route destroy diganti toggle (nonaktifkan / aktifkan kembali)
+// Operasional ruang: halaman yang sama dengan pengawas, dengan URL area admin
+Route::get('ruang/operasional', [LokasiSayaController::class, 'index'])->name('ruang.operasional');
 Route::get('ruang', [\App\Http\Controllers\Admin\RuangController::class, 'index'])->name('ruang.index');
 Route::post('ruang', [\App\Http\Controllers\Admin\RuangController::class, 'store'])->name('ruang.store');
 Route::put('ruang/{id}', [\App\Http\Controllers\Admin\RuangController::class, 'update'])->whereNumber('id')->name('ruang.update');
