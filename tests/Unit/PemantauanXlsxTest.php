@@ -24,7 +24,7 @@ class PemantauanXlsxTest extends TestCase
         $this->assertSame('PEMANTAUAN KOMPENSASI MAHASISWA', $ws->getCell('A7')->getValue());
         $this->assertSame('SEMESTER GANJIL 2026', $ws->getCell('A8')->getValue());
 
-        $judul = ['NO', 'NIM', 'NAMA', 'KELAS', 'JAM WAJIB', 'TERLAKSANA', 'SISA', 'STATUS', 'PENGAJUAN AKTIF'];
+        $judul = ['NO', 'NIM', 'NAMA', 'KELAS', 'JAM KOMPENSASI', 'TERLAKSANA', 'SISA', 'STATUS', 'PENGAJUAN AKTIF'];
         foreach ($judul as $i => $teks) {
             $this->assertSame($teks, $ws->getCell(chr(65 + $i) . '12')->getValue());
         }

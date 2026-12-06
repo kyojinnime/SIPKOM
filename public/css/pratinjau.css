@@ -67,18 +67,18 @@
 
 /* ===== Kop surat ===== */
 .kop { display: flex; align-items: center; gap: 18px; }
-.kop__logo { flex: 0 0 72px; }
-.kop__logo img { width: 64px; height: auto; }
+.kop__logo { flex: 0 0 92px; }
+.kop__logo img { width: 84px; height: auto; }
 .kop__teks { flex: 1; text-align: center; line-height: 1.3; font-size: .82rem; }
 .kop__institusi { font-size: 1.05rem; font-weight: 700; }
 .kop__garis { margin: 8px 0 16px; border-top: 3px double #1d2b24; }
 
 /* ===== Judul dokumen ===== */
-.pratinjau-judul { display: flex; flex-direction: column; gap: 2px; text-align: center; font-size: .88rem; }
+.pratinjau-judul { display: flex; flex-direction: column; gap: 2px; text-align: center; font-size: .88rem; margin-bottom: 10px; }
 .pratinjau-judul strong { font-size: .95rem; }
 
 .pratinjau-keterangan {
-    margin: 10px 0 12px;
+    margin: 0 0 12px;
     text-align: center;
     font-size: .8rem;
     font-style: italic;
@@ -101,11 +101,17 @@
 .pratinjau-tabel tbody tr:nth-child(even) { background: #f7faf3; }
 .pratinjau-tabel .tengah { text-align: center; }
 
+/* Laporan kompensasi: kepala hijau web, isi tint lembut senada */
+.pratinjau-tabel--laporan th { background: #659c8b; color: #fff; }
+.pratinjau-tabel--laporan td { background: #eaf3ef; color: #111; }
+.pratinjau-tabel--laporan th,
+.pratinjau-tabel--laporan td { border-color: #b8ccc3; }
+
 @media (max-width: 720px) {
     .pratinjau-dokumen { padding: 16px 12px; }
     .kop { gap: 10px; }
-    .kop__logo { flex-basis: 48px; }
-    .kop__logo img { width: 44px; }
+    .kop__logo { flex-basis: 64px; }
+    .kop__logo img { width: 56px; }
     .kop__teks { font-size: .68rem; }
     .kop__institusi { font-size: .82rem; }
     .pratinjau-tabel { min-width: 640px; }

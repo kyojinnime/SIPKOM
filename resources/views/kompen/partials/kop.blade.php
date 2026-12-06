@@ -1,4 +1,4 @@
-{{-- Kop surat untuk pratinjau: logo kiri, lima baris teks tengah, garis ganda.
+{{-- Kop surat untuk pratinjau laporan: logo kiri, lima baris teks tengah, garis ganda.
      Variabel: $kop (array config sipkom.kop). --}}
 @php
     $logoPath = public_path((string) ($kop['logo'] ?? ''));
@@ -14,5 +14,7 @@
             <div class="{{ $i === 1 ? 'kop__institusi' : '' }}">{{ $teks }}</div>
         @endforeach
     </div>
+    {{-- Penyeimbang lebar logo agar teks kop benar-benar di tengah halaman --}}
+    <div class="kop__logo" aria-hidden="true"></div>
 </div>
 <div class="kop__garis"></div>

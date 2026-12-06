@@ -58,8 +58,8 @@
     <div class="kontainer">
         <div class="panel">
 
-            {{-- Pesan dari unduh rekap (mis. tidak ada mahasiswa dengan sisa) --}}
-            @error('rekap')
+            {{-- Pesan dari pratinjau/unduh laporan (mis. periode belum ada) --}}
+            @error('laporan')
                 <p class="galat-umum" role="alert">{{ $message }}</p>
             @enderror
 
@@ -87,35 +87,21 @@
                     {{-- Tambah kewajiban manual: untuk mahasiswa yang belum punya baris pada suatu periode --}}
                     <button type="button" class="btn btn--garis btn--tambah" data-tambah-kewajiban>
                         <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                        Tambah Kewajiban
+                        Tambah Data Kompensasi
                     </button>
 
-                    {{-- Rekap sisa jam dan laporan PDF dibuka sebagai pratinjau dulu; unduhan ada di halaman itu.
-                         Keduanya butuh satu periode, jadi nonaktif saat "Semua periode". --}}
-                    @if ($periode)
-                        <a href="{{ route('kompen.rekap.pratinjau', array_filter(['periode' => $periode->id, 'kelas' => $kelasId, 'dosen' => $dosenId])) }}"
-                           class="btn btn--garis btn--tambah">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>
-                            Rekap Sisa
-                        </a>
-                    @else
-                        <button type="button" class="btn btn--garis btn--tambah" disabled title="Pilih satu periode untuk membuka rekap">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>
-                            Rekap Sisa
-                        </button>
-                    @endif
-
-                    {{-- Laporan PDF seluruh mahasiswa perwalian (selesai dan belum), lewat pratinjau --}}
+                    {{-- Laporan kompensasi dibuka sebagai pratinjau dulu; unduhan ada di halaman itu.
+                         Butuh satu periode, jadi nonaktif saat "Semua periode". --}}
                     @if ($periode)
                         <a href="{{ route('kompen.laporan.perwalian.pratinjau', array_filter(['periode' => $periode->id, 'kelas' => $kelasId, 'dosen' => $dosenId])) }}"
                            class="btn btn--garis btn--tambah">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/></svg>
-                            Laporan PDF
+                            Laporan Kompensasi
                         </a>
                     @else
                         <button type="button" class="btn btn--garis btn--tambah" disabled title="Pilih satu periode untuk membuka laporan">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/></svg>
-                            Laporan PDF
+                            Laporan Kompensasi
                         </button>
                     @endif
 
@@ -196,7 +182,7 @@
                                 <input type="checkbox" data-pilih-semua aria-label="Pilih semua baris yang bisa dihapus di halaman ini">
                             @endif
                         </span>
-                        <span>No</span><span>Mahasiswa</span><span>Kelas</span><span>Jam wajib</span><span>Progres</span><span>Status</span><span></span>
+                        <span>No</span><span>Nama Mahasiswa</span><span>Kelas</span><span>Jam Kompensasi</span><span>Progres</span><span>Status</span><span></span>
                     </div>
 
                     <ul class="daftar daftar--kompen">
@@ -228,7 +214,7 @@
                                 </div>
 
                                 <div class="kol-jam">
-                                    <span class="lbl">Jam wajib</span>
+                                    <span class="lbl">Jam Kompensasi</span>
                                     <strong>{{ $i['jam_wajib'] }} jam</strong>
                                     @if ($i['ket'])<small>{{ $i['ket'] }}</small>@endif
                                     {{-- Mode semua periode: jam wajib adalah total beberapa periode --}}

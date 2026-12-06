@@ -12,7 +12,7 @@ use Tests\Support\SiapkanData;
 use Tests\TestCase;
 
 /**
- * Pratinjau rekap Excel dan laporan PDF: halaman tabel lebih dulu,
+ * Pratinjau laporan kompensasi (PDF): halaman tabel lebih dulu,
  * unduhan tetap tersedia dari halaman pratinjau dengan filter yang sama.
  */
 class PratinjauUnduhanTest extends TestCase
@@ -39,29 +39,18 @@ class PratinjauUnduhanTest extends TestCase
         $this->buatRealisasi(JumlahKompen::where('mahasiswa_id', $selesai->id)->firstOrFail(), 5);
     }
 
-    public function test_pratinjau_rekap_menampilkan_tabel_dan_tautan_unduh(): void
-    {
-        $res = $this->actingAs($this->admin)
-            ->get(route('kompen.rekap.pratinjau', ['periode' => $this->periode->id]));
-
-        // Nama huruf besar dari SIAKAD dirapikan menjadi kapital awal kata (sama dengan berkas Excel)
-        $res->assertOk()
-            ->assertSee('Pratinjau Rekap Sisa')
-            ->assertSee('Arsyah Khairizal')
-            ->assertDontSee('Sudah Selesai')                       // sisa 0 tidak ikut rekap
-            ->assertSee('Unduh Excel')
-            ->assertSee(route('kompen.rekap', ['periode' => $this->periode->id]), false);
-    }
-
-    public function test_pratinjau_laporan_menampilkan_semua_mahasiswa(): void
+    public function test_pratinjau_laporan_menampilkan_semua_mahasiswa_dan_dosen_wali(): void
     {
         $res = $this->actingAs($this->admin)
             ->get(route('kompen.laporan.perwalian.pratinjau', ['periode' => $this->periode->id]));
 
         $res->assertOk()
-            ->assertSee('Pratinjau Laporan Perwalian')
+            ->assertSee('Pratinjau Laporan Kompensasi')
             ->assertSee('ARSYAH KHAIRIZAL')
             ->assertSee('SUDAH SELESAI')                            // laporan memuat yang selesai
+            ->assertSee('DOSEN WALI')
+            ->assertSee('Eva Yumami')
+            ->assertDontSee('Semua Dosen Wali')                      // tanpa filter: baris keterangan tidak tampil
             ->assertSee('Unduh PDF')
             ->assertSee(route('kompen.laporan.perwalian', ['periode' => $this->periode->id]), false);
     }
@@ -73,10 +62,11 @@ class PratinjauUnduhanTest extends TestCase
         $kelasC = Kelas::where('nama_kelas', 'C')->firstOrFail();
 
         $this->actingAs($this->admin)
-            ->get(route('kompen.rekap.pratinjau', ['periode' => $this->periode->id, 'kelas' => $kelasC->id]))
+            ->get(route('kompen.laporan.perwalian.pratinjau', ['periode' => $this->periode->id, 'kelas' => $kelasC->id]))
             ->assertOk()
-            ->assertSee('Arsyah Khairizal')
-            ->assertDontSee('Andri Saputra');
+            ->assertSee('Kelas: 4C - D4 Rekayasa Perangkat Lunak')
+            ->assertSee('ARSYAH KHAIRIZAL')
+            ->assertDontSee('ANDRI SAPUTRA');
     }
 
     public function test_dosen_wali_hanya_melihat_kelasnya_di_pratinjau(): void
@@ -85,23 +75,10 @@ class PratinjauUnduhanTest extends TestCase
         $this->buatMahasiswa($kelasA, '6304230003', 'ANDRI SAPUTRA', $this->periode, 8);
 
         $this->actingAs($this->eva->user)
-            ->get(route('kompen.rekap.pratinjau', ['periode' => $this->periode->id]))
+            ->get(route('kompen.laporan.perwalian.pratinjau', ['periode' => $this->periode->id]))
             ->assertOk()
-            ->assertSee('Arsyah Khairizal')
-            ->assertDontSee('Andri Saputra');
-    }
-
-    public function test_pratinjau_rekap_tanpa_sisa_kembali_dengan_pesan(): void
-    {
-        // Semua mahasiswa selesai: rekap kosong, kembali ke Data Kompen
-        foreach (JumlahKompen::all() as $baris) {
-            $this->buatRealisasi($baris, (int) $baris->jumlah_jam);
-        }
-
-        $this->actingAs($this->admin)
-            ->get(route('kompen.rekap.pratinjau', ['periode' => $this->periode->id]))
-            ->assertRedirect()
-            ->assertSessionHasErrors('rekap');
+            ->assertSee('ARSYAH KHAIRIZAL')
+            ->assertDontSee('ANDRI SAPUTRA');
     }
 
     public function test_peran_lain_ditolak(): void
@@ -109,21 +86,25 @@ class PratinjauUnduhanTest extends TestCase
         $pengawas = $this->buatPengawas('Pengawas', 'p1');
 
         $this->actingAs($pengawas->user)
-            ->get(route('kompen.rekap.pratinjau', ['periode' => $this->periode->id]))
-            ->assertForbidden();
-
-        $this->actingAs($pengawas->user)
             ->get(route('kompen.laporan.perwalian.pratinjau', ['periode' => $this->periode->id]))
             ->assertForbidden();
     }
 
-    public function test_tombol_data_kompen_menuju_pratinjau_bukan_langsung_unduh(): void
+    public function test_tombol_data_kompen_menuju_pratinjau_laporan_dan_rekap_sudah_dihapus(): void
     {
         $res = $this->actingAs($this->admin)->get(route('kompen.index', ['periode' => $this->periode->id]));
 
         $res->assertOk()
-            ->assertSee(route('kompen.rekap.pratinjau', ['periode' => $this->periode->id]), false)
-            ->assertSee(route('kompen.laporan.perwalian.pratinjau', ['periode' => $this->periode->id]), false);
+            ->assertSee('Laporan Kompensasi')
+            ->assertSee(route('kompen.laporan.perwalian.pratinjau', ['periode' => $this->periode->id]), false)
+            ->assertDontSee('Rekap Sisa')
+            ->assertDontSee('rekap-sisa');
+    }
+
+    public function test_alamat_rekap_sisa_lama_sudah_tidak_ada(): void
+    {
+        $this->actingAs($this->admin)->get('/data-kompen/rekap-sisa')->assertNotFound();
+        $this->actingAs($this->admin)->get('/data-kompen/rekap-sisa/pratinjau')->assertNotFound();
     }
 
     public function test_pemantauan_dibuka_lewat_pratinjau_excel(): void

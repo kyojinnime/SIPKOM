@@ -13,7 +13,7 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 /**
  * Membuat berkas Excel pemantauan mahasiswa.
- * Kop dan judul mengikuti rekap sisa: kop (baris 1-6), judul (7-10),
+ * Kop dan judul mengikuti pola laporan: kop (baris 1-6), judul (7-10),
  * keterangan filter (11), judul kolom hijau (12), data (13 dst).
  * Kelas ini murni: hanya menerima data siap tulis.
  */
@@ -28,7 +28,7 @@ class PemantauanXlsx
     private const LEBAR = ['A' => 5.5, 'B' => 15, 'C' => 30, 'D' => 12, 'E' => 9, 'F' => 11, 'G' => 8, 'H' => 13, 'I' => 15];
 
     private const JUDUL_KOLOM = [
-        'NO', 'NIM', 'NAMA', 'KELAS', 'JAM WAJIB', 'TERLAKSANA', 'SISA', 'STATUS', 'PENGAJUAN AKTIF',
+        'NO', 'NIM', 'NAMA', 'KELAS', 'JAM KOMPENSASI', 'TERLAKSANA', 'SISA', 'STATUS', 'PENGAJUAN AKTIF',
     ];
 
     /**

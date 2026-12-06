@@ -46,7 +46,7 @@
                 <table class="pratinjau-tabel">
                     <thead>
                         <tr>
-                            <th>NO</th><th>NIM</th><th>NAMA</th><th>KELAS</th><th>JAM WAJIB</th>
+                            <th>NO</th><th>NIM</th><th>NAMA</th><th>KELAS</th><th>JAM KOMPENSASI</th>
                             <th>TERLAKSANA</th><th>SISA</th><th>STATUS</th><th>PENGAJUAN AKTIF</th>
                         </tr>
                     </thead>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Kompen;
 use App\Http\Controllers\Controller;
 use App\Models\DosenWali;
 use App\Models\JumlahKompen;
+use App\Models\LogAktivitas;
 use App\Models\Periode;
 use App\Services\CakupanKompen;
 use App\Services\Rekap\LaporanPerwalianData;
@@ -52,7 +53,12 @@ class LaporanPerwalianController extends Controller
 
         $hasil = $data->ambil($user, $periode, $kelasId, $dosenId);
 
-        $namaBerkas = 'laporan-kompensasi-perwalian-'
+        // Jejak audit: laporan memuat data pribadi mahasiswa
+        LogAktivitas::catat('unduh_laporan_kompensasi', null, null, [
+            'periode' => $periode->id, 'kelas' => $kelasId, 'dosen' => $dosenId, 'baris' => count($hasil['baris']),
+        ]);
+
+        $namaBerkas = 'laporan-kompensasi-'
             . Str::slug($periode->semester . ' ' . $periode->tahunMulai()
                 . ' ' . ($hasil['namaKelas'] ?? $hasil['namaDosen'] ?? 'semua'))
             . '.pdf';

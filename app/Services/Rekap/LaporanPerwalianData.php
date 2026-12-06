@@ -3,8 +3,8 @@
 namespace App\Services\Rekap;
 
 use App\Models\DosenWali;
-use App\Models\JumlahKompen;
 use App\Models\Kelas;
+use App\Models\PenugasanDosenWali;
 use App\Models\Periode;
 use App\Models\User;
 use App\Services\CakupanKompen;
@@ -13,14 +13,16 @@ use App\Services\SemesterHelper;
 
 /**
  * Menyusun data laporan kompensasi seluruh mahasiswa perwalian pada satu periode.
- * Berbeda dengan RekapSisaData, mahasiswa yang sudah selesai tetap ikut.
+ * Mahasiswa yang sudah selesai tetap ikut supaya laporan menjadi patokan lengkap.
  * Dipakai laporan PDF; cakupan tetap mengikuti CakupanKompen.
  */
 class LaporanPerwalianData
 {
     /**
-     * @return array{baris: array, keterangan: string, namaDosen: ?string, namaKelas: ?string}
-     *   baris = [['nim','nama','prodi','kelas','wajib','terlaksana','sisa','status','label'], ...]
+     * @return array{baris: array, keterangan: ?string, namaDosen: ?string, namaKelas: ?string}
+     *   baris = [['nim','nama','prodi','kelas','dosen','wajib','terlaksana','sisa','status','label'], ...]
+     *   keterangan = hanya diisi bila ada filter nyata; null berarti tidak ada baris keterangan.
+     *   wajib/terlaksana/sisa adalah TOTAL lintas periode (aturan B08), bukan hanya periode terpilih.
      */
     public function ambil(User $user, Periode $periode, ?int $kelasId, ?int $dosenId): array
     {
@@ -37,40 +39,48 @@ class LaporanPerwalianData
 
         $ids = $kandidat->pluck('id')->all();
 
-        // ===== BAGIAN 2: jam wajib periode ini, lalu total terlaksana/sisa/status =====
-        $wajibPeriode = JumlahKompen::whereIn('mahasiswa_id', $ids)
+        // ===== BAGIAN 2: nama dosen wali per kelas pada periode ini =====
+        $dosenPeta = PenugasanDosenWali::with('dosenWali')
             ->where('periode_id', $periode->id)
-            ->whereNull('dibatalkan_pada')
-            ->selectRaw('mahasiswa_id, SUM(jumlah_jam) AS jam')
-            ->groupBy('mahasiswa_id')
-            ->pluck('jam', 'mahasiswa_id');
+            ->whereIn('kelas_id', $kandidat->pluck('kelas_id')->unique())
+            ->get()
+            ->mapWithKeys(fn ($p) => [$p->kelas_id => $p->dosenWali?->nama_dosen]);
 
+        // ===== BAGIAN 3: total wajib/terlaksana/sisa lintas periode (B08) =====
         $ring = KompenHitung::ringkasanBanyak($ids, $periode->id);
 
-        // ===== BAGIAN 3: baris tampilan =====
-        $baris = $kandidat->map(function ($m) use ($wajibPeriode, $ring, $periode) {
+        // ===== BAGIAN 4: baris tampilan =====
+        $baris = $kandidat->map(function ($m) use ($ring, $dosenPeta, $periode) {
             $r = $ring[$m->id] ?? [
-                'terlaksana' => 0, 'sisa' => 0,
+                'wajib' => 0, 'terlaksana' => 0, 'sisa' => 0,
                 'status' => KompenHitung::TIDAK_ADA, 'label' => KompenHitung::label(KompenHitung::TIDAK_ADA),
             ];
+
+            $k = $m->kelas;
 
             return [
                 'nim'        => $m->nim,
                 'nama'       => $m->nama_mahasiswa,
-                'prodi'      => $m->kelas?->prodi?->nama_prodi ?? '-',
-                'kelas'      => $m->kelas
-                    ? SemesterHelper::hitungTampil((int) $m->kelas->angkatan, $periode) . $m->kelas->nama_kelas
+                'prodi'      => $k?->prodi?->nama_prodi ?? '-',
+                'kelas'      => $k
+                    ? SemesterHelper::hitungTampil((int) $k->angkatan, $periode) . $k->nama_kelas
                     : '-',
-                'wajib'      => (int) ($wajibPeriode[$m->id] ?? 0),
+                'dosen'      => $dosenPeta[$m->kelas_id] ?? '-',   // kelas tanpa dosen wali: tanda strip
+                'wajib'      => (int) $r['wajib'],
                 'terlaksana' => (int) $r['terlaksana'],
                 'sisa'       => (int) $r['sisa'],
                 'status'     => $r['status'],
                 'label'      => $r['label'],
                 'urut'       => mb_strtolower($m->nama_mahasiswa),
+                // Kunci urut (dibuang di akhir): semester angka agar 2A < 10A
+                '_semester'  => $k ? SemesterHelper::hitung((int) $k->angkatan, $periode) : 0,
+                '_huruf'     => (string) ($k?->nama_kelas ?? ''),
             ];
-        })->sortBy([['kelas', 'asc'], ['urut', 'asc']])->values();
+        })->sortBy([['_semester', 'asc'], ['_huruf', 'asc'], ['urut', 'asc']])->values();
 
-        // ===== BAGIAN 4: keterangan filter untuk kepala laporan =====
+        $baris = $baris->map(fn ($b) => array_diff_key($b, array_flip(['_semester', '_huruf'])))->values();
+
+        // ===== BAGIAN 5: keterangan filter untuk kepala laporan =====
         $namaDosen = null;
         if ($dosenId) {
             $namaDosen = DosenWali::whereKey($dosenId)->value('nama_dosen');
@@ -92,20 +102,18 @@ class LaporanPerwalianData
         ];
     }
 
-    private function keterangan(?string $namaDosen, ?string $namaKelas): string
+    private function keterangan(?string $namaDosen, ?string $namaKelas): ?string
     {
         $bagian = [];
 
         if ($namaDosen) {
             $bagian[] = 'Dosen Wali: ' . $namaDosen;
-        } else {
-            $bagian[] = 'Semua Dosen Wali';
         }
 
         if ($namaKelas) {
             $bagian[] = 'Kelas: ' . $namaKelas;
         }
 
-        return implode(' | ', $bagian);
+        return $bagian ? implode(' | ', $bagian) : null;
     }
 }
