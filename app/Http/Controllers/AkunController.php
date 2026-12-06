@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\SesiAkun;
 use Closure;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class AkunController extends Controller
@@ -14,7 +15,7 @@ class AkunController extends Controller
      * Aturan: password saat ini harus benar, password baru minimal 8 karakter, cocok dengan
      * konfirmasi, berbeda dari password saat ini, dan bukan password awal.
      */
-    public function ubahPassword(Request $request): JsonResponse
+    public function ubahPassword(Request $request): JsonResponse|RedirectResponse
     {
         $user = $request->user();
 
@@ -56,6 +57,11 @@ class AkunController extends Controller
 
         // Putus sesi perangkat lain dan cookie "ingat saya"; sesi ini tetap dipakai.
         SesiAkun::putuskan($user, $request->session()->getId());
+
+        // Form halaman (bukan fetch) kembali ke halaman asal dengan pesan sukses.
+        if (! $request->expectsJson()) {
+            return back()->with('pesan', 'Password berhasil diganti.');
+        }
 
         return response()->json(['pesan' => 'Password berhasil diganti.']);
     }

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\SiapkanData;
 use Tests\TestCase;
@@ -86,6 +87,25 @@ class ProfilTest extends TestCase
             'email'         => 'eva@uji.test',
             'jenis_kelamin' => 'Lainnya',
         ])->assertStatus(422)->assertJsonValidationErrors('jenis_kelamin');
+    }
+
+    public function test_ganti_password_lewat_halaman_berhasil(): void
+    {
+        $dosen = $this->buatDosen('Eva Yumami', 'eva');
+        $dosen->user->forceFill(['must_change_password' => true])->save();
+
+        $this->actingAs($dosen->user)
+            ->put(route('akun.password'), [
+                'password_lama'              => 'rahasia123',
+                'password_baru'              => 'passwordBaru9',
+                'password_baru_confirmation' => 'passwordBaru9',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('pesan', 'Password berhasil diganti.');
+
+        $user = $dosen->user->fresh();
+        $this->assertTrue(Hash::check('passwordBaru9', $user->password));
+        $this->assertFalse($user->must_change_password);
     }
 
     public function test_email_bentrok_ditolak(): void
