@@ -6,11 +6,8 @@
 
 /* ===== Hero: template yang sama dengan Beranda ===== */
 .hero-beranda--tentang .hero-beranda__ket { font-size: clamp(.7rem, .8vw, .88rem); }
-/* Logo sedikit lebih kecil dari Beranda agar kartu pembuat tetap lega */
-.hero-beranda--tentang .hero-beranda__logo {
-    width: clamp(150px, 14vw, 280px);
-    margin-top: clamp(10px, 1.3vw, 20px);
-}
+/* Logo besar sedikit lebih kecil agar kartu pembuat tetap lega */
+.hero-beranda--tentang .hero-beranda__logo-besar { width: clamp(150px, 14vw, 280px); }
 
 /* ===== Kredit pembuat: strip ringkas, bukan kartu mengapung di atas foto ===== */
 .tentang-kredit { padding: 26px 0 6px; }

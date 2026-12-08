@@ -141,29 +141,12 @@
 }
 .hero-beranda__teks { width: min(41%, 720px); }
 
-/* Judul dan logo Polbeng berdampingan seperti pada desain referensi */
+/* Judul/logo SIPKOM dan logo Polbeng berdampingan */
 .hero-beranda__kepala {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
     gap: clamp(12px, 1.6vw, 26px);
-}
-.hero-beranda__judul { min-width: 0; }
-.hero-beranda h1 {
-    margin: 0 0 4px;
-    font-size: clamp(2rem, 3.15vw, 3.5rem);
-    line-height: 1;
-    letter-spacing: .05em;
-    font-weight: 700;
-    color: var(--hijau-tua);
-}
-.hero-beranda h2 {
-    margin: 0;
-    font-size: clamp(.66rem, .85vw, .95rem);
-    line-height: 1.5;
-    letter-spacing: .1em;
-    font-weight: 600;
-    color: var(--hijau);
 }
 .hero-beranda__polbeng {
     flex: 0 0 auto;
@@ -178,7 +161,40 @@
     line-height: 1.75;
     color: var(--teks-redup);
 }
+/* Logo beranda: ikon + nama bertumpuk di kiri, keterangan dua baris di kanan */
 .hero-beranda__logo {
+    display: flex;
+    align-items: center;
+    gap: clamp(10px, 1.2vw, 18px);
+    margin: 0;
+}
+.hero-beranda__logo-merek {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+}
+/* Ikon PNG masih menyisakan ruang kosong di bawah, jadi ditarik sedikit ke atas */
+.hero-beranda__logo-ikon { width: clamp(46px, 3.8vw, 66px); height: auto; margin-bottom: -6px; }
+.hero-beranda__logo-nama {
+    font-size: clamp(.8rem, 1vw, 1.1rem);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: .08em;
+    color: var(--hijau-tua);
+}
+.hero-beranda__logo-ket {
+    max-width: 14em;
+    font-size: clamp(.66rem, .78vw, .88rem);
+    font-weight: 700;
+    line-height: 1.4;
+    letter-spacing: .02em;
+    text-transform: uppercase;
+    color: var(--hijau-tua);
+}
+
+/* Logo besar di bawah paragraf untuk mengisi ruang hero */
+.hero-beranda__logo-besar {
     display: block;
     width: clamp(170px, 16vw, 330px);
     height: auto;
@@ -429,7 +445,7 @@
 
 /* ===== BAGIAN: Hero Beranda di tablet dan HP ===== */
 /* Template latar penuh dipakai di desktop. Di layar kecil, susunan dibuat
-   bertumpuk: teks, logo besar, foto, lalu bar kontak. */
+   bertumpuk: teks, foto, lalu bar kontak. */
 @media (max-width: 1279px) {
     .hero-beranda {
         aspect-ratio: auto;
@@ -438,13 +454,11 @@
     .hero-beranda__isi { height: auto; padding: 28px 20px 24px; }
     .hero-beranda__teks { width: 100%; max-width: 620px; margin: 0 auto; }
     .hero-beranda__kepala { align-items: flex-start; gap: 14px; }
-    .hero-beranda h1 { font-size: clamp(2rem, 7vw, 2.7rem); }
-    .hero-beranda h2 { font-size: clamp(.66rem, 1.5vw, .82rem); letter-spacing: .08em; }
     .hero-beranda__polbeng { width: clamp(84px, 14vw, 120px); }
     .hero-beranda__ket { max-width: none; font-size: clamp(.8rem, 1.7vw, .92rem); line-height: 1.7; }
 
-    /* Logo besar tidak perlu di layar kecil: logo sudah ada di header. */
-    .hero-beranda__logo { display: none; }
+    /* Logo besar tidak perlu di layar kecil: logo sudah ada di atas dan di header. */
+    .hero-beranda__logo-besar { display: none; }
 
     .hero-beranda__foto {
         display: block;
@@ -494,8 +508,6 @@
 @media (max-width: 640px) {
     .hero-beranda__isi { padding: 22px 18px 20px; }
     .hero-beranda__kepala { gap: 10px; }
-    .hero-beranda h1 { font-size: 2rem; }
-    .hero-beranda h2 { font-size: .62rem; }
     .hero-beranda__polbeng { width: 76px; margin-top: 3px; }
     .hero-beranda__ket { margin-top: 12px; font-size: .8rem; line-height: 1.65; }
     .hero-beranda__foto { height: 200px; }

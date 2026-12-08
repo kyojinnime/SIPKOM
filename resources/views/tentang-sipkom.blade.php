@@ -16,10 +16,7 @@
     <div class="hero-beranda__isi">
         <div class="hero-beranda__teks">
             <div class="hero-beranda__kepala">
-                <div class="hero-beranda__judul">
-                    <h1>SIPKOM</h1>
-                    <h2>SISTEM PENGELOLAAN KOMPENSASI MAHASISWA</h2>
-                </div>
+                @include('partials.logo-sipkom')
                 <img src="{{ asset('images/logo-polbeng-full.png') }}" alt="Politeknik Negeri Bengkalis" class="hero-beranda__polbeng">
             </div>
 
@@ -30,7 +27,8 @@
                 kertas dengan verifikasi yang memakan waktu; kini administrasi lebih cepat, pengawasan
                 lebih mudah, dan data lebih terkoordinasi.
             </p>
-            <img src="{{ asset('images/logo-sipkom-besar.png') }}" alt="" class="hero-beranda__logo" aria-hidden="true">
+
+            <img src="{{ asset('images/logo-sipkom-besar.png') }}" alt="" class="hero-beranda__logo-besar" aria-hidden="true">
         </div>
     </div>
 
