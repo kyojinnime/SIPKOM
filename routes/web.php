@@ -44,7 +44,7 @@ Route::get('/galeri-kompensasi', [HalamanPublikController::class, 'galeri'])->na
 
 // Form Kompensasi publik: siapa pun boleh mengunduh selama mahasiswa itu selesai (permintaan klien:
 // tanpa batas unduhan untuk pemakaian wajar; lonjakan dibatasi 30/menit per IP).
-// Kunci memakai id mahasiswa, bukan NIM, agar NIM penuh tidak bocor di halaman publik.
+// Kunci memakai id mahasiswa, bukan NIM, agar alamat tidak memuat data pribadi.
 Route::get('/form-kompensasi/{mahasiswa}', [FormKompensasiController::class, 'publik'])
     ->whereNumber('mahasiswa')->middleware('throttle:30,1')->name('publik.form');
 Route::get('/form-kompensasi/{mahasiswa}/pratinjau', [\App\Http\Controllers\PratinjauController::class, 'formPublik'])

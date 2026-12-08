@@ -13,7 +13,7 @@ use Tests\TestCase;
  * Yang dijaga di sini:
  *  - tamu bisa membuka ketiga halaman;
  *  - tidak ada form atau tombol yang bisa mengubah/menghapus data;
- *  - NIM mahasiswa disamarkan (bukan NIM penuh).
+ *  - NIM mahasiswa tampil penuh sesuai permintaan klien.
  */
 class HalamanPublikTest extends TestCase
 {
@@ -32,17 +32,16 @@ class HalamanPublikTest extends TestCase
         return [$periode, $kelas, $mhs, $ruang];
     }
 
-    public function test_data_kompensasi_publik_bisa_dibuka_tamu_dan_nim_disamarkan(): void
+    public function test_data_kompensasi_publik_bisa_dibuka_tamu_dan_nim_tampil_penuh(): void
     {
-        [$periode, , $mhs] = $this->siapkan();
+        [$periode] = $this->siapkan();
 
         $res = $this->get(route('publik.data'));
 
         $res->assertOk()
             ->assertSee('Data Kompensasi')
             ->assertSee('Budi Santoso')
-            ->assertSee($mhs->nim_samar)
-            ->assertDontSee('6304240058')          // NIM penuh tidak boleh tampil
+            ->assertSee('6304240058')              // NIM penuh tampil
             ->assertSee(ucfirst($periode->semester).' '.$periode->tahun_ajaran)
             ->assertSee('css/app.css?v=', false);  // aset memakai versi filemtime
     }

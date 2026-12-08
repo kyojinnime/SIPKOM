@@ -15,8 +15,7 @@ use Illuminate\View\View;
  * Halaman publik (tanpa login): Data Kompensasi, Lokasi Kompensasi, dan Galeri Kompensasi.
  *
  * Semua halaman di sini HANYA UNTUK MELIHAT. Tidak ada form, tidak ada tombol
- * ubah/hapus/tambah, dan tidak ada jalan masuk ke data pribadi: NIM disamarkan
- * dan identitas akun tidak pernah dikirim ke view.
+ * ubah/hapus/tambah, dan identitas akun tidak pernah dikirim ke view.
  */
 class HalamanPublikController extends Controller
 {
@@ -76,7 +75,7 @@ class HalamanPublikController extends Controller
             return [
                 'id' => $m?->id,
                 'nama' => $m?->nama_mahasiswa ?? '-',
-                'nim' => $m?->nim_samar ?? '-',        // NIM selalu disamarkan untuk publik
+                'nim' => $m?->nim ?? '-',
                 'kelas' => $m?->kelas?->label ?? '-',
                 'wajib' => $wajib,
                 'terlaksana' => $terlaksana,
@@ -85,10 +84,8 @@ class HalamanPublikController extends Controller
                 'label' => KompenHitung::label($status),
                 'cari' => mb_strtolower(($m?->nama_mahasiswa ?? '').' '.($m?->nim ?? '')),
                 'kelas_id' => $m?->kelas_id,
-                // NIM penuh dipakai untuk urutan; yang ditampilkan tetap versi samar.
-                'nim_urut' => $m?->nim ?? '',
             ];
-        })->sortBy('nim_urut', SORT_NATURAL)->values();
+        })->sortBy('nim', SORT_NATURAL)->values();
 
         // Tombol unduh form bergantung pada sisa TOTAL semua periode, bukan periode aktif saja.
         // Satu query ringkasan untuk semua mahasiswa di halaman ini.
@@ -121,7 +118,7 @@ class HalamanPublikController extends Controller
         $daftar = $disaring
             ->forPage($halaman, $perHalaman)
             ->values()
-            ->map(fn ($i) => array_diff_key($i, ['cari' => 1, 'nim_urut' => 1, 'kelas_id' => 1]));
+            ->map(fn ($i) => array_diff_key($i, ['cari' => 1, 'kelas_id' => 1]));
 
         // Pesan: tidak ketemu, atau belum ada data sama sekali
         $adaPencarian = $q !== '' || $kelasId !== null;

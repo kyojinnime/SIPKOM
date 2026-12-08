@@ -95,7 +95,7 @@
                                 <li class="baris">
                                     <span class="nomor">{{ ($halaman - 1) * $perHalaman + $loop->index + 1 }}</span>
 
-                                    {{-- Identitas: nama dan NIM disamarkan, tanpa tautan ke detail --}}
+                                    {{-- Identitas: nama dan NIM, tanpa tautan ke detail --}}
                                     <div class="identitas">
                                         <span class="avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($i['nama'], 0, 1)) }}</span>
                                         <div class="identitas__teks">
