@@ -132,12 +132,14 @@ class ProfilController extends Controller
             'foto.max'      => 'Foto maksimal 2 MB.',
         ]);
 
-        // Hapus foto lama agar folder tidak menumpuk
-        if ($user->foto) {
-            Storage::disk('public')->delete($user->foto);
-        }
-
+        // Simpan foto baru dulu; foto lama hanya dihapus setelah tersimpan,
+        // supaya unggahan yang gagal tidak menghilangkan foto yang sedang dipakai.
+        $lama = $user->foto;
         $user->update(['foto' => $request->file('foto')->store('foto-profil', 'public')]);
+
+        if ($lama) {
+            Storage::disk('public')->delete($lama);
+        }
 
         LogAktivitas::catat('profil_foto', $user);
 
@@ -153,8 +155,9 @@ class ProfilController extends Controller
         $user = auth()->user();
 
         if ($user->foto) {
-            Storage::disk('public')->delete($user->foto);
+            $lama = $user->foto;
             $user->update(['foto' => null]);
+            Storage::disk('public')->delete($lama);
             LogAktivitas::catat('profil_foto_hapus', $user);
         }
 

@@ -188,35 +188,39 @@ a {
 .brand {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: clamp(10px, 1.2vw, 18px);
     text-decoration: none;
     flex-shrink: 0;
 }
 /* Ikon logo: cukup besar agar gedung dan topi masih terbaca di header */
 .brand__logo {
-    width: 62px;
-    height: 62px;
+    width: clamp(52px, 4.6vw, 66px);
+    height: auto;
     object-fit: contain;
+    /* PNG menyisakan ruang kosong di bawah ikon */
+    margin-bottom: -6px;
 }
-/* Nama sistem di atas, "SIPKOM" besar di bawahnya seperti desain baru */
-.brand__nama {
+/* Ikon dengan nama SIPKOM di bawahnya, sesuai desain referensi header */
+.brand__merek {
     display: flex;
     flex-direction: column;
-    line-height: 1.15;
+    align-items: center;
+    gap: 0;
 }
 .brand__sipkom {
-    font-size: 1.55rem;
+    font-size: clamp(0.8rem, 1vw, 1.1rem);
     font-weight: 700;
-    letter-spacing: 0.06em;
+    line-height: 1;
+    letter-spacing: 0.08em;
     color: var(--hijau-tua);
 }
-.brand__sub {
-    max-width: 185px;
-    font-size: 0.58rem;
-    font-weight: 600;
-    line-height: 1.3;
+/* Nama sistem dua baris di samping ikon */
+.brand__nama {
+    font-size: clamp(0.66rem, 0.78vw, 0.88rem);
+    font-weight: 700;
+    line-height: 1.4;
     letter-spacing: 0.02em;
-    color: var(--hijau);
+    color: var(--hijau-tua);
 }
 .nav {
     display: flex;
@@ -820,6 +824,15 @@ a {
     }
 }
 
+/* ===== BAGIAN: Layar 1281-1400px - menu mahasiswa sudah 6 item ===== */
+/* Rapatkan jarak sedikit sebelum aturan 1280px, agar header tetap satu baris
+   di laptop 1366px tanpa mengubah ukuran teks. */
+@media (max-width: 1400px) and (min-width: 1281px) {
+    .header__panel > .nav {
+        gap: 20px;
+    }
+}
+
 /* ===== BAGIAN: Layar sedang (1101-1280px) - menu dirapatkan ===== */
 /* Admin dan tamu punya menu paling banyak; jarak dirapatkan sebelum hamburger
    aktif di 1100px agar header tidak meluber di laptop 1280px. */
@@ -834,6 +847,10 @@ a {
     .nav__link--dropdown {
         font-size: 0.9rem;
         gap: 4px;
+    }
+    /* Nama akun disembunyikan agar menu admin (paling banyak) tetap muat */
+    .akun__nama {
+        display: none;
     }
 }
 
@@ -939,10 +956,9 @@ a {
         height: 44px;
     }
     .brand__sipkom {
-        font-size: 1.15rem;
+        font-size: 0.66rem;
     }
-    /* Keterangan panjang disembunyikan di HP agar header tidak meluber */
-    .brand__sub {
-        display: none;
+    .brand__nama {
+        font-size: 0.58rem;
     }
 }

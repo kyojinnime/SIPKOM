@@ -10,6 +10,7 @@ use App\Models\Periode;
 use App\Services\CakupanKompen;
 use App\Services\KompenHitung;
 use App\Services\SemesterHelper;
+use App\Services\UkuranHalaman;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -19,9 +20,6 @@ use Illuminate\View\View;
 /** Halaman Data Kompen untuk dosen wali dan admin: ringkasan, filter, daftar mahasiswa. */
 class DataKompenController extends Controller
 {
-    // Jumlah baris per halaman
-    private const PER_HALAMAN = 25;
-
     // Status yang boleh dipakai sebagai filter (status lain hanya tampil di "Semua")
     private const STATUS_FILTER = ['belum_mulai', 'berjalan', 'selesai'];
 
@@ -134,11 +132,12 @@ class DataKompenController extends Controller
         $tabel = $statusAktif === 'semua' ? $disaring : $disaring->where('status', $statusAktif)->values();
 
         // ===== BAGIAN 6: pagination manual atas koleksi =====
-        $terakhir = max(1, (int) ceil($tabel->count() / self::PER_HALAMAN));
+        $perHalaman = UkuranHalaman::dari($request->query('per_page'));
+        $terakhir = max(1, (int) ceil($tabel->count() / $perHalaman));
         $halaman = min(max(1, LengthAwarePaginator::resolveCurrentPage()), $terakhir);
         $daftar = (new LengthAwarePaginator(
-            $tabel->forPage($halaman, self::PER_HALAMAN)->values(),
-            $tabel->count(), self::PER_HALAMAN, $halaman,
+            $tabel->forPage($halaman, $perHalaman)->values(),
+            $tabel->count(), $perHalaman, $halaman,
             ['path' => $request->url()]
         ))->withQueryString();
 
@@ -187,6 +186,8 @@ class DataKompenController extends Controller
             'q' => trim((string) $request->query('q', '')),
             'kartu' => $kartu,
             'daftar' => $daftar,
+            'perHalaman' => $perHalaman,
+            'ukuranHalaman' => UkuranHalaman::PILIHAN,
             'totalPeriode' => $semua->count(),
             'hitungSemua' => $disaring->count(),
             'hitungStatus' => $hitungStatus,

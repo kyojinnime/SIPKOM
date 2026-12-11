@@ -119,6 +119,8 @@
 
         {{-- ===== Filter ===== --}}
         <form method="GET" action="{{ route('kompen.pemantauan') }}" class="panel panel--saring">
+            {{-- Ukuran halaman ikut terkirim agar filter tidak mengembalikannya ke bawaan --}}
+            <input type="hidden" name="per_page" value="{{ $perHalaman }}">
             <div class="panel__identitas panel__identitas--saring">
                 <h2>Saring data mahasiswa</h2>
                 <span class="sel-redup">Filter di bawah juga berlaku untuk unduhan Excel.</span>
@@ -179,7 +181,7 @@
                     <span>Coba pilih periode lain atau tekan <b>Reset</b> untuk menampilkan semua mahasiswa.</span>
                 </div>
             @else
-                <div class="rel-bungkus">
+                <div class="rel-bungkus" id="daftar">
                     <table class="rel rel--kartu">
                         <thead>
                             <tr>
@@ -230,6 +232,12 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Kaki daftar: jumlah yang tampil dan ukuran halaman, sama seperti Data Kompensasi --}}
+                <div class="daftar-kaki">
+                    <span class="daftar-kaki__info">Menampilkan {{ $daftar->firstItem() }}–{{ $daftar->lastItem() }} dari {{ $daftar->total() }} mahasiswa</span>
+                    @include('partials.ukuran-halaman')
                 </div>
 
                 {{ $daftar->links() }}

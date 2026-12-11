@@ -85,7 +85,7 @@
                 @if ($daftar->isEmpty())
                     <p class="kosong kosong--cari">{{ $pesan ?? 'Tidak ada mahasiswa yang cocok dengan filter ini.' }}</p>
                 @else
-                    <div class="kompen-tabel kompen-tabel--publik">
+                    <div class="kompen-tabel kompen-tabel--publik" id="daftar">
                         <div class="daftar-kepala" aria-hidden="true">
                             <span>No</span><span>Nama Mahasiswa</span><span>Kelas</span><span>Jam Kompensasi</span><span>Progres</span><span>Status</span><span>Form</span>
                         </div>
@@ -153,21 +153,9 @@
                     <div class="daftar-kaki">
                         <span class="daftar-kaki__info">Menampilkan {{ $mulai }}–{{ $akhir }} dari {{ $total }} mahasiswa</span>
 
-                        <form method="GET" action="{{ route('publik.data') }}" class="halaman__ukuran" data-form-saring>
-                            {{-- Filter yang sedang aktif tetap terpakai saat ukuran halaman diganti --}}
-                            @foreach (request()->query() as $nama => $nilai)
-                                @if ($nama !== 'page' && $nama !== 'per_page' && is_scalar($nilai))
-                                    <input type="hidden" name="{{ $nama }}" value="{{ $nilai }}">
-                                @endif
-                            @endforeach
-
-                            <label for="per-halaman">Baris per halaman</label>
-                            <select id="per-halaman" name="per_page" data-otomatis>
-                                @foreach ($ukuranHalaman as $n)
-                                    <option value="{{ $n }}" @selected($perHalaman === $n)>{{ number_format($n, 0, ',', '.') }}</option>
-                                @endforeach
-                            </select>
-                        </form>
+                        {{-- Selalu tampil, termasuk saat semua baris sudah muat di satu
+                             halaman: klien mencari kontrol ini. --}}
+                        @include('partials.ukuran-halaman')
                     </div>
 
                     {{-- Navigasi halaman: tautan biasa, tidak butuh JavaScript --}}
@@ -177,7 +165,7 @@
                             @if ($halaman <= 1)
                                 <span class="halaman__tombol halaman__tombol--mati">&lsaquo; Sebelumnya</span>
                             @else
-                                <a class="halaman__tombol" href="{{ request()->fullUrlWithQuery(['page' => $halaman - 1]) }}">&lsaquo; Sebelumnya</a>
+                                <a class="halaman__tombol" href="{{ request()->fullUrlWithQuery(['page' => $halaman - 1]) }}#daftar">&lsaquo; Sebelumnya</a>
                             @endif
 
                             <span class="halaman__info">Halaman {{ $halaman }} dari {{ $terakhir }}</span>
@@ -185,7 +173,7 @@
                             @if ($halaman >= $terakhir)
                                 <span class="halaman__tombol halaman__tombol--mati">Berikutnya &rsaquo;</span>
                             @else
-                                <a class="halaman__tombol" href="{{ request()->fullUrlWithQuery(['page' => $halaman + 1]) }}">Berikutnya &rsaquo;</a>
+                                <a class="halaman__tombol" href="{{ request()->fullUrlWithQuery(['page' => $halaman + 1]) }}#daftar">Berikutnya &rsaquo;</a>
                             @endif
                         </nav>
                     @endif

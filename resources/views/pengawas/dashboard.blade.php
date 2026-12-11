@@ -19,7 +19,7 @@
     <section class="kontainer kelola pengawas">
         <div class="kartu-dasbor">
             <article class="kartu-dasbor__item">
-                <span class="kartu-dasbor__label">Ruang dipegang</span>
+                <span class="kartu-dasbor__label">{{ $labelRuang }}</span>
                 <strong class="kartu-dasbor__angka">{{ $ruangDipegang }}</strong>
                 <a href="{{ $urlLokasi }}" class="kartu-dasbor__tautan">{{ $labelLokasi }}</a>
             </article>
@@ -27,18 +27,27 @@
             <article class="kartu-dasbor__item">
                 <span class="kartu-dasbor__label">Ruang sedang dibuka</span>
                 <strong class="kartu-dasbor__angka">{{ $ruangDibuka }}</strong>
+                @if ($ruangPenuh > 0)
+                    <span class="kartu-dasbor__label">{{ $ruangPenuh }} penuh</span>
+                @endif
                 <a href="{{ $urlLokasi }}" class="kartu-dasbor__tautan">{{ $labelLokasi }}</a>
             </article>
 
             <article class="kartu-dasbor__item">
                 <span class="kartu-dasbor__label">Mahasiswa berjalan</span>
                 <strong class="kartu-dasbor__angka">{{ $mahasiswaBerjalan }}</strong>
+                <span class="kartu-dasbor__label">
+                    {{ $statusRingkas['belum_mulai'] }} belum mulai ·
+                    {{ $statusRingkas['berjalan'] }} berjalan ·
+                    {{ $statusRingkas['selesai'] }} selesai
+                </span>
                 <a href="{{ route('pengawas.pengawasan') }}" class="kartu-dasbor__tautan">Lihat data diawasi</a>
             </article>
 
             <article class="kartu-dasbor__item">
                 <span class="kartu-dasbor__label">Jam dikreditkan {{ $bulan }}</span>
                 <strong class="kartu-dasbor__angka">{{ $jamBulanIni }}</strong>
+                <span class="kartu-dasbor__label">Total sisa {{ $totalSisa }} jam</span>
                 {{-- Tombol laporan disembunyikan sementara; halaman tetap ada. --}}
                 {{-- <a href="{{ route('pengawas.laporan') }}" class="kartu-dasbor__tautan">Buka laporan</a> --}}
             </article>
@@ -83,5 +92,35 @@
                 </div>
             @endif
         </div>
+
+        @if ($pengajuanMenungguTerbaru->isNotEmpty())
+            <div class="panel panel--jarak">
+                <div class="panel__kepala">
+                    <h2>Pengajuan menunggu</h2>
+                    <a href="{{ route('pengawas.pengajuan') }}" class="btn btn--garis btn--kecil">Lihat semua</a>
+                </div>
+
+                <div class="rel-bungkus">
+                    <table class="rel">
+                        <thead>
+                            <tr>
+                                <th>Mahasiswa</th>
+                                <th>Ruang</th>
+                                <th>Batas</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($pengajuanMenungguTerbaru as $p)
+                                <tr>
+                                    <td data-label="Mahasiswa">{{ $p->mahasiswa?->nama_mahasiswa ?? '-' }}</td>
+                                    <td data-label="Ruang">{{ $p->ruang?->nama_ruang ?? '-' }}</td>
+                                    <td data-label="Batas">{{ $p->batas_waktu?->locale('id')->translatedFormat('j M Y') ?? '-' }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        @endif
     </section>
 @endsection

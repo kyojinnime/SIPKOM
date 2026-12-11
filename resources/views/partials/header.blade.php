@@ -17,6 +17,20 @@
         ? \App\Models\PesanKonsultasi::where('sudah_dibaca', false)->count()
         : 0;
 
+    // Halaman umum yang sama untuk semua peran yang login. Hanya untuk melihat;
+    // aksi tulis tetap dijaga middleware role di routes/web.php.
+    // Dikelompokkan agar header tidak meluber di layar 1101-1280 px.
+    $menuInformasi = [
+        ['nama' => 'Lokasi Kompensasi', 'url' => route('publik.lokasi'), 'pola' => 'publik.lokasi'],
+        ['nama' => 'Galeri Kompensasi', 'url' => route('publik.galeri'), 'pola' => 'publik.galeri'],
+        ['nama' => 'Tentang Sipkom', 'url' => route('tentang'), 'pola' => 'tentang'],
+    ];
+    $grupInformasi = [
+        'nama' => 'Informasi',
+        'pola' => ['publik.lokasi', 'publik.galeri', 'tentang'],
+        'anak' => $menuInformasi,
+    ];
+
     if ($peran === null) {
         // Tamu: halaman publik. Semua hanya untuk melihat; aksi tetap butuh login.
         $menu = [
@@ -30,25 +44,31 @@
         $menu = [
             ['nama' => 'Beranda', 'url' => route('beranda'), 'pola' => 'beranda'],
             ['nama' => 'Kompensasi Saya', 'url' => route('kompen-saya'), 'pola' => 'kompen-saya'],
+            // Menu umum: hanya melihat, sama seperti peran lain.
+            ['nama' => 'Data Kompensasi', 'url' => route('publik.data'), 'pola' => 'publik.data'],
+            $grupInformasi,
             ['nama' => 'Ajukan Kompensasi', 'url' => route('mahasiswa.lokasi'), 'pola' => 'mahasiswa.lokasi*'],
             ['nama' => 'Laporan', 'url' => route('mahasiswa.laporan'), 'pola' => 'mahasiswa.laporan*'],
         ];
     } elseif ($peran === 'dosen_wali') {
         $menu = [
             ['nama' => 'Beranda', 'url' => route('beranda'), 'pola' => 'beranda'],
-            ['nama' => 'Pemantauan', 'url' => route('kompen.pemantauan'), 'pola' => 'kompen.pemantauan'],
+            $grupInformasi,
             ['nama' => 'Data Kompensasi', 'url' => route('kompen.index'), 'pola' => 'kompen.*', 'kecuali' => 'kompen.pemantauan'],
+            ['nama' => 'Pemantauan', 'url' => route('kompen.pemantauan'), 'pola' => 'kompen.pemantauan'],
         ];
     } elseif ($peran === 'pengawas') {
         $menu = [
             ['nama' => 'Beranda', 'url' => route('beranda'), 'pola' => 'beranda'],
             ['nama' => 'Dashboard', 'url' => route('pengawas.dashboard'), 'pola' => 'pengawas.dashboard'],
+            ['nama' => 'Data Kompensasi', 'url' => route('publik.data'), 'pola' => 'publik.data'],
+            $grupInformasi,
             ['nama' => 'Ruang Saya', 'url' => route('pengawas.lokasi'), 'pola' => 'pengawas.lokasi*'],
             [
                 'nama' => 'Pengawasan',
                 'pola' => ['pengawas.pengawasan*', 'pengawas.pengajuan*'],
                 'anak' => [
-                    
+
                     ['nama' => 'Pengajuan Masuk', 'url' => route('pengawas.pengajuan'), 'pola' => 'pengawas.pengajuan*'],
                     ['nama' => 'Data Diawasi', 'url' => route('pengawas.pengawasan'), 'pola' => 'pengawas.pengawasan*'],
                 ],
@@ -109,11 +129,11 @@
     <div class="header__isi kontainer">
         {{-- Logo dan nama sistem --}}
         <a href="{{ route('beranda') }}" class="brand">
-            <img src="{{ asset('images/logo-sipkom-ikon.png') }}" alt="Logo SIPKOM" class="brand__logo">
-            <span class="brand__nama">
-                <span class="brand__sub">SISTEM PENGELOLAAN KOMPENSASI MAHASISWA</span>
+            <span class="brand__merek">
+                <img src="{{ asset('images/logo-sipkom-ikon.png') }}" alt="" class="brand__logo">
                 <span class="brand__sipkom">SIPKOM</span>
             </span>
+            <span class="brand__nama">SISTEM PENGELOLAAN<br>KOMPENSASI MAHASISWA</span>
         </a>
 
         {{-- Tombol hamburger: hanya tampil di layar kecil --}}
@@ -196,7 +216,7 @@
                     <div class="akun" data-akun>
                         <button type="button" class="akun__tombol" data-akun-tombol
                                 aria-haspopup="true" aria-expanded="false">
-                            <span class="akun__inisial" aria-hidden="true">
+                            <span class="akun__inisial" aria-hidden="true" data-akun-avatar data-kelas-foto="akun__foto">
                                 @if (auth()->user()->url_foto)
                                     <img src="{{ auth()->user()->url_foto }}" alt="" class="akun__foto">
                                 @else
@@ -208,12 +228,12 @@
                                 <span class="akun__titik" data-sandi-pengingat title="Password awal belum diganti"></span>
                             @endif
 
-                            <span class="akun__nama">{{ explode(' ', auth()->user()->name)[0] }}</span>
+                            <span class="akun__nama" data-akun-nama>{{ explode(' ', auth()->user()->name)[0] }}</span>
                         </button>
 
                         <div class="akun__menu" data-akun-menu hidden>
                             <div class="akun__info">
-                                <strong>{{ auth()->user()->name }}</strong>
+                                <strong data-akun-nama-lengkap>{{ auth()->user()->name }}</strong>
                                 <small>{{ $labelRole[auth()->user()->role] ?? auth()->user()->role }}</small>
                             </div>
 

@@ -6,10 +6,79 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\SiapkanData;
 use Tests\TestCase;
 
-/** NIP hanya diisi admin lewat Kelola Akun. */
+/** NIP/NIK wajib diisi admin lewat Kelola Akun. */
 class KelolaAkunTest extends TestCase
 {
     use RefreshDatabase, SiapkanData;
+
+    public function test_nip_wajib_saat_menambah_dosen(): void
+    {
+        $admin = $this->buatAkun('admin', 'admin_uji');
+        $this->actingAs($admin);
+
+        $this->postJson(route('admin.akun.simpan', 'dosen'), [
+            'nama'  => 'Dosen Baru',
+            'email' => 'dosen.baru@uji.test',
+        ])->assertStatus(422)->assertJsonValidationErrors('nip');
+
+        $this->assertDatabaseMissing('dosen_wali', ['nama_dosen' => 'Dosen Baru']);
+    }
+
+    public function test_nip_wajib_saat_menambah_pengawas(): void
+    {
+        $admin = $this->buatAkun('admin', 'admin_uji');
+        $this->actingAs($admin);
+
+        $this->postJson(route('admin.akun.simpan', 'pengawas'), [
+            'nama'  => 'Pengawas Baru',
+            'email' => 'pengawas.baru@uji.test',
+            'nip'   => '',
+        ])->assertStatus(422)->assertJsonValidationErrors('nip');
+
+        $this->assertDatabaseMissing('pengawas', ['nama_pengawas' => 'Pengawas Baru']);
+    }
+
+    public function test_nip_wajib_saat_mengubah_akun(): void
+    {
+        $admin = $this->buatAkun('admin', 'admin_uji');
+        $dosen = $this->buatDosen('Dosen Lama', 'dosen_lama');
+        $dosen->update(['nip' => '12345678']);
+        $this->actingAs($admin);
+
+        $this->putJson(route('admin.akun.ubah', ['tipe' => 'dosen', 'id' => $dosen->id]), [
+            'nama'  => 'Dosen Lama',
+            'email' => 'dosen_lama@uji.test',
+            'nip'   => '',
+        ])->assertStatus(422)->assertJsonValidationErrors('nip');
+
+        $this->assertSame('12345678', $dosen->fresh()->nip);
+    }
+
+    public function test_nip_tidak_boleh_sama_dengan_username_akun_lain(): void
+    {
+        // Username (mis. NIM) diperiksa lebih dulu saat login, jadi NIP tidak boleh bentrok.
+        $admin = $this->buatAkun('admin', 'admin_uji');
+        $this->buatAkun('mahasiswa', '12345678');
+        $this->actingAs($admin);
+
+        $this->postJson(route('admin.akun.simpan', 'dosen'), [
+            'nama'  => 'Dosen Baru',
+            'email' => 'dosen.baru@uji.test',
+            'nip'   => '12345678',
+        ])->assertStatus(422)->assertJsonValidationErrors('nip');
+    }
+
+    public function test_form_akun_menyebut_nip_nik_wajib(): void
+    {
+        $admin = $this->buatAkun('admin', 'admin_uji');
+        $this->buatDosen('Dosen Tanpa Nip', 'dosen_tanpa_nip');
+
+        $this->actingAs($admin)->get(route('admin.akun'))
+            ->assertOk()
+            ->assertSee('NIP/NIK')
+            ->assertSee('Wajib diisi.')
+            ->assertSee('NIP/NIK belum diisi');
+    }
 
     public function test_admin_menambah_dosen_dengan_nip(): void
     {

@@ -8,6 +8,7 @@ use App\Models\Periode;
 use App\Models\Ruang;
 use App\Services\GaleriKompen;
 use App\Services\KompenHitung;
+use App\Services\UkuranHalaman;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -19,17 +20,10 @@ use Illuminate\View\View;
  */
 class HalamanPublikController extends Controller
 {
-    private const PER_HALAMAN = 20;
-
-    /** Pilihan jumlah baris per halaman yang boleh dipakai lewat alamat. */
-    private const UKURAN_HALAMAN = [20, 50, 100, 200, 500, 1000];
-
     /** Data Kompensasi publik: ringkasan dan daftar mahasiswa berkompensasi periode aktif. */
     public function data(Request $request): View
     {
-        $ukuran = $request->query('per_page');
-        $ukuran = is_scalar($ukuran) ? (int) $ukuran : 0;
-        $perHalaman = in_array($ukuran, self::UKURAN_HALAMAN, true) ? $ukuran : self::PER_HALAMAN;
+        $perHalaman = UkuranHalaman::dari($request->query('per_page'));
 
         $periode = Periode::yangAktif();
 
@@ -136,7 +130,7 @@ class HalamanPublikController extends Controller
             'total' => $total,
             'halaman' => $halaman,
             'perHalaman' => $perHalaman,
-            'ukuranHalaman' => self::UKURAN_HALAMAN,
+            'ukuranHalaman' => UkuranHalaman::PILIHAN,
             'daftarKelas' => $daftarKelas,
             'kelasId' => $kelasId,
             'q' => $q,

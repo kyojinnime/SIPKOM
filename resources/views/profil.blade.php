@@ -3,7 +3,6 @@
 @section('judul', 'Profil Saya')
 
 @push('css')
-    <link rel="stylesheet" href="{{ aset('css/kelola-akun.css') }}">
     <link rel="stylesheet" href="{{ aset('css/profil.css') }}">
 @endpush
 
@@ -44,7 +43,7 @@
             {{-- Ringkasan identitas dan menu --}}
             <aside class="profil-ringkas">
                 <div class="profil-identitas">
-                    <div class="profil-identitas__foto">
+                    <div class="profil-identitas__foto" data-profil-avatar data-kelas-foto="profil-identitas__gambar">
                         @if ($user->url_foto)
                             <img src="{{ $user->url_foto }}" alt="Foto profil" class="profil-identitas__gambar">
                         @else
@@ -60,7 +59,7 @@
                         </label>
                     </div>
 
-                    <h2 class="profil-identitas__nama">{{ $user->name }}</h2>
+                    <h2 class="profil-identitas__nama" data-profil-nama>{{ $user->name }}</h2>
                     <span class="profil-identitas__badge">{{ $labelPeran }}</span>
 
                     @if ($user->role === 'pengawas' && $ruangNama->isNotEmpty())
@@ -73,10 +72,10 @@
                     <p class="profil-identitas__petunjuk">JPG atau PNG, maksimal 2 MB.</p>
                     <span class="galat" role="alert" data-foto-galat></span>
 
-                    @if ($user->foto)
-                        <button type="button" class="profil-identitas__hapus"
-                                data-url="{{ route('profil.foto.hapus') }}" data-hapus-foto>Hapus foto</button>
-                    @endif
+                    {{-- Disembunyikan sampai foto pertama diunggah (JS menampilkannya). --}}
+                    <button type="button" class="profil-identitas__hapus"
+                            data-url="{{ route('profil.foto.hapus') }}" data-hapus-foto
+                            @unless ($user->foto) hidden @endunless>Hapus foto</button>
                 </div>
 
                 <nav class="profil-menu" aria-label="Menu profil">

@@ -12,17 +12,14 @@
     var tombolHapusFoto = document.querySelector('[data-hapus-foto]');
     var galatFoto = document.querySelector('[data-foto-galat]');
     var csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+    var inputEmail = document.getElementById('email');
+    var fieldSandiEmail = document.getElementById('field-sandi-email');
+    var inputSandiEmail = document.getElementById('password_lama');
+    var emailAwal = inputEmail ? inputEmail.value : '';
 
     /** Menampilkan pesan lewat toast milik app.js. */
     function toast(pesan) {
         if (window.SIPKOM && window.SIPKOM.toast) { window.SIPKOM.toast(pesan, 3500); }
-    }
-
-    // Toast yang disimpan sebelum reload (agar header ikut terbarui)
-    var pesanTersimpan = sessionStorage.getItem('sipkom.profil.toast');
-    if (pesanTersimpan) {
-        sessionStorage.removeItem('sipkom.profil.toast');
-        toast(pesanTersimpan);
     }
 
     /** Mengosongkan semua pesan galat. */
@@ -58,10 +55,78 @@
         tombolSimpan.textContent = sedang ? 'Menyimpan...' : 'Simpan Profil';
     }
 
-    /** Simpan pesan lalu muat ulang agar nama dan avatar di header ikut terbarui. */
-    function sukses(pesan) {
-        sessionStorage.setItem('sipkom.profil.toast', pesan);
-        window.location.reload();
+    function namaTampil() {
+        var el = document.querySelector('[data-profil-nama]');
+        return el ? el.textContent.trim() : '';
+    }
+
+    function inisial(nama) {
+        var huruf = Array.from((nama || '').trim());
+        return huruf.length ? huruf[0].toUpperCase() : '';
+    }
+
+    /** Mengganti isi avatar (foto atau inisial) tanpa memuat ulang halaman. */
+    function gantiAvatar(wadah, url, nama) {
+        wadah.textContent = '';
+        if (url) {
+            var img = document.createElement('img');
+            img.src = url;
+            img.alt = wadah.hasAttribute('data-akun-avatar') ? '' : 'Foto profil';
+            img.className = wadah.getAttribute('data-kelas-foto') || '';
+            wadah.appendChild(img);
+        } else {
+            wadah.textContent = inisial(nama);
+        }
+    }
+
+    function perbaruiNama(nama) {
+        var namaProfil = document.querySelector('[data-profil-nama]');
+        if (namaProfil) { namaProfil.textContent = nama; }
+
+        var namaHeader = document.querySelector('[data-akun-nama]');
+        if (namaHeader) { namaHeader.textContent = nama.trim().split(/\s+/)[0]; }
+
+        var namaLengkap = document.querySelector('[data-akun-nama-lengkap]');
+        if (namaLengkap) { namaLengkap.textContent = nama; }
+
+        // Inisial ikut berubah, kecuali avatar sedang memakai foto.
+        if (!document.querySelector('[data-profil-avatar] img')) {
+            document.querySelectorAll('[data-profil-avatar], [data-akun-avatar]').forEach(function (wadah) {
+                gantiAvatar(wadah, null, nama);
+            });
+        }
+    }
+
+    function perbaruiFoto(url) {
+        document.querySelectorAll('[data-profil-avatar], [data-akun-avatar]').forEach(function (wadah) {
+            gantiAvatar(wadah, url, namaTampil());
+        });
+        if (tombolHapusFoto) { tombolHapusFoto.hidden = !url; }
+    }
+
+    /** Menampilkan hasil tanpa reload: nama, avatar, dan tombol hapus foto ikut berubah. */
+    function sukses(pesan, opsi) {
+        opsi = opsi || {};
+        if (opsi.nama) { perbaruiNama(opsi.nama); }
+        if (Object.prototype.hasOwnProperty.call(opsi, 'url')) { perbaruiFoto(opsi.url); }
+        // Email yang baru tersimpan menjadi acuan: kolom password kembali disembunyikan.
+        if (inputEmail) {
+            emailAwal = inputEmail.value;
+            aturSandiEmail();
+        }
+        toast(pesan);
+    }
+
+    /** Kolom password hanya muncul bila email diubah (email = jalur reset password). */
+    function aturSandiEmail() {
+        if (!inputEmail || !fieldSandiEmail) { return; }
+        var berubah = inputEmail.value.trim().toLowerCase() !== emailAwal.trim().toLowerCase();
+        fieldSandiEmail.hidden = !berubah;
+        if (!berubah && inputSandiEmail) { inputSandiEmail.value = ''; }
+    }
+    if (inputEmail) {
+        inputEmail.addEventListener('input', aturSandiEmail);
+        aturSandiEmail();
     }
 
     // ===== Simpan data diri =====
@@ -88,7 +153,7 @@
             if (res.status === 401 || res.status === 419) { galatUmumTampil('Sesi habis. Muat ulang halaman lalu coba lagi.'); return; }
             if (!res.ok) { galatUmumTampil(json.message || 'Terjadi kesalahan. Coba lagi.'); return; }
 
-            sukses(json.pesan || 'Profil diperbarui.');
+            sukses(json.pesan || 'Profil diperbarui.', { nama: json.nama });
         } catch (err) {
             galatUmumTampil('Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.');
         } finally {
@@ -105,6 +170,7 @@
             // lagi ketika unggahan sebelumnya ditolak.
             var berkas = inputFoto.files[0];
             inputFoto.value = '';
+            inputFoto.disabled = true;
             if (galatFoto) { galatFoto.textContent = ''; }
 
             var data = new FormData();
@@ -126,9 +192,11 @@
                 if (res.status === 401 || res.status === 419) { if (galatFoto) galatFoto.textContent = 'Sesi habis. Muat ulang halaman lalu coba lagi.'; return; }
                 if (!res.ok) { if (galatFoto) galatFoto.textContent = json.message || 'Gagal mengunggah foto.'; return; }
 
-                sukses(json.pesan || 'Foto diperbarui.');
+                sukses(json.pesan || 'Foto diperbarui.', { url: json.url });
             } catch (err) {
                 if (galatFoto) { galatFoto.textContent = 'Tidak dapat terhubung ke server.'; }
+            } finally {
+                inputFoto.disabled = false;
             }
         });
     }
@@ -159,7 +227,7 @@
                     return;
                 }
 
-                sukses(json.pesan || 'Foto profil dihapus.');
+                sukses(json.pesan || 'Foto profil dihapus.', { url: null });
             } catch (err) {
                 if (galatFoto) { galatFoto.textContent = 'Tidak dapat terhubung ke server.'; }
             } finally {

@@ -95,6 +95,16 @@
                     <span class="galat" role="alert" data-galat="email"></span>
                 </div>
 
+                {{-- Email adalah jalur reset password; konfirmasi password hanya
+                     diminta bila email diubah (JS menampilkan kolom ini). --}}
+                <div class="field field--penuh" id="field-sandi-email" hidden>
+                    <label for="password_lama">Password Saat Ini</label>
+                    <input type="password" id="password_lama" name="password_lama" maxlength="100"
+                           autocomplete="current-password" placeholder="Wajib diisi bila email diubah">
+                    <small>Isi password akunmu untuk mengonfirmasi perubahan email.</small>
+                    <span class="galat" role="alert" data-galat="password_lama"></span>
+                </div>
+
                 @if (in_array($user->role, ['dosen_wali', 'pengawas'], true))
                     <div class="field field--penuh">
                         <label for="alamat">Alamat Lengkap</label>

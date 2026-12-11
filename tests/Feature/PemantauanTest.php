@@ -195,4 +195,19 @@ class PemantauanTest extends TestCase
         $res->assertOk()->assertDownload('pemantauan-kompensasi-genap-2025.xlsx');
         $this->assertStringStartsWith('PK', $res->streamedContent());
     }
+
+    public function test_pemantauan_menawarkan_ukuran_halaman_yang_sama(): void
+    {
+        $periode = $this->buatPeriode();
+        $dosen = $this->buatDosen('Dosen', 'dosen_a');
+        $kelas = $this->buatKelas($periode, $dosen);
+        $this->buatMahasiswa($kelas, '6304240001', 'Mahasiswa Satu', $periode, 8, true);
+
+        $this->actingAs($dosen->user)
+            ->get(route('kompen.pemantauan', ['per_page' => 50]))
+            ->assertOk()
+            ->assertSee('Baris per halaman')
+            ->assertSee('name="per_page" value="50"', false)
+            ->assertViewHas('perHalaman', 50);
+    }
 }

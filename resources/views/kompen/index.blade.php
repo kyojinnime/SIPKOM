@@ -116,6 +116,8 @@
             <form method="GET" action="{{ route('kompen.index') }}" class="saring" data-form-saring>
                 {{-- Status ikut terkirim agar tidak hilang saat filter lain diganti --}}
                 @if ($statusAktif !== 'semua')<input type="hidden" name="status" value="{{ $statusAktif }}">@endif
+                {{-- Ukuran halaman juga, agar mengganti filter tidak mengembalikannya ke bawaan --}}
+                <input type="hidden" name="per_page" value="{{ $perHalaman }}">
 
                 <label class="pilih">
                     <span class="sr-only">Periode</span>
@@ -174,7 +176,7 @@
                 {{-- Ada data, tetapi tersaring habis --}}
                 <p class="kosong kosong--cari">Tidak ada mahasiswa yang cocok dengan filter ini.</p>
             @else
-                <div class="kompen-tabel">
+                <div class="kompen-tabel" id="daftar">
                     {{-- Judul kolom (hanya di layar lebar) --}}
                     <div class="daftar-kepala">
                         <span class="kol-pilih">
@@ -261,19 +263,25 @@
                     </ul>
                 </div>
 
+                {{-- Kaki daftar: jumlah yang tampil dan ukuran halaman, sama seperti halaman publik --}}
+                <div class="daftar-kaki">
+                    <span class="daftar-kaki__info">Menampilkan {{ $daftar->firstItem() }}–{{ $daftar->lastItem() }} dari {{ $daftar->total() }} mahasiswa</span>
+                    @include('partials.ukuran-halaman')
+                </div>
+
                 {{-- Navigasi halaman, hanya bila lebih dari satu halaman --}}
                 @if ($daftar->hasPages())
                     <nav class="halaman" aria-label="Halaman daftar">
                         @if ($daftar->onFirstPage())
                             <span class="halaman__tombol halaman__tombol--mati">&lsaquo; Sebelumnya</span>
                         @else
-                            <a class="halaman__tombol" href="{{ $daftar->previousPageUrl() }}">&lsaquo; Sebelumnya</a>
+                            <a class="halaman__tombol" href="{{ $daftar->previousPageUrl() }}#daftar">&lsaquo; Sebelumnya</a>
                         @endif
 
                         <span class="halaman__info">Halaman {{ $daftar->currentPage() }} dari {{ $daftar->lastPage() }}</span>
 
                         @if ($daftar->hasMorePages())
-                            <a class="halaman__tombol" href="{{ $daftar->nextPageUrl() }}">Berikutnya &rsaquo;</a>
+                            <a class="halaman__tombol" href="{{ $daftar->nextPageUrl() }}#daftar">Berikutnya &rsaquo;</a>
                         @else
                             <span class="halaman__tombol halaman__tombol--mati">Berikutnya &rsaquo;</span>
                         @endif

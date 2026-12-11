@@ -13,7 +13,10 @@
     <div class="hero-beranda__isi">
         <div class="hero-beranda__teks">
             <div class="hero-beranda__kepala">
-                @include('partials.logo-sipkom')
+                <div class="hero-beranda__judul">
+                    <h1>SIPKOM</h1>
+                    <h2>SISTEM PENGELOLAAN KOMPENSASI MAHASISWA</h2>
+                </div>
                 <img src="{{ asset('images/logo-polbeng-full.png') }}" alt="Politeknik Negeri Bengkalis" class="hero-beranda__polbeng">
             </div>
 

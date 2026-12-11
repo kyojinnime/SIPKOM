@@ -141,18 +141,36 @@
 }
 .hero-beranda__teks { width: min(41%, 720px); }
 
-/* Judul/logo SIPKOM dan logo Polbeng berdampingan */
+/* Judul dan logo Polbeng berdampingan seperti pada desain referensi */
 .hero-beranda__kepala {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
     gap: clamp(12px, 1.6vw, 26px);
 }
+.hero-beranda__judul { min-width: 0; }
+.hero-beranda h1 {
+    margin: 0 0 4px;
+    font-size: clamp(2rem, 3.15vw, 3.5rem);
+    line-height: 1;
+    letter-spacing: .05em;
+    font-weight: 700;
+    color: var(--hijau-tua);
+}
+.hero-beranda h2 {
+    margin: 0;
+    font-size: clamp(.66rem, .85vw, .95rem);
+    line-height: 1.5;
+    letter-spacing: .1em;
+    font-weight: 600;
+    color: var(--hijau);
+}
 .hero-beranda__polbeng {
     flex: 0 0 auto;
-    width: clamp(96px, 8vw, 150px);
+    width: clamp(88px, 7vw, 132px);
     height: auto;
-    margin-top: 0;
+    /* Digeser sedikit ke atas agar tidak sejajar dengan judul SIPKOM */
+    margin-top: clamp(-12px, -0.55vw, -5px);
 }
 .hero-beranda__ket {
     max-width: 36vw;
@@ -160,37 +178,6 @@
     font-size: clamp(.72rem, .82vw, .9rem);
     line-height: 1.75;
     color: var(--teks-redup);
-}
-/* Logo beranda: ikon + nama bertumpuk di kiri, keterangan dua baris di kanan */
-.hero-beranda__logo {
-    display: flex;
-    align-items: center;
-    gap: clamp(10px, 1.2vw, 18px);
-    margin: 0;
-}
-.hero-beranda__logo-merek {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-}
-/* Ikon PNG masih menyisakan ruang kosong di bawah, jadi ditarik sedikit ke atas */
-.hero-beranda__logo-ikon { width: clamp(46px, 3.8vw, 66px); height: auto; margin-bottom: -6px; }
-.hero-beranda__logo-nama {
-    font-size: clamp(.8rem, 1vw, 1.1rem);
-    font-weight: 700;
-    line-height: 1;
-    letter-spacing: .08em;
-    color: var(--hijau-tua);
-}
-.hero-beranda__logo-ket {
-    max-width: 14em;
-    font-size: clamp(.66rem, .78vw, .88rem);
-    font-weight: 700;
-    line-height: 1.4;
-    letter-spacing: .02em;
-    text-transform: uppercase;
-    color: var(--hijau-tua);
 }
 
 /* Logo besar di bawah paragraf untuk mengisi ruang hero */
@@ -454,7 +441,9 @@
     .hero-beranda__isi { height: auto; padding: 28px 20px 24px; }
     .hero-beranda__teks { width: 100%; max-width: 620px; margin: 0 auto; }
     .hero-beranda__kepala { align-items: flex-start; gap: 14px; }
-    .hero-beranda__polbeng { width: clamp(84px, 14vw, 120px); }
+    .hero-beranda h1 { font-size: clamp(2rem, 7vw, 2.7rem); }
+    .hero-beranda h2 { font-size: clamp(.66rem, 1.5vw, .82rem); letter-spacing: .08em; }
+    .hero-beranda__polbeng { width: clamp(80px, 12vw, 108px); }
     .hero-beranda__ket { max-width: none; font-size: clamp(.8rem, 1.7vw, .92rem); line-height: 1.7; }
 
     /* Logo besar tidak perlu di layar kecil: logo sudah ada di atas dan di header. */
@@ -508,7 +497,9 @@
 @media (max-width: 640px) {
     .hero-beranda__isi { padding: 22px 18px 20px; }
     .hero-beranda__kepala { gap: 10px; }
-    .hero-beranda__polbeng { width: 76px; margin-top: 3px; }
+    .hero-beranda h1 { font-size: 2rem; }
+    .hero-beranda h2 { font-size: .62rem; }
+    .hero-beranda__polbeng { width: 74px; margin-top: 3px; }
     .hero-beranda__ket { margin-top: 12px; font-size: .8rem; line-height: 1.65; }
     .hero-beranda__foto { height: 200px; }
     .hero-beranda__kontak { gap: 8px 12px; font-size: .72rem; }

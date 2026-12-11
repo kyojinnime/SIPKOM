@@ -47,7 +47,7 @@
                 <label class="cari">
                     <span class="sr-only">Cari akun</span>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                    <input type="search" id="cari-akun" placeholder="Cari nama atau email" autocomplete="off">
+                    <input type="search" id="cari-akun" placeholder="Cari nama, email, atau NIP/NIK" autocomplete="off">
                 </label>
                 <button type="button" class="btn btn--solid btn--tambah" data-tambah>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -116,12 +116,12 @@
                 <span class="galat" data-galat="email"></span>
             </div>
 
-            {{-- NIP hanya diisi admin; pemilik akun melihatnya baca-saja di profil --}}
+            {{-- NIP/NIK hanya diisi admin; pemilik akun melihatnya baca-saja di profil --}}
             <div class="field">
-                <label for="f-nip">NIP</label>
+                <label for="f-nip">NIP/NIK</label>
                 <input type="text" id="f-nip" name="nip" inputmode="numeric" maxlength="30"
-                       placeholder="8-30 digit, opsional" autocomplete="off">
-                <small>Unik untuk dosen wali. Boleh dikosongkan.</small>
+                       placeholder="18 digit NIP atau 16 digit NIK" autocomplete="off" required>
+                <small>Wajib diisi. Satu nomor hanya untuk satu akun; dipakai juga untuk login.</small>
                 <span class="galat" data-galat="nip"></span>
             </div>
 

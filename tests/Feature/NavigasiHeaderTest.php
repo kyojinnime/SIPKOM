@@ -36,6 +36,12 @@ class NavigasiHeaderTest extends TestCase
             ->assertSee('Kompensasi Saya')
             ->assertSee('Ajukan Kompensasi')
             ->assertSee(route('mahasiswa.laporan'))
+            // Menu umum sekarang juga tampil untuk mahasiswa (hanya melihat).
+            ->assertSee('Data Kompensasi')
+            ->assertSee('Informasi')
+            ->assertSee('Lokasi Kompensasi')
+            ->assertSee('Galeri Kompensasi')
+            ->assertSee('Tentang Sipkom')
             ->assertDontSee('Ruang Saya')
             ->assertDontSee('Data Diawasi')
             ->assertDontSee('Pengajuan Masuk');
@@ -110,5 +116,122 @@ class NavigasiHeaderTest extends TestCase
             ->assertOk()
             ->assertSee(route('admin.ruang.index'))
             ->assertDontSee(route('pengawas.lokasi'));
+    }
+
+    /** Menu umum yang diminta klien: pengawas melihat Data Kompensasi publik + Informasi. */
+    public function test_pengawas_melihat_menu_umum_tanpa_menu_kelola_dosen(): void
+    {
+        $pengawas = $this->buatPengawas('Pengawas', 'p1');
+
+        $this->actingAs($pengawas->user)->get(route('pengawas.lokasi'))
+            ->assertOk()
+            ->assertSee('Data Kompensasi')
+            ->assertSee(route('publik.data'))
+            ->assertSee('Informasi')
+            ->assertSee('Lokasi Kompensasi')
+            ->assertSee('Galeri Kompensasi')
+            ->assertSee('Tentang Sipkom')
+            // Halaman kelola dosen/admin tidak boleh muncul di menu pengawas.
+            ->assertDontSee('href="'.route('kompen.index').'"', false);
+    }
+
+    /** Dosen wali mendapat menu umum, tetapi tetap memakai Data Kompensasi versi kelola. */
+    public function test_dosen_wali_melihat_menu_umum_tanpa_menu_admin(): void
+    {
+        $dosen = $this->buatDosen('Dosen', 'dosen_uji');
+
+        $this->actingAs($dosen->user)->get(route('kompen.index'))
+            ->assertOk()
+            ->assertSee(route('kompen.index'))
+            ->assertSee('Informasi')
+            ->assertSee('Lokasi Kompensasi')
+            ->assertSee('Galeri Kompensasi')
+            ->assertSee('Tentang Sipkom')
+            ->assertDontSee('href="'.route('admin.ruang.operasional').'"', false);
+    }
+
+    /** Induk "Informasi" menyala saat halaman Lokasi publik dibuka. */
+    public function test_grup_informasi_menyala_di_halaman_lokasi_publik(): void
+    {
+        $pengawas = $this->buatPengawas('Pengawas', 'p1');
+
+        $this->actingAs($pengawas->user)->get(route('publik.lokasi'))
+            ->assertOk()
+            ->assertSee('nav__link--dropdown nav__link--aktif', false)
+            ->assertSee('nav-dropdown__item--aktif', false)
+            ->assertSee('Halaman ini hanya untuk melihat', false)
+            ->assertDontSee('Login untuk mengajukan');
+    }
+
+    /** Semua halaman umum tetap terbuka untuk pengawas dan dosen. */
+    public function test_pengawas_dan_dosen_bisa_membuka_semua_halaman_umum(): void
+    {
+        $pengawas = $this->buatPengawas('Pengawas', 'p1');
+        $dosen = $this->buatDosen('Dosen', 'dosen_uji');
+
+        foreach ([$pengawas->user, $dosen->user] as $user) {
+            foreach (['publik.data', 'publik.lokasi', 'publik.galeri', 'tentang'] as $rute) {
+                $this->actingAs($user)->get(route($rute))->assertOk();
+            }
+        }
+    }
+
+    /** Hak tulis tetap ditolak walau halaman umum sekarang tampil di menu. */
+    public function test_hak_tulis_tetap_ditolak_untuk_peran_yang_tidak_berwenang(): void
+    {
+        $pengawas = $this->buatPengawas('Pengawas', 'p1');
+        $dosen = $this->buatDosen('Dosen', 'dosen_uji');
+
+        // Pengawas tidak boleh masuk area kelola dosen/admin.
+        $this->actingAs($pengawas->user)->get(route('kompen.index'))->assertForbidden();
+        $this->actingAs($pengawas->user)->postJson(route('kompen.kewajiban.simpan'), [])->assertForbidden();
+        $this->actingAs($pengawas->user)->get(route('admin.dashboard'))->assertForbidden();
+
+        // Dosen tidak boleh masuk area operasional pengawas.
+        $this->actingAs($dosen->user)->postJson(route('pengawas.realisasi.catat'), [])->assertForbidden();
+        $this->actingAs($dosen->user)->get(route('pengawas.pengawasan'))->assertForbidden();
+    }
+
+    /** Urutan menu mengikuti permintaan klien: menu umum dekat Beranda/Dashboard. */
+    public function test_urutan_menu_sesuai_permintaan_klien(): void
+    {
+        // Dosen: Beranda, Informasi, Data Kompensasi, Pemantauan.
+        $dosen = $this->buatDosen('Dosen', 'dosen_uji');
+        $this->actingAs($dosen->user)->get(route('kompen.index'))
+            ->assertOk()
+            ->assertSeeInOrder([
+                'href="'.route('beranda').'"',
+                'Informasi',
+                'href="'.route('kompen.index').'"',
+                'href="'.route('kompen.pemantauan').'"',
+            ], false);
+
+        // Pengawas: Beranda, Dashboard, Data Kompensasi, Informasi, Ruang Saya, Pengawasan.
+        $pengawas = $this->buatPengawas('Pengawas', 'p1');
+        $this->actingAs($pengawas->user)->get(route('pengawas.lokasi'))
+            ->assertOk()
+            ->assertSeeInOrder([
+                'href="'.route('beranda').'"',
+                'href="'.route('pengawas.dashboard').'"',
+                'href="'.route('publik.data').'"',
+                'Informasi',
+                'href="'.route('pengawas.lokasi').'"',
+                'href="'.route('pengawas.pengawasan').'"',
+            ], false);
+
+        // Mahasiswa: Beranda, Kompensasi Saya, Data Kompensasi, Informasi, Ajukan, Laporan.
+        $periode = $this->buatPeriode();
+        $kelas = $this->buatKelas($periode, null);
+        $mhs = $this->buatMahasiswa($kelas, '6304240001', 'Mahasiswa Satu', $periode, 16, true);
+        $this->actingAs($mhs->user)->get(route('kompen-saya'))
+            ->assertOk()
+            ->assertSeeInOrder([
+                'href="'.route('beranda').'"',
+                'href="'.route('kompen-saya').'"',
+                'href="'.route('publik.data').'"',
+                'Informasi',
+                'href="'.route('mahasiswa.lokasi').'"',
+                'href="'.route('mahasiswa.laporan').'"',
+            ], false);
     }
 }

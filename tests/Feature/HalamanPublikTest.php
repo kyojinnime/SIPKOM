@@ -112,6 +112,27 @@ class HalamanPublikTest extends TestCase
             ->assertSee('Baris per halaman');
     }
 
+    public function test_pemilih_ukuran_halaman_selalu_tampil_dan_menandai_pilihan(): void
+    {
+        [$periode, $kelas] = $this->siapkan();   // baru 1 mahasiswa
+
+        // Tetap tampil walau semua baris sudah muat di satu halaman; pilihan aktif
+        // ditandai, dan tautan menjaga daftar tetap di layar lewat anchor #daftar.
+        $this->get(route('publik.data'))->assertOk()
+            ->assertSee('Baris per halaman')
+            ->assertSee('aria-current="true"', false)
+            ->assertSee('per_page=50#daftar', false);
+
+        for ($i = 1; $i <= 24; $i++) {
+            $this->buatMahasiswa($kelas, '63042402'.str_pad((string) $i, 2, '0', STR_PAD_LEFT), 'Mahasiswa '.$i, $periode, 2);
+        }
+
+        // Filter yang sedang aktif tetap terbawa di tautan ukuran halaman
+        $this->get(route('publik.data', ['q' => 'Mahasiswa']))->assertOk()
+            ->assertSee('q=Mahasiswa', false)
+            ->assertSee('per_page=50#daftar', false);
+    }
+
     public function test_data_kompensasi_publik_bisa_disaring_kelas_dan_nama(): void
     {
         [$periode, $kelas, $mhs] = $this->siapkan();
@@ -197,6 +218,32 @@ class HalamanPublikTest extends TestCase
         $this->get(route('publik.lokasi'))->assertOk()
             ->assertSee('Lab Tutup')
             ->assertSee('Tutup');
+    }
+
+    public function test_lokasi_publik_tidak_menawarkan_login_ke_pengawas_dan_dosen(): void
+    {
+        $this->siapkan();
+        $pengawas = $this->buatPengawas('Pengawas Dua', 'p2');
+        $dosen = $this->buatDosen('Dosen', 'dosen_uji');
+
+        foreach ([$pengawas->user, $dosen->user] as $user) {
+            $this->actingAs($user)->get(route('publik.lokasi'))
+                ->assertOk()
+                ->assertSee('Halaman ini hanya untuk melihat')
+                ->assertDontSee('Login untuk mengajukan');
+        }
+    }
+
+    public function test_lokasi_publik_menautkan_mahasiswa_ke_halaman_pengajuan(): void
+    {
+        $this->siapkan();
+        $akun = $this->buatAkun('mahasiswa', '6304240099', 'Akun Uji');
+
+        $this->actingAs($akun)->get(route('publik.lokasi'))
+            ->assertOk()
+            ->assertSee('href="'.route('mahasiswa.lokasi').'"', false)
+            ->assertSee('Ajukan Kompensasi')
+            ->assertDontSee('Login untuk mengajukan');
     }
 
     public function test_galeri_kompensasi_publik_bisa_dibuka_tamu(): void

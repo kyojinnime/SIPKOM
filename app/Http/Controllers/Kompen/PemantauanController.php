@@ -10,6 +10,7 @@ use App\Models\Periode;
 use App\Services\CakupanKompen;
 use App\Services\KompenHitung;
 use App\Services\Rekap\PemantauanXlsx;
+use App\Services\UkuranHalaman;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -29,8 +30,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class PemantauanController extends Controller
 {
-    private const PER_HALAMAN = 25;
-
     private const STATUS_FILTER = ['belum_mulai', 'berjalan', 'selesai'];
 
     private const LABEL_STATUS = [
@@ -44,11 +43,12 @@ class PemantauanController extends Controller
         $data = $this->susun($request);
 
         // Pagination manual atas koleksi yang sudah disaring
+        $perHalaman = UkuranHalaman::dari($request->query('per_page'));
         $halaman = max(1, LengthAwarePaginator::resolveCurrentPage());
         $daftar = (new LengthAwarePaginator(
-            $data['disaring']->forPage($halaman, self::PER_HALAMAN)->values(),
+            $data['disaring']->forPage($halaman, $perHalaman)->values(),
             $data['disaring']->count(),
-            self::PER_HALAMAN,
+            $perHalaman,
             $halaman,
             ['path' => $request->url()]
         ))->withQueryString();
@@ -61,6 +61,8 @@ class PemantauanController extends Controller
             'q' => $data['q'],
             'hitung' => $data['hitung'],
             'daftar' => $daftar,
+            'perHalaman' => $perHalaman,
+            'ukuranHalaman' => UkuranHalaman::PILIHAN,
             'totalTampil' => $data['disaring']->count(),
             'pengajuanTerbaru' => $data['pengajuanTerbaru'],
         ]);

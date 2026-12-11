@@ -111,4 +111,23 @@ class DataKompenTindakanTest extends TestCase
             ->assertOk()
             ->assertDontSee('data-aksi="ubah"', false);
     }
+
+    public function test_data_kompen_menawarkan_ukuran_halaman_dan_menghormati_pilihannya(): void
+    {
+        $periode = $this->buatPeriode();
+        $admin = $this->buatAkun('admin', 'admin_ukuran');
+        $kelas = $this->buatKelas($periode, null);
+        for ($i = 1; $i <= 24; $i++) {
+            $this->buatMahasiswa($kelas, '63042401'.str_pad((string) $i, 2, '0', STR_PAD_LEFT), 'Mahasiswa '.$i, $periode, 2);
+        }
+
+        $this->actingAs($admin)
+            ->get(route('kompen.index', ['per_page' => 50]))
+            ->assertOk()
+            ->assertSee('Baris per halaman')                  // selalu tampil, seperti halaman publik
+            ->assertSee('per_page=100#daftar', false)         // tautan pilihan lain
+            ->assertSee('name="per_page" value="50"', false)  // filter tidak mengembalikannya ke bawaan
+            ->assertViewHas('perHalaman', 50)
+            ->assertViewHas('daftar', fn ($d) => $d->count() === 24);
+    }
 }

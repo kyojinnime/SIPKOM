@@ -47,6 +47,12 @@ class ProfilRequest extends FormRequest
             $aturan['alamat']        = ['nullable', 'string', 'max:255'];
         }
 
+        // Email adalah jalur reset password. Wajib konfirmasi password agar sesi
+        // yang tertinggal terbuka tidak bisa dipakai mengambil alih akun.
+        if ($this->input('email') !== $user->email) {
+            $aturan['password_lama'] = ['required', 'current_password'];
+        }
+
         return $aturan;
     }
 
@@ -60,6 +66,8 @@ class ProfilRequest extends FormRequest
             'email.max'          => 'Email maksimal 50 karakter.',
             'email.unique'       => 'Email sudah dipakai akun lain.',
             'telepon.max'        => 'Telepon maksimal 20 karakter.',
+            'password_lama.required'         => 'Isi password saat ini untuk mengubah email.',
+            'password_lama.current_password' => 'Password saat ini salah.',
             'tempat_lahir.max'           => 'Tempat lahir maksimal 100 karakter.',
             'tanggal_lahir.date_format'  => 'Format tanggal lahir tidak valid.',
             'tanggal_lahir.before_or_equal' => 'Tanggal lahir tidak boleh melewati hari ini.',

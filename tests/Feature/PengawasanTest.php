@@ -8,6 +8,7 @@ use App\Models\Mahasiswa;
 use App\Models\PengajuanKompen;
 use App\Models\Periode;
 use App\Models\Ruang;
+use App\Models\SesiRuang;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use Tests\Support\SiapkanData;
@@ -132,6 +133,57 @@ class PengawasanTest extends TestCase
         $this->actingAs($pa->user)->get(route('pengawas.dashboard'))
             ->assertOk()
             ->assertViewHas('mahasiswaBerjalan', 0);
+    }
+
+    public function test_dashboard_menampilkan_rincian_status_dan_sisa_jam(): void
+    {
+        [, , , $pa] = $this->siapkanDuaRuang();
+
+        // Mahasiswa A: wajib 16, ternilai 4 -> berjalan, sisa 12.
+        $this->actingAs($pa->user)->get(route('pengawas.dashboard'))
+            ->assertOk()
+            ->assertViewHas('statusRingkas', [
+                'belum_mulai' => 0,
+                'berjalan'    => 1,
+                'selesai'     => 0,
+            ])
+            ->assertViewHas('totalSisa', 12);
+    }
+
+    public function test_dashboard_menampilkan_pengajuan_menunggu_hanya_di_ruang_yang_dipegang(): void
+    {
+        [, $mhsA, , $pa, $pb, $ruangA] = $this->siapkanDuaRuang();
+
+        $mhsC = $this->buatMahasiswa($mhsA->kelas, '6304240003', 'Mahasiswa C');
+        $sesiA = SesiRuang::where('ruang_id', $ruangA->id)->firstOrFail();
+        $this->buatPengajuan($mhsC, $ruangA, $sesiA, PengajuanKompen::MENUNGGU);
+
+        $this->actingAs($pa->user)->get(route('pengawas.dashboard'))
+            ->assertOk()
+            ->assertViewHas('pengajuanMenunggu', 1)
+            ->assertViewHas('pengajuanMenungguTerbaru', fn ($daftar) => $daftar->count() === 1
+                && $daftar->first()->mahasiswa->nama_mahasiswa === 'Mahasiswa C')
+            ->assertSee('Mahasiswa C');
+
+        // Pengawas ruang lain tidak boleh melihat pengajuan itu.
+        $this->actingAs($pb->user)->get(route('pengawas.dashboard'))
+            ->assertOk()
+            ->assertViewHas('pengajuanMenunggu', 0)
+            ->assertDontSee('Mahasiswa C');
+    }
+
+    public function test_dashboard_menghitung_ruang_penuh_dan_ruang_dibuka(): void
+    {
+        [, , , $pa, , $ruangA] = $this->siapkanDuaRuang();
+
+        $ruangA->update(['status_tersedia' => true]);
+        SesiRuang::where('ruang_id', $ruangA->id)->firstOrFail()->update(['kuota' => 1]);
+
+        // Satu pengajuan diterima di sesi berkuota 1 berarti ruang penuh.
+        $this->actingAs($pa->user)->get(route('pengawas.dashboard'))
+            ->assertOk()
+            ->assertViewHas('ruangDibuka', 1)
+            ->assertViewHas('ruangPenuh', 1);
     }
 
     public function test_hapus_dan_ubah_dari_daftar_tetap_terotorisasi(): void

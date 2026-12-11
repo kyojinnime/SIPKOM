@@ -2,7 +2,8 @@
    profil.css - halaman Profil Saya (semua peran)
    Tata letak workspace: kepala hijau ringkas, kartu identitas sebagai
    sidebar, dan panel formulir terang. Variabel dari app.css, primitif
-   .field/.galat dari kelola-akun.css.
+   .field/.galat ditata di berkas ini (tidak lagi bergantung pada
+   kelola-akun.css milik halaman admin).
    ===================================================================== */
 
 /* ===== Kepala halaman ===== */
@@ -219,6 +220,8 @@
     outline: 2px solid var(--hijau-tua);
     outline-offset: 2px;
 }
+/* display: inline-flex di atas mengalahkan [hidden] bawaan browser. */
+.profil-identitas__hapus[hidden] { display: none; }
 .profil-identitas .galat {
     margin-top: 6px;
     color: #b3343f;
@@ -366,6 +369,24 @@
     color: var(--teks-redup);
     font-size: .75rem;
     line-height: 1.4;
+}
+
+/* Primitif galat formulir (dulu dipinjam dari kelola-akun.css). */
+.galat {
+    display: block;
+    margin-top: 5px;
+    color: #b3343f;
+    font-size: .78rem;
+    line-height: 1.4;
+}
+.galat:empty { display: none; }
+.galat-umum {
+    margin-bottom: 14px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: var(--merah-pucat);
+    color: #a33a46;
+    font-size: .85rem;
 }
 
 .profil-petunjuk {

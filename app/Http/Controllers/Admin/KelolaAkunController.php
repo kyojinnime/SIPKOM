@@ -73,9 +73,9 @@ class KelolaAkunController extends Controller
                 Rule::unique('users', 'email')->ignore($userId),
                 Rule::unique('users', 'username')->ignore($userId),
             ],
-            // NIP hanya diisi admin. NIP adalah identitas orang, jadi satu NIP hanya boleh
-            // menunjuk satu akun, termasuk lintas dosen dan pengawas (dipakai untuk login).
-            'nip' => ['nullable', 'digits_between:8,30'],
+            // NIP/NIK wajib diisi admin. Identitas orang, jadi satu nomor hanya boleh
+            // menunjuk satu akun, termasuk lintas dosen/pengawas dan username login.
+            'nip' => ['required', 'digits_between:8,30'],
         ];
 
         $aturan['nip'][] = $tipe === 'dosen'
@@ -85,6 +85,12 @@ class KelolaAkunController extends Controller
         $aturan['nip'][] = $tipe === 'dosen'
             ? Rule::unique('pengawas', 'nip')
             : Rule::unique('dosen_wali', 'nip');
+
+        // NIP dipakai sebagai alternatif login. Jangan sampai bentrok dengan
+        // username/NIM akun lain, karena username diperiksa lebih dulu saat login.
+        $aturan['nip'][] = $userId
+            ? Rule::unique('users', 'username')->ignore($userId)
+            : Rule::unique('users', 'username');
 
         return $aturan;
     }
@@ -99,8 +105,9 @@ class KelolaAkunController extends Controller
             'email.email' => 'Format email tidak valid.',
             'email.max' => 'Email maksimal 50 karakter.',
             'email.unique' => 'Email sudah dipakai akun lain.',
-            'nip.digits_between' => 'NIP harus 8 sampai 30 digit angka.',
-            'nip.unique' => 'NIP ini sudah dipakai akun lain.',
+            'nip.required' => 'NIP/NIK wajib diisi.',
+            'nip.digits_between' => 'NIP/NIK harus 8 sampai 30 digit angka.',
+            'nip.unique' => 'NIP/NIK ini sudah dipakai akun lain.',
         ];
     }
 
@@ -132,7 +139,7 @@ class KelolaAkunController extends Controller
                 'tipe'  => $tipe,
                 'nama'  => $valid['nama'],
                 'email' => $valid['email'],
-                'nip'   => $valid['nip'] ?? null,
+                'nip'   => $valid['nip'],
                 'role'  => $p['role'],
             ]);
 
@@ -167,7 +174,7 @@ class KelolaAkunController extends Controller
             ]);
             $item->update([
                 $p['kolomNama'] => $valid['nama'],
-                'nip' => $valid['nip'] ?? null,
+                'nip' => $valid['nip'],
             ]);
             LogAktivitas::catat('akun_ubah', $item, $lama, [
                 'nama'  => $item->{$p['kolomNama']},

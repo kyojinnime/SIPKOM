@@ -89,7 +89,8 @@ Route::middleware(['auth', 'role:admin,dosen_wali,pengawas,mahasiswa'])->group(f
     Route::get('/profil', [ProfilController::class, 'index'])->name('profil');
     // Halaman Ganti Password: memakai form HTML biasa ke route akun.password.
     Route::get('/profil/keamanan', [ProfilController::class, 'index'])->name('profil.keamanan');
-    Route::put('/profil', [ProfilController::class, 'perbarui'])->name('profil.perbarui');
+    Route::put('/profil', [ProfilController::class, 'perbarui'])
+        ->middleware('throttle:30,1')->name('profil.perbarui');
     Route::post('/profil/foto', [ProfilController::class, 'foto'])->middleware('throttle:20,1')->name('profil.foto');
     Route::delete('/profil/foto', [ProfilController::class, 'hapusFoto'])->middleware('throttle:20,1')->name('profil.foto.hapus');
 });

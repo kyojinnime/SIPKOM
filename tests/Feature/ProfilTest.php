@@ -23,6 +23,7 @@ class ProfilTest extends TestCase
         $this->putJson(route('profil.perbarui'), [
             'nama'          => 'Eva Baru',
             'email'         => 'eva.baru@uji.test',
+            'password_lama' => 'rahasia123',
             'telepon'       => '081234567890',
             'tempat_lahir'  => 'Bengkalis',
             'tanggal_lahir' => '1990-01-02',
@@ -202,7 +203,35 @@ class ProfilTest extends TestCase
         $this->putJson(route('profil.perbarui'), [
             'nama'  => 'Dosen A',
             'email' => 'b@uji.test', // sudah dipakai Dosen B
+            'password_lama' => 'rahasia123',
         ])->assertStatus(422)->assertJsonValidationErrors('email');
+    }
+
+    public function test_ubah_email_wajib_password_saat_ini(): void
+    {
+        $dosen = $this->buatDosen('Eva Yumami', 'eva');
+        $this->actingAs($dosen->user);
+
+        $this->putJson(route('profil.perbarui'), [
+            'nama'  => 'Eva Yumami',
+            'email' => 'eva.baru@uji.test',
+        ])->assertStatus(422)->assertJsonValidationErrors('password_lama');
+
+        $this->putJson(route('profil.perbarui'), [
+            'nama'          => 'Eva Yumami',
+            'email'         => 'eva.baru@uji.test',
+            'password_lama' => 'salahSekali',
+        ])->assertStatus(422)->assertJsonValidationErrors('password_lama');
+
+        $this->assertSame('eva@uji.test', $dosen->user->fresh()->email);
+
+        $this->putJson(route('profil.perbarui'), [
+            'nama'          => 'Eva Yumami',
+            'email'         => 'eva.baru@uji.test',
+            'password_lama' => 'rahasia123',
+        ])->assertOk();
+
+        $this->assertSame('eva.baru@uji.test', $dosen->user->fresh()->email);
     }
 
     public function test_mahasiswa_tidak_bisa_mengubah_nama(): void
@@ -215,6 +244,7 @@ class ProfilTest extends TestCase
         $this->putJson(route('profil.perbarui'), [
             'nama'  => 'Nama Palsu',
             'email' => 'mhs@uji.test',
+            'password_lama' => 'rahasia123',
         ])->assertOk();
 
         $this->assertSame('Nama Asli', $mhs->user->fresh()->name);
@@ -251,6 +281,39 @@ class ProfilTest extends TestCase
 
         $this->assertNull($dosen->user->fresh()->foto);
         Storage::disk('public')->assertMissing($foto);
+    }
+
+    public function test_foto_baru_menghapus_foto_lama(): void
+    {
+        Storage::fake('public');
+        $dosen = $this->buatDosen('Eva Yumami', 'eva');
+        $this->actingAs($dosen->user);
+
+        $this->postJson(route('profil.foto'), [
+            'foto' => UploadedFile::fake()->image('lama.jpg', 160, 160),
+        ])->assertOk();
+        $lama = $dosen->user->fresh()->foto;
+
+        $this->postJson(route('profil.foto'), [
+            'foto' => UploadedFile::fake()->image('baru.jpg', 160, 160),
+        ])->assertOk();
+        $baru = $dosen->user->fresh()->foto;
+
+        $this->assertNotSame($lama, $baru);
+        Storage::disk('public')->assertMissing($lama);
+        Storage::disk('public')->assertExists($baru);
+    }
+
+    public function test_halaman_profil_tidak_memuat_css_admin_dan_punya_penanda_avatar(): void
+    {
+        $dosen = $this->buatDosen('Eva Yumami', 'eva');
+
+        $this->actingAs($dosen->user)->get(route('profil'))
+            ->assertOk()
+            ->assertSee('data-profil-nama', false)
+            ->assertSee('data-akun-avatar', false)
+            ->assertSee('id="field-sandi-email"', false)
+            ->assertDontSee('css/kelola-akun.css', false);
     }
 
     public function test_halaman_profil_terbuka_untuk_semua_peran(): void

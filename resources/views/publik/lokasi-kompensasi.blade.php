@@ -15,7 +15,15 @@
         <h1>Lokasi Kompensasi</h1>
         <p>
             Ruang kompensasi yang tersedia di Jurusan Teknik Informatika.
-            Untuk mengajukan kompensasi, silakan login sebagai mahasiswa.
+            @guest
+                Untuk mengajukan kompensasi, silakan login sebagai mahasiswa.
+            @else
+                @if (auth()->user()->role === 'mahasiswa')
+                    Untuk mengajukan kompensasi, buka menu Ajukan Kompensasi.
+                @else
+                    Halaman ini hanya untuk melihat. Pengajuan dilakukan oleh mahasiswa.
+                @endif
+            @endguest
         </p>
     </div>
 </section>
@@ -69,8 +77,14 @@
 
                             <p class="kartu-lokasi__deskripsi">{{ $r['ruang']->deskripsi ?: 'Belum ada deskripsi.' }}</p>
 
-                            {{-- Tidak ada tombol Ajukan: pengajuan hanya untuk mahasiswa yang login --}}
-                            <a href="{{ route('login') }}" class="btn btn--garis btn--kecil">Login untuk mengajukan</a>
+                            {{-- Ajukan hanya untuk mahasiswa; peran lain hanya melihat --}}
+                            @guest
+                                <a href="{{ route('login') }}" class="btn btn--garis btn--kecil">Login untuk mengajukan</a>
+                            @else
+                                @if (auth()->user()->role === 'mahasiswa')
+                                    <a href="{{ route('mahasiswa.lokasi') }}" class="btn btn--solid btn--kecil">Ajukan Kompensasi</a>
+                                @endif
+                            @endguest
                         </div>
                     </article>
                 @endforeach

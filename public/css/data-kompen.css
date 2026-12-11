@@ -99,20 +99,33 @@
 /* ===== BAGIAN: Kaki daftar, jumlah tampil dan ukuran halaman ===== */
 .daftar-kaki {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-    gap: 10px; padding: 12px 8px 0; font-size: .8rem; color: var(--teks-redup);
+    gap: 10px 18px; padding: 14px 8px 0; font-size: .8rem; color: var(--teks-redup);
 }
-.halaman__ukuran { display: inline-flex; align-items: center; gap: 8px; }
-.halaman__ukuran select {
-    appearance: none; -webkit-appearance: none;
-    padding: 6px 30px 6px 12px;
-    border: 1px solid #d8e6de; border-radius: 999px;
-    background: var(--putih) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b6b63' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center / 12px;
-    font: inherit; font-size: .8rem; color: var(--teks); cursor: pointer;
+.daftar-kaki__info { font-variant-numeric: tabular-nums; }
+
+/* Pemilih ukuran halaman: kelompok pil dengan satu pilihan aktif.
+   Sekali klik, tanpa dropdown, dan tanpa butuh JavaScript. */
+.ukuran { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ukuran__label { font-size: .78rem; }
+.ukuran__pilihan {
+    display: inline-flex; gap: 2px; padding: 3px;
+    border: 1px solid #e3ece7; border-radius: 999px; background: #eef4f1;
 }
-.halaman__ukuran select:focus { outline: none; border-color: var(--hijau-terang); box-shadow: 0 0 0 3px rgba(18, 176, 95, .18); }
+.ukuran__pilih {
+    min-width: 40px; padding: 4px 10px; border-radius: 999px;
+    font-size: .8rem; font-weight: 600; font-variant-numeric: tabular-nums;
+    color: var(--teks-redup); text-align: center; text-decoration: none;
+    transition: background .15s, color .15s;
+}
+.ukuran__pilih:hover { background: var(--putih); color: var(--hijau-tua); }
+.ukuran__pilih:focus-visible { outline: 2px solid var(--hijau-terang); outline-offset: 1px; }
+.ukuran__pilih--aktif {
+    background: var(--hijau-tua); color: var(--putih);
+    box-shadow: 0 2px 6px rgba(15, 138, 80, .3);
+}
 
 @media (max-width: 720px) {
-    .halaman__ukuran { width: 100%; justify-content: space-between; }
+    .ukuran { width: 100%; justify-content: space-between; }
 }
 
 /* ===== BAGIAN: Layar sempit (<= 720px): baris menjadi kartu ===== */
