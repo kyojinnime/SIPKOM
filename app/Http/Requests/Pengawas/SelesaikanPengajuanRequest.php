@@ -92,6 +92,20 @@ class SelesaikanPengajuanRequest extends FormRequest
                 if ($pengajuan instanceof PengajuanKompen
                     && $pengajuan->status !== PengajuanKompen::DITERIMA) {
                     $validator->errors()->add('pengajuan', 'Pengajuan ini sudah diproses.');
+
+                    return;
+                }
+
+                // Ruang nonaktif tidak menerima jam baru. Pengajuan tetap boleh
+                // ditutup tanpa jam agar tidak menggantung.
+                if ($this->boolean('catat_jam')
+                    && $pengajuan instanceof PengajuanKompen
+                    && $pengajuan->ruang
+                    && ! $pengajuan->ruang->aktif) {
+                    $validator->errors()->add(
+                        'catat_jam',
+                        'Ruang sudah nonaktif. Tutup pengajuan tanpa menambah jam baru.'
+                    );
                 }
             },
         ];

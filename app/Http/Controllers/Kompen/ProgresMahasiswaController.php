@@ -3,11 +3,14 @@
 namespace App\Http\Controllers\Kompen;
 
 use App\Http\Controllers\Controller;
+use App\Models\FormKompensasiArsip;
 use App\Models\JumlahKompen;
 use App\Models\Kompen;
+use App\Models\KompenSnapshot;
 use App\Models\Mahasiswa;
 use App\Services\CakupanKompen;
 use App\Services\KompenHitung;
+use App\Services\Kompen\TampilanKumulatif;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
@@ -33,6 +36,7 @@ class ProgresMahasiswaController extends Controller
 
         // Ringkasan total lintas periode (aturan B08)
         $ring = KompenHitung::ringkasan($mahasiswa);
+        $tampilan = TampilanKumulatif::untuk($mahasiswa, $ring);
 
         // Jam terlaksana per kewajiban (per jumlah_kompen_id), satu query
         $perKewajiban = KompenHitung::terlaksanaPerKewajiban([$mahasiswa->id]);
@@ -46,6 +50,7 @@ class ProgresMahasiswaController extends Controller
                 'id'         => $b->id,
                 'periode'    => ucfirst($b->periode->semester) . ' ' . $b->periode->tahun_ajaran,
                 'jam'        => (int) $b->jumlah_jam,
+                'kumulatif'  => $b->jumlah_kumulatif,
                 'ket'        => $b->keterangan,
                 'terlaksana' => (int) ($perKewajiban[$b->id] ?? 0),
                 'batal'      => $b->dibatalkan_pada !== null,
@@ -73,12 +78,27 @@ class ProgresMahasiswaController extends Controller
                     : ucfirst($k->status),
             ]);
 
+        // Riwayat rekap PDF periode lama (tidak mengubah total aktif)
+        $rekap = KompenSnapshot::with('periode', 'import')
+            ->where('mahasiswa_id', $mahasiswa->id)
+            ->where('mode', 'rekap')
+            ->orderByDesc('id')
+            ->get();
+
+        // Salinan form yang sudah sah, tetap ada walau kewajiban dibatalkan/berubah
+        $arsip = FormKompensasiArsip::where('mahasiswa_id', $mahasiswa->id)
+            ->orderByDesc('id')
+            ->get();
+
         return view('kompen.detail', [
             'mahasiswa' => $mahasiswa,
             'ring'      => $ring,
-            'persen'    => $ring['wajib'] > 0 ? min(100, (int) round($ring['terlaksana'] / $ring['wajib'] * 100)) : 0,
+            'tampilan'  => $tampilan,
+            'persen'    => $tampilan['persen'],
             'kewajiban' => $kewajiban,
             'riwayat'   => $riwayat,
+            'rekap'     => $rekap,
+            'arsip'     => $arsip,
         ]);
     }
 }

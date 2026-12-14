@@ -3,7 +3,8 @@
    Bergantung pada master-data.js (window.SIPKOM.master).
    Admin mengatur nama, pengawas, foto, jenis pekerjaan, deskripsi, dan
    kuota bawaan. Status buka/tutup tetap di Operasional Ruang.
-   Urutan daftar mengikuti nama ruang, jadi server membalas seluruh daftar.
+   Tab status menyaring daftar di browser; urutan tetap mengikuti nama ruang,
+   jadi server membalas seluruh daftar.
    ===================================================================== */
 (function () {
     'use strict';
@@ -25,41 +26,121 @@
     var inFoto = form.querySelector('[name="foto"]');
     var pratinjauFoto = form.querySelector('[data-foto-preview]');
     var kosongFoto = form.querySelector('[data-foto-kosong]');
+    var hapusFoto = form.querySelector('[data-hapus-foto]');
+    var bungkusHapusFoto = form.querySelector('[data-hapus-foto-bungkus]');
     var subjudul = dialog.querySelector('[data-subjudul]');
     var tombolSimpan = form.querySelector('[data-simpan]');
-    var ringkasDibuka = document.querySelector('[data-ringkas="dibuka"]');
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('[data-tab]'));
     var urlDasar = daftar.dataset.url;       // mis. /admin/ruang
     var barisDiubah = null;                  // null = mode tambah
     var urlPratinjau = null;                 // object URL berkas yang sedang dipilih
+    var tabAktif = 'semua';
 
     M.pasangDialog(dialog);
 
-    // ===== BAGIAN: Pencarian (nama ruang dan nama kedua pengawas) =====
+    // ===== BAGIAN: Penyaringan tab dan pencarian =====
+    function cocokFilter(baris) {
+        return tabAktif === 'semua' || baris.dataset.status === tabAktif;
+    }
+
     var terapkan = M.pasangPencarian({
         input: document.querySelector('[data-cari-input]'),
         daftar: daftar,
-        ringkas: document.querySelector('[data-ringkas="total"]'),
-        kosongCari: document.querySelector('[data-kosong-cari]')
+        kosongCari: document.querySelector('[data-kosong-cari]'),
+        filterLain: cocokFilter
+    });
+
+    // Tulis angka ke elemen yang ada agar halaman lain tidak ikut rusak
+    function isiAngka(selector, nilai) {
+        var el = document.querySelector(selector);
+        if (el) { el.textContent = nilai; }
+    }
+
+    // Hitung ulang angka tab dan kartu ringkasan dari isi daftar
+    function hitungAngka() {
+        var jumlah = { semua: 0, buka: 0, tutup: 0, nonaktif: 0, tanpaKuota: 0 };
+
+        daftar.querySelectorAll('[data-baris]').forEach(function (b) {
+            jumlah.semua++;
+            var status = b.dataset.status;
+            if (status in jumlah) { jumlah[status]++; }
+            if (!b.dataset.kuota) { jumlah.tanpaKuota++; }
+        });
+
+        ['semua', 'buka', 'tutup', 'nonaktif'].forEach(function (k) {
+            isiAngka('[data-tab-jumlah="' + k + '"]', jumlah[k]);
+        });
+        isiAngka('[data-ringkas="total"]', jumlah.semua);
+        isiAngka('[data-ringkas="dibuka"]', jumlah.buka);
+        isiAngka('[data-ringkas="tanpa-kuota"]', jumlah.tanpaKuota);
+    }
+
+    // Pindah tab lalu terapkan penyaringan
+    function pilihTab(nama) {
+        tabAktif = nama;
+        tabs.forEach(function (t) {
+            var hidup = t.dataset.tab === nama;
+            t.classList.toggle('tab__btn--aktif', hidup);
+            t.setAttribute('aria-selected', hidup ? 'true' : 'false');
+            t.tabIndex = hidup ? 0 : -1;
+        });
+        terapkan();
+        hitungAngka();
+    }
+
+    tabs.forEach(function (t) { t.addEventListener('click', function () { pilihTab(t.dataset.tab); }); });
+
+    // Panah kiri/kanan memindahkan fokus dan pilihan tab (pola tablist)
+    tabs.forEach(function (t, i) {
+        t.addEventListener('keydown', function (e) {
+            if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') { return; }
+            e.preventDefault();
+            var tujuan = e.key === 'Home' ? 0
+                : e.key === 'End' ? tabs.length - 1
+                : (i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+            pilihTab(tabs[tujuan].dataset.tab);
+            tabs[tujuan].focus();
+        });
     });
 
     // ===== BAGIAN: Ganti seluruh isi daftar =====
-    // Ganti semua baris dengan HTML dari server, sorot baris ber-id idSorot, hitung ulang nomor
+    // Bila berkas foto hilang/rusak, tampilkan ikon ruang, bukan ikon gambar rusak
+    var IKON_RUANG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg>';
+
+    function pasangFallbackFoto() {
+        daftar.querySelectorAll('.avatar--foto img').forEach(function (img) {
+            function ganti() {
+                var avatar = img.closest('.avatar');
+                if (!avatar) { return; }
+                avatar.classList.remove('avatar--foto');
+                avatar.innerHTML = IKON_RUANG;
+            }
+            // Gambar bisa gagal sebelum JS sempat memasang pendengar
+            if (img.complete && img.naturalWidth === 0) { ganti(); }
+            else { img.addEventListener('error', ganti, { once: true }); }
+        });
+    }
+
+    // Ganti semua baris dengan HTML dari server, sorot baris ber-id idSorot, hitung ulang angka
     function gantiDaftar(html, idSorot) {
         daftar.querySelectorAll('[data-baris]').forEach(function (b) { b.remove(); });
         var t = document.createElement('template');
         t.innerHTML = html;
         daftar.querySelector('[data-kosong-awal]').before(t.content);
-        if (idSorot) {
-            var baris = daftar.querySelector('[data-baris][data-id="' + idSorot + '"]');
-            if (baris) { baris.classList.add('baris--baru'); }
+
+        var baris = idSorot ? daftar.querySelector('[data-baris][data-id="' + idSorot + '"]') : null;
+        if (baris) {
+            baris.classList.add('baris--baru');
+            // Baris yang berubah status bisa keluar dari tab aktif; tampilkan semua agar tetap terlihat
+            if (tabAktif !== 'semua' && baris.dataset.status !== tabAktif) { tabAktif = 'semua'; }
         }
-        terapkan();
+        pilihTab(tabAktif);
+        pasangFallbackFoto();
     }
 
-    // Terapkan balasan sukses: daftar, angka "Sedang Dibuka", dan toast
+    // Terapkan balasan sukses: daftar, angka ringkasan, dan toast
     function terapkanBalasan(body) {
         gantiDaftar(body.daftar, body.id);
-        if (ringkasDibuka) { ringkasDibuka.textContent = body.dibuka; }
         M.toast(body.pesan);
     }
 
@@ -106,6 +187,12 @@
         inFoto.value = '';
         tampilFoto(baris ? baris.dataset.foto : '');
 
+        // Hapus foto hanya relevan saat ruang yang diubah masih punya foto
+        if (hapusFoto) {
+            hapusFoto.checked = false;
+            bungkusHapusFoto.hidden = !(baris && baris.dataset.foto);
+        }
+
         M.bukaDialog(dialog);
         inNama.focus();
     }
@@ -115,12 +202,23 @@
     inFoto.addEventListener('change', function () {
         lepasPratinjau();
         if (inFoto.files && inFoto.files[0]) {
+            if (hapusFoto) {
+                hapusFoto.checked = false;
+                bungkusHapusFoto.hidden = true;
+            }
             urlPratinjau = URL.createObjectURL(inFoto.files[0]);
             tampilFoto(urlPratinjau);
         } else {
-            tampilFoto(barisDiubah ? barisDiubah.dataset.foto : '');
+            if (hapusFoto) { bungkusHapusFoto.hidden = !(barisDiubah && barisDiubah.dataset.foto); }
+            tampilFoto(hapusFoto && hapusFoto.checked ? '' : (barisDiubah ? barisDiubah.dataset.foto : ''));
         }
     });
+
+    if (hapusFoto) {
+        hapusFoto.addEventListener('change', function () {
+            tampilFoto(hapusFoto.checked ? '' : (barisDiubah ? barisDiubah.dataset.foto : ''));
+        });
+    }
 
     dialog.addEventListener('close', lepasPratinjau);
 
@@ -195,4 +293,6 @@
             }).then(function (setuju) { if (setuju) { kirimToggle(); } });
         }
     });
+
+    pasangFallbackFoto();
 })();

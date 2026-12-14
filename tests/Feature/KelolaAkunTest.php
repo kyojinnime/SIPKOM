@@ -189,4 +189,42 @@ class KelolaAkunTest extends TestCase
             'nip'   => 'abc',
         ])->assertStatus(422)->assertJsonValidationErrors('nip');
     }
+
+    public function test_dosen_dengan_riwayat_impor_tidak_bisa_dihapus(): void
+    {
+        $admin = $this->buatAkun('admin', 'admin_uji');
+        $periode = $this->buatPeriode();
+        $dosen = $this->buatDosen('Dosen Pengimpor', 'dosen_impor');
+        $kelas = $this->buatKelas($periode, null, 'A', 2024);
+
+        \App\Models\RiwayatImpor::forceCreate([
+            'user_id' => $dosen->user_id,
+            'kelas_id' => $kelas->id,
+            'periode_id' => $periode->id,
+            'nama_berkas' => 'laporan.pdf',
+            'hash_berkas' => str_repeat('a', 64),
+        ]);
+
+        $this->actingAs($admin)
+            ->deleteJson(route('admin.akun.hapus', ['tipe' => 'dosen', 'id' => $dosen->id]))
+            ->assertStatus(409);
+
+        $this->assertDatabaseHas('dosen_wali', ['id' => $dosen->id]);
+        $this->assertDatabaseHas('users', ['id' => $dosen->user_id]);
+    }
+
+    public function test_kelola_akun_tertutup_untuk_selain_admin(): void
+    {
+        $pengawas = $this->buatPengawas('Pengawas', 'pengawas_uji');
+
+        $this->actingAs($pengawas->user)
+            ->get(route('admin.akun'))
+            ->assertForbidden();
+
+        $this->actingAs($pengawas->user)
+            ->deleteJson(route('admin.akun.hapus', ['tipe' => 'pengawas', 'id' => $pengawas->id]))
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('pengawas', ['id' => $pengawas->id]);
+    }
 }

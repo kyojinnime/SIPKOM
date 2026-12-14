@@ -17,8 +17,8 @@
         ? \App\Models\PesanKonsultasi::where('sudah_dibaca', false)->count()
         : 0;
 
-    // Halaman umum yang sama untuk semua peran yang login. Hanya untuk melihat;
-    // aksi tulis tetap dijaga middleware role di routes/web.php.
+    // Halaman umum untuk peran yang login. Hanya untuk melihat; aksi tulis
+    // tetap dijaga middleware role di routes/web.php.
     // Dikelompokkan agar header tidak meluber di layar 1101-1280 px.
     $menuInformasi = [
         ['nama' => 'Lokasi Kompensasi', 'url' => route('publik.lokasi'), 'pola' => 'publik.lokasi'],
@@ -29,6 +29,17 @@
         'nama' => 'Informasi',
         'pola' => ['publik.lokasi', 'publik.galeri', 'tentang'],
         'anak' => $menuInformasi,
+    ];
+
+    // Mahasiswa memakai halaman aksi "Lokasi Kompensasi"; tautan Lokasi publik
+    // tidak diulang di grup Informasi agar tidak ada dua pintu ke fungsi yang sama.
+    $grupInformasiMahasiswa = [
+        'nama' => 'Informasi',
+        'pola' => ['publik.galeri', 'tentang'],
+        'anak' => array_values(array_filter(
+            $menuInformasi,
+            fn (array $item) => $item['pola'] !== 'publik.lokasi'
+        )),
     ];
 
     if ($peran === null) {
@@ -44,25 +55,25 @@
         $menu = [
             ['nama' => 'Beranda', 'url' => route('beranda'), 'pola' => 'beranda'],
             ['nama' => 'Kompensasi Saya', 'url' => route('kompen-saya'), 'pola' => 'kompen-saya'],
-            // Menu umum: hanya melihat, sama seperti peran lain.
+            // Menu umum: hanya melihat. Lokasi publik digantikan menu Lokasi Kompensasi.
             ['nama' => 'Data Kompensasi', 'url' => route('publik.data'), 'pola' => 'publik.data'],
-            $grupInformasi,
-            ['nama' => 'Ajukan Kompensasi', 'url' => route('mahasiswa.lokasi'), 'pola' => 'mahasiswa.lokasi*'],
-            ['nama' => 'Laporan', 'url' => route('mahasiswa.laporan'), 'pola' => 'mahasiswa.laporan*'],
+            ['nama' => 'Lokasi Kompensasi', 'url' => route('mahasiswa.lokasi'), 'pola' => 'mahasiswa.lokasi*'],
+            // Informasi diletakkan paling kanan, seperti nav peran lain.
+            $grupInformasiMahasiswa,
         ];
     } elseif ($peran === 'dosen_wali') {
         $menu = [
             ['nama' => 'Beranda', 'url' => route('beranda'), 'pola' => 'beranda'],
-            $grupInformasi,
             ['nama' => 'Data Kompensasi', 'url' => route('kompen.index'), 'pola' => 'kompen.*', 'kecuali' => 'kompen.pemantauan'],
             ['nama' => 'Pemantauan', 'url' => route('kompen.pemantauan'), 'pola' => 'kompen.pemantauan'],
+            // Informasi diletakkan paling kanan agar nav dosen hanya satu baris.
+            $grupInformasi,
         ];
     } elseif ($peran === 'pengawas') {
         $menu = [
             ['nama' => 'Beranda', 'url' => route('beranda'), 'pola' => 'beranda'],
             ['nama' => 'Dashboard', 'url' => route('pengawas.dashboard'), 'pola' => 'pengawas.dashboard'],
             ['nama' => 'Data Kompensasi', 'url' => route('publik.data'), 'pola' => 'publik.data'],
-            $grupInformasi,
             ['nama' => 'Ruang Saya', 'url' => route('pengawas.lokasi'), 'pola' => 'pengawas.lokasi*'],
             [
                 'nama' => 'Pengawasan',
@@ -73,6 +84,8 @@
                     ['nama' => 'Data Diawasi', 'url' => route('pengawas.pengawasan'), 'pola' => 'pengawas.pengawasan*'],
                 ],
             ],
+            // Informasi diletakkan paling kanan agar nav pengawas hanya satu baris.
+            $grupInformasi,
             // ['nama' => 'Laporan', 'url' => route('pengawas.laporan'), 'pola' => 'pengawas.laporan*'],
         ];
     } elseif ($peran === 'admin') {
@@ -85,8 +98,8 @@
                 'pola' => ['kompen.pemantauan', 'pengawas.pengawasan*', 'pengawas.pengajuan*'],
                 'anak' => [
                     ['nama' => 'Pemantauan', 'url' => route('kompen.pemantauan'), 'pola' => 'kompen.pemantauan'],
-                    ['nama' => 'Pengawasan', 'url' => route('pengawas.pengawasan'), 'pola' => 'pengawas.pengawasan*'],
                     ['nama' => 'Pengajuan', 'url' => route('pengawas.pengajuan'), 'pola' => 'pengawas.pengajuan*'],
+                    ['nama' => 'Pengawasan', 'url' => route('pengawas.pengawasan'), 'pola' => 'pengawas.pengawasan*'],
                     // ['nama' => 'Laporan', 'url' => route('pengawas.laporan'), 'pola' => 'pengawas.laporan*'],
                 ],
             ],
@@ -97,7 +110,8 @@
                     ['nama' => 'Program Studi', 'url' => route('admin.prodi.index'), 'pola' => 'admin.prodi.*'],
                     ['nama' => 'Kelas', 'url' => route('admin.kelas.index'), 'pola' => 'admin.kelas.*'],
                     ['nama' => 'Periode', 'url' => route('admin.periode.index'), 'pola' => 'admin.periode.*'],
-                    ['nama' => 'Ruang Kompensasi', 'url' => route('admin.ruang.index'), 'pola' => 'admin.ruang.*'],
+                    ['nama' => 'Ruang Kompensasi', 'url' => route('admin.ruang.index'), 'pola' => 'admin.ruang.*',
+                     'kecuali' => 'admin.ruang.operasional'],
                     ['nama' => 'Operasional Ruang', 'url' => route('admin.ruang.operasional'), 'pola' => 'admin.ruang.operasional'],
                 ],
             ],
@@ -107,9 +121,10 @@
                 'anak' => [
                     ['nama' => 'Kelola Akun', 'url' => route('admin.akun'), 'pola' => 'admin.akun*'],
                     [
-                        'nama' => 'Pesan Masuk' . ($pesanBaru > 0 ? " ({$pesanBaru})" : ''),
+                        'nama' => 'Pesan Masuk',
                         'url'  => route('admin.pesan.index'),
                         'pola' => 'admin.pesan*',
+                        'lencana' => $pesanBaru,
                     ],
                     ['nama' => 'Log Aktivitas', 'url' => route('admin.log'), 'pola' => 'admin.log*'],
                 ],
@@ -157,9 +172,19 @@
                             </button>
                             <div class="nav-dropdown__menu" data-nav-dropdown-menu hidden>
                                 @foreach ($m['anak'] as $anak)
+                                    @php
+                                        // Anak yang 'kecuali' tidak menyala di halaman yang dikecualikan,
+                                        // supaya induk dan anak yang pola rutenya bertumpuk tidak aktif bersamaan.
+                                        $anakNyala = request()->routeIs($anak['pola'])
+                                            && (empty($anak['kecuali']) || !request()->routeIs($anak['kecuali']));
+                                    @endphp
                                     <a href="{{ $anak['url'] }}"
-                                       class="nav-dropdown__item {{ request()->routeIs($anak['pola']) ? 'nav-dropdown__item--aktif' : '' }}">
+                                       class="nav-dropdown__item {{ $anakNyala ? 'nav-dropdown__item--aktif' : '' }}">
                                         {{ $anak['nama'] }}
+                                        @if (array_key_exists('lencana', $anak))
+                                            <span class="nav-dropdown__lencana" data-pesan-menu
+                                                @if ((int) $anak['lencana'] === 0) hidden @endif>{{ (int) $anak['lencana'] }}</span>
+                                        @endif
                                     </a>
                                 @endforeach
                             </div>

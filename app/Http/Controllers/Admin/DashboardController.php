@@ -19,8 +19,9 @@ class DashboardController extends Controller
 {
     public function index(): View
     {
-        $periode = Periode::yangAktif()
-            ?? Periode::orderByDesc('tahun_ajaran')->orderByDesc('semester')->first();
+        // Dashboard selalu memakai periode aktif. Periode lama hanya boleh dibuka
+        // lewat filter di Data Kompensasi, bukan ditampilkan seolah-olah masih aktif.
+        $periode = Periode::yangAktif();
 
         $pesanBaru = PesanKonsultasi::where('sudah_dibaca', false)->count();
 
@@ -31,28 +32,40 @@ class DashboardController extends Controller
                 'hitung' => ['total' => 0, 'selesai' => 0, 'belum' => 0, 'sisa' => 0],
                 'ring' => [],
                 'mahasiswaBesar' => collect(),
+                'jumlahBesar' => 0,
                 'kelasTanpa' => collect(),
                 'jumlahKelasTanpa' => 0,
                 'ambang' => (int) config('sipkom.ambang_merah_jam', 64),
                 'pesanBaru' => $pesanBaru,
+                'persen' => 0,
             ]);
         }
 
         // ===== Ringkasan mahasiswa berkompensasi pada periode aktif =====
-        $baris = JumlahKompen::where('periode_id', $periode->id)
+        // Hanya id unik yang perlu diambil; penghitungan jam dikerjakan KompenHitung.
+        $ids = JumlahKompen::where('periode_id', $periode->id)
             ->whereNull('dibatalkan_pada')
-            ->get(['mahasiswa_id']);
+            ->distinct()
+            ->pluck('mahasiswa_id')
+            ->all();
 
-        $ids = $baris->pluck('mahasiswa_id')->unique()->values()->all();
         $ring = KompenHitung::ringkasanBanyak($ids, $periode->id);
 
         $hitung = [
-            'total' => count($ids),
+            'total' => 0,
             'selesai' => 0,
             'belum' => 0,
             'sisa' => 0,
         ];
+        // Samakan dengan kartu Data Kompensasi: kewajiban yang dibatalkan/bernilai 0
+        // tidak dihitung sebagai mahasiswa berkompensasi.
+        $statusBerlaku = [KompenHitung::BELUM_MULAI, KompenHitung::BERJALAN, KompenHitung::SELESAI];
         foreach ($ring as $r) {
+            if (! in_array($r['status'], $statusBerlaku, true)) {
+                continue;
+            }
+
+            $hitung['total']++;
             if ($r['status'] === KompenHitung::SELESAI) {
                 $hitung['selesai']++;
             } else {
@@ -60,6 +73,10 @@ class DashboardController extends Controller
             }
             $hitung['sisa'] += (int) $r['sisa'];
         }
+
+        $persen = $hitung['total'] > 0
+            ? (int) round($hitung['selesai'] / $hitung['total'] * 100)
+            : 0;
 
         // ===== Tindak lanjut 1: mahasiswa dengan jam wajib mencapai ambang =====
         $ambang = (int) config('sipkom.ambang_merah_jam', 64);
@@ -70,24 +87,34 @@ class DashboardController extends Controller
             ->orderByDesc('jumlah_jam')
             ->limit(10)
             ->get();
+        $jumlahBesar = JumlahKompen::where('periode_id', $periode->id)
+            ->whereNull('dibatalkan_pada')
+            ->where('jumlah_jam', '>=', $ambang)
+            ->count();
 
-        // ===== Tindak lanjut 2: kelas tanpa dosen wali pada periode aktif =====
-        // Termasuk kelas yang dosen walinya baru dilepas karena akunnya dinonaktifkan,
-        // jadi admin tidak bisa lupa menetapkan pengganti.
+        // ===== Tindak lanjut 2: kelas aktif tanpa dosen wali pada periode aktif =====
+        // Kelas yang sudah lulus atau belum mulai tidak ikut, sama seperti pemisahan
+        // Aktif/Lulus/Belum Mulai di Kelola Kelas.
+        // Jumlah kelas di kampus kecil, jadi penyaringan semester dilakukan setelah query.
         $tanpaWali = fn ($q) => $q->where('periode_id', $periode->id);
 
-        $kelasTanpa = Kelas::with('prodi')
+        $kandidatKelas = Kelas::with('prodi')
             ->whereDoesntHave('penugasan', $tanpaWali)
             ->withCount('mahasiswa')
             ->orderByDesc('mahasiswa_count')
             ->orderBy('nama_kelas')
-            ->limit(10)
             ->get();
 
-        $jumlahKelasTanpa = Kelas::whereDoesntHave('penugasan', $tanpaWali)->count();
+        $aktifTanpaWali = $kandidatKelas
+            ->filter(fn (Kelas $k) => $k->statusPada($periode) === Kelas::STATUS_AKTIF)
+            ->values();
+
+        $jumlahKelasTanpa = $aktifTanpaWali->count();
+        $kelasTanpa = $aktifTanpaWali->take(10);
 
         return view('admin.dashboard', compact(
-            'periode', 'hitung', 'ring', 'mahasiswaBesar', 'kelasTanpa', 'jumlahKelasTanpa', 'ambang', 'pesanBaru'
+            'periode', 'hitung', 'ring', 'mahasiswaBesar', 'jumlahBesar',
+            'kelasTanpa', 'jumlahKelasTanpa', 'ambang', 'pesanBaru', 'persen'
         ));
     }
 }

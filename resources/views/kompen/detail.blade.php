@@ -11,16 +11,16 @@
 @section('konten')
 
 {{-- ===== Kepala: identitas dan ringkasan ===== --}}
-<section class="kelola-kepala">
+<section class="kelola-kepala kelola-kepala--kompen">
     <div class="kontainer">
         <a href="{{ route('kompen.index') }}" class="kembali">&lsaquo; Data Kompensasi</a>
         <h1>{{ $mahasiswa->nama_mahasiswa }}</h1>
         <p>NIM {{ $mahasiswa->nim }} | {{ $mahasiswa->kelas?->label ?? 'Kelas tidak tercatat' }}</p>
         <div class="ringkas">
-            <div class="ringkas__item"><span class="ringkas__angka">{{ $ring['wajib'] }}</span><span class="ringkas__label">Jam Kompensasi (semua periode)</span></div>
-            <div class="ringkas__item"><span class="ringkas__angka">{{ $ring['terlaksana'] }}</span><span class="ringkas__label">Jam terlaksana</span></div>
-            <div class="ringkas__item"><span class="ringkas__angka">{{ $ring['sisa'] }}</span><span class="ringkas__label">Sisa jam</span></div>
-            <div class="ringkas__item"><span class="ringkas__angka ringkas__angka--teks">{{ $ring['label'] }}</span><span class="ringkas__label">Status</span></div>
+            <div class="ringkas__item"><span class="ringkas__angka">{{ $tampilan['total'] }}</span><span class="ringkas__label">Total kewajiban (kumulatif)</span></div>
+            <div class="ringkas__item"><span class="ringkas__angka">{{ $tampilan['terlaksana'] }}</span><span class="ringkas__label">Jam terlaksana</span></div>
+            <div class="ringkas__item"><span class="ringkas__angka">{{ $tampilan['sisa'] }}</span><span class="ringkas__label">Sisa jam</span></div>
+            <div class="ringkas__item"><span class="ringkas__angka ringkas__angka--teks">{{ $tampilan['label'] }}</span><span class="ringkas__label">Status</span></div>
         </div>
     </div>
 </section>
@@ -32,20 +32,30 @@
             {{-- ===== Progres ===== --}}
             <div class="detail__bar">
                 <h2>Progres</h2>
-                {{-- Data selalu diambil dari database saat halaman dibuka; tombol ini memuat ulang --}}
-                <a href="{{ route('kompen.mahasiswa', $mahasiswa->id) }}" class="btn btn--garis btn--kecil">Segarkan</a>
+                <div class="tindakan">
+                    {{-- Form hanya bisa dicetak bila semua jam selesai dan tidak ditandai "selesai tanpa form" --}}
+                    @if ($tampilan['status'] === 'selesai' && $tampilan['status_form'] !== 'tanpa_form')
+                        <a href="{{ route('kompen.form.pratinjau', $mahasiswa->id) }}" class="btn btn--solid btn--kecil"
+                           title="Pratinjau Form Pelaksanaan Kompensasi">Pratinjau Form</a>
+                    @endif
+                    {{-- Data selalu diambil dari database saat halaman dibuka; tombol ini memuat ulang --}}
+                    <a href="{{ route('kompen.mahasiswa', $mahasiswa->id) }}" class="btn btn--garis btn--kecil">Segarkan</a>
+                </div>
             </div>
 
-            @if (in_array($ring['status'], ['dibatalkan', 'tidak_ada'], true))
+            @if (in_array($tampilan['status'], ['dibatalkan', 'tidak_ada'], true))
                 <p class="kosong kosong--cari">
-                    {{ $ring['status'] === 'dibatalkan' ? 'Semua kewajiban kompensasi mahasiswa ini dibatalkan.' : 'Mahasiswa ini tidak punya kewajiban kompensasi.' }}
+                    {{ $tampilan['status'] === 'dibatalkan' ? 'Semua kewajiban kompensasi mahasiswa ini dibatalkan.' : 'Mahasiswa ini tidak punya kewajiban kompensasi.' }}
                 </p>
             @else
                 <div class="progres progres--besar" role="progressbar" aria-valuemin="0" aria-valuemax="100"
                      aria-valuenow="{{ $persen }}" aria-label="Progres kompensasi">
-                    <span class="progres__isi {{ $ring['status'] === 'selesai' ? 'progres__isi--selesai' : '' }}" style="width: {{ $persen }}%"></span>
+                    <span class="progres__isi {{ in_array($tampilan['status'], ['selesai', 'selesai_tanpa_form'], true) ? 'progres__isi--selesai' : '' }}" style="width: {{ $persen }}%"></span>
                 </div>
-                <p class="detail__teks">{{ $ring['terlaksana'] }} dari {{ $ring['wajib'] }} jam terlaksana ({{ $persen }}%), sisa {{ $ring['sisa'] }} jam.</p>
+                <p class="detail__teks">{{ $tampilan['terlaksana'] }} dari {{ $tampilan['total'] }} jam terlaksana ({{ $persen }}%), sisa {{ $tampilan['sisa'] }} jam.</p>
+                @if ($tampilan['status_form'] === 'tanpa_form')
+                    <p class="detail__teks"><strong>Selesai tanpa form:</strong> mahasiswa ini tidak ada di PDF terbaru dan ditandai selesai. Form kompensasi tidak dicetak karena tidak ada realisasi yang bisa ditampilkan.</p>
+                @endif
             @endif
 
             {{-- ===== Akun login mahasiswa ===== --}}
@@ -66,6 +76,52 @@
                 <p class="kosong kosong--cari">Mahasiswa ini belum punya akun login. Akun dibuat otomatis saat import PDF.</p>
             @endif
 
+            {{-- ===== Riwayat rekap PDF (periode lama, tidak mengubah total) ===== --}}
+            @if ($rekap->isNotEmpty())
+                <h2 class="detail__judul">Riwayat rekap PDF</h2>
+                <div class="rel-bungkus">
+                    <table class="rel rel--kartu">
+                        <thead>
+                            <tr><th>Periode</th><th>Total PDF</th><th>Tanggal cetak</th><th>Diimpor</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($rekap as $r)
+                                <tr>
+                                    <td data-label="Periode">{{ $r->periode?->label() ?? '-' }}</td>
+                                    <td data-label="Total PDF">{{ $r->pdf_total }} jam</td>
+                                    <td data-label="Tanggal cetak">{{ $r->dicetak_pada?->format('d/m/Y') ?? 'tidak tercatat' }}</td>
+                                    <td data-label="Diimpor">{{ $r->created_at?->format('d/m/Y H:i') ?? '-' }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+
+            {{-- ===== Form arsip (salinan beku saat selesai) ===== --}}
+            @if ($arsip->isNotEmpty())
+                <h2 class="detail__judul">Form arsip</h2>
+                <div class="rel-bungkus">
+                    <table class="rel rel--kartu">
+                        <thead>
+                            <tr><th>Dibuat</th><th>Total jam</th><th>Keterangan</th><th>Aksi</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($arsip as $a)
+                                <tr>
+                                    <td data-label="Dibuat">{{ $a->dibuat_pada?->format('d/m/Y H:i') ?? '-' }}</td>
+                                    <td data-label="Total jam">{{ $a->data['jumlah_jam'] ?? '-' }} jam</td>
+                                    <td data-label="Keterangan">{{ $a->alasan ?? '-' }}</td>
+                                    <td data-label="Aksi">
+                                        <a href="{{ route('form.arsip', $a) }}" class="btn btn--garis btn--kecil">Unduh</a>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+
             {{-- ===== Kewajiban per periode ===== --}}
             <h2 class="detail__judul">Kewajiban per periode</h2>
             @if ($kewajiban->isEmpty())
@@ -76,7 +132,9 @@
                         <li class="periode-baris {{ $k['batal'] ? 'periode-baris--batal' : '' }}">
                             <div class="periode-baris__info">
                                 <strong>{{ $k['periode'] }}</strong>
-                                <span>{{ $k['jam'] }} jam kompensasi{{ $k['ket'] ? ' (' . $k['ket'] . ')' : '' }}, terlaksana {{ $k['terlaksana'] }} jam</span>
+                                <span>Tambahan {{ $k['jam'] }} jam{{ $k['kumulatif'] !== null ? ' (kumulatif PDF ' . $k['kumulatif'] . ' jam)' : '' }}, terlaksana {{ $k['terlaksana'] }} jam
+                                    @if ($k['ket'])<span class="ket-kewajiban" title="{{ $k['ket'] }}">{{ $k['ket'] }}</span>@endif
+                                </span>
                                 @if ($k['batal'])
                                     <small>Dibatalkan {{ $k['tgl_batal'] }}: {{ $k['alasan'] }}</small>
                                 @endif
@@ -98,7 +156,7 @@
                 <p class="kosong kosong--cari">Belum ada riwayat kompensasi.</p>
             @else
                 <div class="rel-bungkus">
-                    <table class="rel">
+                    <table class="rel rel--kartu">
                         <thead>
                             <tr><th>Tanggal</th><th>Ruang</th><th>Mulai</th><th>Selesai</th><th>Jam</th><th>Status</th></tr>
                         </thead>
@@ -140,7 +198,7 @@
             <button type="submit" class="btn btn--solid" data-kirim>Reset Password</button>
         </div>
     </form>
-</dialog>@include('kompen._dialog')
+</dialog>
 
 @endsection
 

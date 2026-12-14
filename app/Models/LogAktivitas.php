@@ -21,7 +21,7 @@ class LogAktivitas extends Model
         'pengajuan_batal'          => 'Pengajuan dibatalkan',
         'pengajuan_terima'         => 'Pengajuan diterima',
         'pengajuan_tolak'          => 'Pengajuan ditolak',
-        'pengajuan_selesai'        => 'Pengajuan diselesaikan di ruang',
+        'pengajuan_selesai'        => 'Pengajuan selesai',
         'pengajuan_kedaluwarsa'    => 'Pengajuan kedaluwarsa',
         'realisasi_tambah'         => 'Realisasi ditambahkan',
         'realisasi_ubah'           => 'Realisasi diubah',
@@ -56,9 +56,11 @@ class LogAktivitas extends Model
         'impor_aktifkan_kembali'   => 'Import: kewajiban diaktifkan',
         'impor_ubah_jam'           => 'Import: jam diubah',
         'impor_turunkan_jam'       => 'Import: jam diturunkan',
+        'impor_koreksi_jam'        => 'Import: koreksi jam',
+        'impor_selesai_tanpa_form' => 'Import: selesai tanpa form',
+        'batal_kewajiban'          => 'Kewajiban dibatalkan',
         'pesan_dibaca'             => 'Pesan ditandai dibaca',
         'pesan_dibaca_semua'       => 'Semua pesan ditandai dibaca',
-        'unduh_pemantauan'         => 'Unduh pemantauan',
         'unduh_laporan_kompensasi' => 'Unduh laporan kompensasi',
         'unduh_rekap_sisa'         => 'Unduh rekap sisa',
     ];
@@ -66,6 +68,9 @@ class LogAktivitas extends Model
     /** Nama kelas subjek dalam bahasa halaman. */
     private const LABEL_SUBJEK = [
         'Prodi'               => 'Program Studi',
+        'Kelas'               => 'Kelas',
+        'Periode'             => 'Periode',
+        'User'                => 'Akun',
         'DosenWali'           => 'Dosen Wali',
         'JumlahKompen'        => 'Kewajiban Kompen',
         'PengajuanKompen'     => 'Pengajuan',
@@ -99,16 +104,23 @@ class LogAktivitas extends Model
         'nama'              => 'Nama',
         'email'             => 'Email',
         'nip'               => 'NIP',
+        'nim'               => 'NIM',
         'role'              => 'Peran',
+        'oleh_role'         => 'Oleh peran',
         'is_active'         => 'Status akun',
         'jumlah_penugasan'  => 'Penugasan dilepas',
         'dipulihkan'        => 'Penugasan dipulihkan',
         'tipe'              => 'Jenis akun',
         'jam'               => 'Jam',
         'jumlah_jam'        => 'Jumlah jam',
+        'jam_terlaksana'    => 'Jam terlaksana',
         'alokasi'           => 'Alokasi',
         'tanggal'           => 'Tanggal',
         'ruang_id'          => 'Ruang',
+        'kelas_id'          => 'Kelas',
+        'periode_id'        => 'Periode',
+        'import_id'         => 'Riwayat impor',
+        'pengajuan_id'      => 'Pengajuan',
         'kelompok_id'       => 'Kelompok',
         'jumlah_bukti'      => 'Jumlah bukti',
         'mahasiswa_id'      => 'Mahasiswa',
@@ -129,6 +141,11 @@ class LogAktivitas extends Model
         'diaktifkan'        => 'Diaktifkan',
         'kelas_baru'        => 'Kelas baru',
         'tidak_berubah'     => 'Tidak berubah',
+        'status'            => 'Status',
+        'mode'              => 'Mode',
+        'total_pdf'         => 'Total PDF',
+        'sisa'              => 'Sisa',
+        'koreksi'           => 'Koreksi',
         'jumlah'            => 'Jumlah',
     ];
 
@@ -174,7 +191,7 @@ class LogAktivitas extends Model
 
         return match (true) {
             Str::contains($aksi, ['hapus', 'tolak', 'batal', 'kedaluwarsa', 'tutup']) => 'hapus',
-            Str::contains($aksi, ['tambah', 'terima', 'aktifkan', 'buka', 'impor_pdf']) => 'tambah',
+            Str::contains($aksi, ['tambah', 'terima', 'aktifkan', 'periode_aktif', 'selesai', 'buka', 'impor_pdf']) => 'tambah',
             Str::contains($aksi, ['ubah', 'toggle', 'reset', 'turunkan', 'pindah', 'perbarui']) => 'ubah',
             default => 'lain',
         };
@@ -241,7 +258,7 @@ class LogAktivitas extends Model
             return Str::ucfirst((string) $nilai);
         }
 
-        if (in_array($kunci, ['role', 'tipe'], true)) {
+        if (in_array($kunci, ['role', 'tipe', 'oleh_role'], true)) {
             return self::labelPeran((string) $nilai);
         }
 
@@ -251,7 +268,9 @@ class LogAktivitas extends Model
 
         $teks = (string) $nilai;
 
-        return Str::limit($teks, 70);
+        // Nilai panjang ditampilkan utuh di panel rincian; pemotongan dilakukan
+        // oleh tata letak (wrap), bukan di sini, supaya bukti audit tidak hilang.
+        return $teks;
     }
 
     /**

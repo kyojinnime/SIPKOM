@@ -50,47 +50,59 @@ class LokasiKompenController extends Controller
             ->get()
             ->map(function (Ruang $r) {
                 $sesi = $r->sesiTerbuka;
-                $terpakai = $sesi?->aktif_count ?? 0;
-                $kuota = $sesi?->kuota ?? $r->kuota;
+                $terpakai = (int) ($sesi?->aktif_count ?? 0);
+                $kuota = (int) ($sesi?->kuota ?? $r->kuota);
 
-                // Alasan ruang belum bisa diajukan, ditampilkan apa adanya ke mahasiswa
-                if ($r->status_tersedia && $sesi === null) {
-                    $alasan = 'Pengawas perlu membuka ulang sesi ruang ini.';
-                } elseif (!$r->status_tersedia) {
-                    $alasan = 'Ruang sedang ditutup pengawas.';
-                } elseif ((int) $kuota < 1) {
-                    $alasan = 'Kuota ruang belum diisi pengawas.';
-                } elseif ($terpakai >= (int) $kuota) {
-                    $alasan = 'Kuota sesi ini sudah penuh.';
-                } else {
-                    $alasan = null;
-                }
+                // Status tunggal agar tabel dan halaman publik tidak berbeda tafsir.
+                $status = match (true) {
+                    ! $r->status_tersedia || $sesi === null || $kuota < 1 => 'tutup',
+                    $terpakai >= $kuota => 'penuh',
+                    default => 'tersedia',
+                };
+
+                $alasan = match ($status) {
+                    'tersedia' => null,
+                    'penuh' => 'Kuota sesi ini sudah penuh.',
+                    default => match (true) {
+                        ! $r->status_tersedia => 'Ruang sedang ditutup pengawas.',
+                        $sesi === null => 'Pengawas perlu membuka ulang sesi ruang ini.',
+                        default => 'Kuota ruang belum diisi pengawas.',
+                    },
+                };
 
                 return [
-                    'ruang'    => $r,
-                    'sesi'     => $sesi,
+                    'ruang' => $r,
+                    'sesi' => $sesi,
                     'terpakai' => $terpakai,
-                    'kuota'    => (int) $kuota,
-                    'alasan'   => $alasan,
-                    'bisa'     => $sesi !== null && $alasan === null,
+                    'kuota' => $kuota,
+                    'status' => $status,
+                    'alasan' => $alasan,
                 ];
             });
 
+        $ringkasanRuang = [
+            'total' => $ruangAktif->count(),
+            'tersedia' => $ruangAktif->where('status', 'tersedia')->count(),
+            'penuh' => $ruangAktif->where('status', 'penuh')->count(),
+            'tutup' => $ruangAktif->where('status', 'tutup')->count(),
+        ];
+
         return view('mahasiswa.lokasi', [
-            'mahasiswa'   => $mahasiswa,
-            'ring'        => $mahasiswa ? KompenHitung::ringkasan($mahasiswa) : null,
-            'sesi'        => $sesi,
-            'aktif'       => $aktif,
-            'terikat'     => $terikat,
+            'mahasiswa' => $mahasiswa,
+            'ring' => $mahasiswa ? KompenHitung::ringkasan($mahasiswa) : null,
+            'sesi' => $sesi,
+            'aktif' => $aktif,
+            'terikat' => $terikat,
             'sudahDiajukan' => $sudahDiajukan,
-            'ruangAktif'  => $ruangAktif,
+            'ruangAktif' => $ruangAktif,
+            'ringkasanRuang' => $ringkasanRuang,
         ]);
     }
 
     public function ajukan(Request $request, SesiRuang $sesi, PengajuanService $layanan): RedirectResponse
     {
         $mahasiswa = Mahasiswa::where('user_id', $request->user()->id)->first();
-        if (!$mahasiswa) {
+        if (! $mahasiswa) {
             return back()->with('galat', 'Data mahasiswa untuk akun ini belum terdaftar.');
         }
 

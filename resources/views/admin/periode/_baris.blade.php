@@ -25,7 +25,10 @@
     </div>
 
     {{-- Info pendukung: jumlah mahasiswa yang punya data kompensasi di periode ini --}}
-    <div class="meta">{{ $teksMeta }}</div>
+    <div class="meta">
+        {{ $teksMeta }}
+        <small class="meta__sub">{{ $item->semester === 'ganjil' ? 'Kelas ganjil bernomor 1, 3, 5, 7' : 'Kelas genap bernomor 2, 4, 6, 8' }}</small>
+    </div>
 
     {{-- Status: lencana bila aktif, tombol bila belum (lebar kolom tetap agar baris lurus) --}}
     <div class="status-slot">

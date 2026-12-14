@@ -40,7 +40,9 @@ class RealisasiRequest extends FormRequest
 
         // Catat: ruang harus ada dan boleh mencatat realisasi di sana.
         // Field kosong/tidak valid dibiarkan agar aturan required/exists yang memberi 422.
-        $ruang = Ruang::find($this->input('ruang_id'));
+        // Jangan pernah meneruskan array (mis. ruang_id[]) ke policy bertipe Ruang.
+        $ruangId = $this->input('ruang_id');
+        $ruang = is_scalar($ruangId) ? Ruang::find((int) $ruangId) : null;
         if ($ruang === null) {
             return true;
         }

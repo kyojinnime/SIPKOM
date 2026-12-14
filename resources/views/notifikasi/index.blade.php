@@ -24,7 +24,7 @@
 
 <section class="kelola">
     <div class="kontainer">
-        <div class="panel">
+        <div class="panel" data-halaman-notifikasi>
 
             {{-- Filter (tautan biasa, jadi bisa dibagikan) dan tombol tandai semua --}}
             <div class="panel__bar">

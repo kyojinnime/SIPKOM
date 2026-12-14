@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Kelas;
 use App\Models\Periode;
 use App\Models\Prodi;
+use App\Models\RiwayatImpor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Tests\Support\SiapkanData;
@@ -86,5 +87,38 @@ class ImportPeriodeOtomatisTest extends TestCase
         $this->actingAs($rina->user)
             ->post(route('kompen.import.pratinjau'), ['berkas' => $this->berkas()])
             ->assertSessionHasErrors('periode_id');
+    }
+
+    public function test_rekap_ditolak_bila_file_identik_sudah_diimpor_untuk_periode_aktif(): void
+    {
+        // File yang sama sudah diterapkan ke periode aktif; tidak boleh diarsipkan
+        // sebagai rekap periode lama.
+        [$aktif] = $this->siapkan();
+        $lama = $this->buatPeriode('2024/2025', 'ganjil', false);
+        $admin = $this->buatAkun('admin', 'admin_rekap_http');
+        $kelas = $this->buatKelas($aktif, null, 'C', 2024);
+
+        RiwayatImpor::forceCreate([
+            'user_id'      => $admin->id,
+            'kelas_id'     => $kelas->id,
+            'periode_id'   => $aktif->id,
+            'nama_berkas'  => 'aktif.pdf',
+            'hash_berkas'  => hash_file('sha256', base_path(self::BERKAS)),
+            'dicetak_pada' => now(),
+            'mode'         => 'aktif',
+            'status'       => 'diterapkan',
+            'ringkasan'    => ['disimpan' => 1],
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('kompen.import.pratinjau'), [
+                'mode'       => 'rekap',
+                'periode_id' => $lama->id,
+                'berkas'     => $this->berkas(),
+            ])
+            ->assertRedirect()
+            ->assertSessionHasErrors('berkas');
+
+        $this->assertSame(1, RiwayatImpor::count());
     }
 }

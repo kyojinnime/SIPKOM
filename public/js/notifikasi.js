@@ -184,36 +184,39 @@
     }
 
     // ===== BAGIAN 3: halaman Notifikasi (satu pendengar klik untuk semua tombol) =====
-    document.addEventListener('click', function (e) {
-        // Tandai satu notifikasi dibaca
-        var satu = e.target.closest('[data-tandai]');
-        if (satu) {
-            satu.disabled = true;
-            kirim('POST', satu.getAttribute('data-url')).then(function (h) {
-                if (h.ok) {
-                    var li = satu.closest('.notif-baris');
-                    if (li) { li.classList.remove('notif-baris--baru'); }
-                    satu.remove();
-                    if (typeof h.body.jumlah === 'number') { aturJumlah(h.body.jumlah); }
-                } else {
-                    satu.disabled = false;
-                }
-            });
-            return;
-        }
+    // Hanya dipasang di halaman Notifikasi; halaman lain punya tombol [data-tandai] sendiri.
+    if (document.querySelector('[data-halaman-notifikasi]')) {
+        document.addEventListener('click', function (e) {
+            // Tandai satu notifikasi dibaca
+            var satu = e.target.closest('[data-tandai]');
+            if (satu) {
+                satu.disabled = true;
+                kirim('POST', satu.getAttribute('data-url')).then(function (h) {
+                    if (h.ok) {
+                        var li = satu.closest('.notif-baris');
+                        if (li) { li.classList.remove('notif-baris--baru'); }
+                        satu.remove();
+                        if (typeof h.body.jumlah === 'number') { aturJumlah(h.body.jumlah); }
+                    } else {
+                        satu.disabled = false;
+                    }
+                });
+                return;
+            }
 
-        // Tandai semua dibaca dari halaman Notifikasi
-        var semua = e.target.closest('[data-dibaca-semua]');
-        if (semua) {
-            semua.disabled = true;
-            kirim('POST', semua.getAttribute('data-url')).then(function (h) {
-                if (h.ok) {
-                    aturJumlah(0);
-                    bersihkanTanda();
-                } else {
-                    semua.disabled = false;
-                }
-            });
-        }
-    });
+            // Tandai semua dibaca dari halaman Notifikasi
+            var semua = e.target.closest('[data-dibaca-semua]');
+            if (semua) {
+                semua.disabled = true;
+                kirim('POST', semua.getAttribute('data-url')).then(function (h) {
+                    if (h.ok) {
+                        aturJumlah(0);
+                        bersihkanTanda();
+                    } else {
+                        semua.disabled = false;
+                    }
+                });
+            }
+        });
+    }
 })();

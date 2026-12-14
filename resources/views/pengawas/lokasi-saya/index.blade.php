@@ -85,7 +85,7 @@
                 <div class="field">
                     <label for="lokasi-foto">Foto Ruang <small>(opsional)</small></label>
                     <input type="file" id="lokasi-foto" name="foto" accept="image/jpeg,image/png">
-                    <small>JPG atau PNG, maksimal 3 MB. Foto lama diganti bila memilih berkas baru.</small>
+                    <small>JPG atau PNG, maksimal 3 MB (6000 x 6000 piksel). Foto lama diganti bila memilih berkas baru.</small>
                     <span class="galat" data-galat="foto"></span>
                 </div>
             </div>

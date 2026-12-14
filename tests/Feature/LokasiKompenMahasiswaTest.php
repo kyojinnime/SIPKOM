@@ -2,8 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Models\Kompen;
 use App\Models\JumlahKompen;
+use App\Models\Kompen;
+use App\Models\Mahasiswa;
 use App\Models\PengajuanKompen;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\SiapkanData;
@@ -14,7 +15,7 @@ class LokasiKompenMahasiswaTest extends TestCase
 {
     use RefreshDatabase, SiapkanData;
 
-    private function mahasiswaDenganSisa(): \App\Models\Mahasiswa
+    private function mahasiswaDenganSisa(): Mahasiswa
     {
         $periode = $this->buatPeriode();
         $kelas = $this->buatKelas($periode, null);
@@ -138,5 +139,82 @@ class LokasiKompenMahasiswaTest extends TestCase
         $this->actingAs($mhs->user)->get(route('mahasiswa.lokasi'))
             ->assertOk()
             ->assertSee('Kamu sudah mengajukan di sesi ini');
+    }
+
+    public function test_halaman_aksi_memakai_aset_khusus_dan_foto_thumbnail(): void
+    {
+        $mhs = $this->mahasiswaDenganSisa();
+        $pengawas = $this->buatPengawas('Pengawas', 'p1');
+        $ruang = $this->buatRuang($pengawas, null, [
+            'nama_ruang' => 'Lab Foto',
+            'kuota' => 4,
+            'foto' => 'images/lab-jaringan.jpg',
+        ]);
+        $this->buatSesi($ruang, $pengawas->user, 4);
+        $ruang->update(['status_tersedia' => true]);
+
+        $this->actingAs($mhs->user)->get(route('mahasiswa.lokasi'))
+            ->assertOk()
+            ->assertSee('css/lokasi-kompen.css', false)
+            ->assertSee('css/lokasi-kompensasi.css', false)
+            ->assertSee('css/kelola-akun.css', false)
+            ->assertSee('js/lokasi-kompen.js', false)
+            // CSS halaman pengawas/data kompen tidak lagi dimuat di halaman ini.
+            ->assertDontSee('css/pengawas.css', false)
+            ->assertDontSee('css/data-kompen.css', false)
+            ->assertSee('loading="lazy"', false)
+            ->assertSee('alt="Foto ruang Lab Foto"', false)
+            ->assertSee('width="640"', false)
+            ->assertSee('/lokasi-kompensasi/foto/'.$ruang->id, false);
+    }
+
+    public function test_halaman_aksi_meminta_konfirmasi_sebelum_membatalkan(): void
+    {
+        $mhs = $this->mahasiswaDenganSisa();
+        $pengawas = $this->buatPengawas('Pengawas', 'p1');
+        $ruang = $this->buatRuang($pengawas, null, ['kuota' => 4]);
+        $sesi = $this->buatSesi($ruang, $pengawas->user, 4);
+        $ruang->update(['status_tersedia' => true]);
+        $this->buatPengajuan($mhs, $ruang, $sesi, PengajuanKompen::MENUNGGU);
+
+        $this->actingAs($mhs->user)->get(route('mahasiswa.lokasi'))
+            ->assertOk()
+            ->assertSee('Batalkan')
+            ->assertSee('data-konfirmasi="Batalkan pengajuan ini?"', false)
+            ->assertSee('js/lokasi-kompen.js', false);
+    }
+
+    public function test_tabel_semua_ruang_menandai_tutup_meski_ada_sesi_lama(): void
+    {
+        $mhs = $this->mahasiswaDenganSisa();
+        $pengawas = $this->buatPengawas('Pengawas', 'p1');
+        $ruang = $this->buatRuang($pengawas, null, ['nama_ruang' => 'Lab Lama', 'kuota' => 4]);
+        $this->buatSesi($ruang, $pengawas->user, 4);
+
+        $this->actingAs($mhs->user)->get(route('mahasiswa.lokasi'))
+            ->assertOk()
+            ->assertSee('Lab Lama')
+            ->assertSee('Ruang sedang ditutup pengawas.')
+            ->assertViewHas('ruangAktif', function ($daftar) use ($ruang) {
+                $baris = $daftar->first(fn (array $item) => $item['ruang']->id === $ruang->id);
+
+                return $baris !== null && $baris['status'] === 'tutup';
+            });
+    }
+
+    public function test_catatan_berupa_array_tidak_menyebabkan_error_halaman(): void
+    {
+        $mhs = $this->mahasiswaDenganSisa();
+        $pengawas = $this->buatPengawas('Pengawas', 'p1');
+        $ruang = $this->buatRuang($pengawas, null, ['kuota' => 4]);
+        $sesi = $this->buatSesi($ruang, $pengawas->user, 4);
+        $ruang->update(['status_tersedia' => true]);
+
+        $this->actingAs($mhs->user)->post(route('mahasiswa.ajukan', $sesi->id), [
+            'catatan' => ['bukan-string'],
+        ])->assertSessionHasErrors('catatan');
+
+        // Old input berbentuk array tidak boleh membuat view 500 saat dirender ulang.
+        $this->actingAs($mhs->user)->get(route('mahasiswa.lokasi'))->assertOk();
     }
 }

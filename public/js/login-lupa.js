@@ -1,6 +1,6 @@
 /* =====================================================================
    login-lupa.js - halaman lupa password dan atur password baru
-   Isi: tombol mata, cegah kirim ganda
+   Isi: tombol mata, state memproses, cegah kirim ganda
    ===================================================================== */
 
 (function () {
@@ -16,7 +16,9 @@
             var terlihat = input.type === 'text';
             input.type = terlihat ? 'password' : 'text';
             tombol.setAttribute('aria-pressed', terlihat ? 'false' : 'true');
-            tombol.setAttribute('aria-label', terlihat ? 'Tampilkan password' : 'Sembunyikan password');
+            var label = terlihat ? 'Tampilkan password' : 'Sembunyikan password';
+            tombol.setAttribute('aria-label', label);
+            tombol.setAttribute('title', label);
             input.focus();
         });
     });
@@ -27,22 +29,34 @@
         if (!tombol) { return; }
 
         var teks = tombol.querySelector('span') || tombol;
+        var sedangKirim = false;
 
-        form.addEventListener('submit', function () {
+        // Simpan teks awal untuk dipulihkan saat halaman kembali dari cache.
+        tombol.dataset.teksAsli = teks.textContent.trim();
+
+        form.addEventListener('submit', function (e) {
+            if (sedangKirim) {
+                e.preventDefault();
+                return;
+            }
+
+            sedangKirim = true;
+            tombol.classList.add('is-loading');
+            tombol.setAttribute('aria-busy', 'true');
+            teks.textContent = 'Memproses...';
+
             setTimeout(function () {
                 tombol.disabled = true;
-                teks.textContent = 'Memproses...';
             }, 0);
         });
 
         window.addEventListener('pageshow', function (e) {
-            if (e.persisted) {
-                tombol.disabled = false;
-                teks.textContent = tombol.dataset.teksAsli || 'Kirim Tautan Reset';
-            }
+            if (!e.persisted) { return; }
+            sedangKirim = false;
+            tombol.classList.remove('is-loading');
+            tombol.removeAttribute('aria-busy');
+            tombol.disabled = false;
+            teks.textContent = tombol.dataset.teksAsli || 'Masuk';
         });
-
-        // Simpan teks awal untuk dipulihkan saat halaman kembali dari cache
-        tombol.dataset.teksAsli = teks.textContent.trim();
     });
 })();

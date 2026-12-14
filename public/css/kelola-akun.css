@@ -63,7 +63,7 @@
 }
 .tab__btn:hover { color: var(--hijau-tua); }
 .tab__btn--aktif { background: var(--putih); color: var(--hijau-tua); font-weight: 600; box-shadow: 0 1px 4px rgba(15, 80, 50, .18); }
-.tab__jumlah { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--hijau-terang); color: var(--putih); font-size: .72rem; font-weight: 700; text-align: center; }
+.tab__jumlah { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--hijau-terang); color: #04301d; font-size: .72rem; font-weight: 700; text-align: center; }
 
 /* ===== BAGIAN: Pencarian dan tombol tambah ===== */
 .cari { position: relative; display: block; }
@@ -139,11 +139,11 @@
 @media (max-width: 720px) {
     .kelola-kepala { padding: 28px 0 68px; }
     .kelola-kepala h1 { font-size: 1.5rem; }
-    /* Kartu ringkasan memakai grid: bila tidak muat, turun ke baris berikutnya
-       alih-alih dipepetkan sampai labelnya terpotong ("Mahasisw a"). */
+    /* Kartu ringkasan memakai dua kolom: label panjang tetap utuh dan
+       empat kartu tidak menyisakan satu kartu menggantung di baris baru. */
     .ringkas {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 8px;
     }
     .ringkas__item { min-width: 0; padding: 8px 10px; }
@@ -263,3 +263,175 @@
 /* Tombol merah penuh untuk aksi berbahaya */
 .btn--bahaya { background: #c0504d; color: var(--putih); }
 .btn--bahaya:hover { background: #a33a46; }
+
+/* =====================================================================
+   PENYEMPURNAAN PANEL KELOLA AKUN
+   Kepala halaman memakai pola .kelola-kepala bersama; aturan di bawah
+   hanya menyempurnakan panel, daftar, dan popup halaman ini.
+   ===================================================================== */
+
+/* ===== Panel dan bilah alat ===== */
+.kelola--akun .panel {
+    padding: 18px 20px 10px;
+    border: 1px solid rgba(15, 80, 50, .07);
+    box-shadow: 0 20px 60px rgba(15, 80, 50, .16);
+}
+.kelola--akun .panel__bar { padding-bottom: 16px; }
+.kelola--akun .tab { padding: 5px; }
+.kelola--akun .tab__btn { padding: 9px 18px; }
+.kelola--akun .tab__btn--aktif { box-shadow: 0 2px 9px rgba(15, 80, 50, .13); }
+.kelola--akun .cari svg { left: 15px; }
+.kelola--akun .cari input {
+    width: 280px;
+    max-width: 100%;
+    height: 44px;
+    padding: 10px 16px 10px 40px;
+    background: #f1f6f3;
+    font-size: .86rem;
+}
+.kelola--akun .cari input:focus { box-shadow: 0 0 0 3px rgba(18, 176, 95, .13); }
+.kelola--akun .btn--tambah { min-height: 44px; padding: 11px 20px; }
+
+/* Judul kolom hanya di layar lebar; di HP baris sudah berbentuk kartu */
+.kelola--akun .daftar__kepala { display: none; }
+.kelola--akun .daftar__kepala span:nth-child(3) { justify-self: start; }
+
+/* ===== Baris register ===== */
+.kelola--akun .baris { padding: 13px 8px; border-radius: 10px; }
+@media (min-width: 721px) {
+    .kelola--akun .daftar__kepala {
+        display: grid;
+        grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.1fr) 92px 40px;
+        gap: 16px;
+        align-items: center;
+        padding: 14px 8px 8px;
+        border-bottom: 1px solid #e3ece7;
+        color: var(--teks-redup);
+        font-size: .76rem;
+        font-weight: 500;
+    }
+    .kelola--akun .baris {
+        grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.1fr) 92px 40px;
+        gap: 16px;
+    }
+}
+@media (hover: hover) and (min-width: 721px) {
+    .kelola--akun .baris:hover {
+        background: #f6fbf8;
+        box-shadow: inset 3px 0 0 #7fc9a2;
+    }
+}
+.kelola--akun .identitas { gap: 14px; }
+.kelola--akun .avatar {
+    background: linear-gradient(145deg, #74a995, #4b8b72);
+    box-shadow: 0 0 0 3px #eef7f2;
+}
+.kelola--akun .baris--nonaktif .avatar { background: #a4afa9; box-shadow: 0 0 0 3px #f3f5f4; }
+.kelola--akun .identitas__nama { font-size: .94rem; letter-spacing: -.005em; }
+.kelola--akun .identitas__email { font-size: .78rem; }
+.kelola--akun .identitas__nip { font-size: .74rem; font-variant-numeric: tabular-nums; }
+.kelola--akun .baris--nonaktif .meta { opacity: .72; }
+
+/* Relasi kelas/ruang diberi ikon kecil supaya mudah dipindai */
+.kelola--akun .meta { display: inline-flex; align-items: center; gap: 7px; font-size: .8rem; }
+.kelola--akun .meta--ada { color: var(--hijau-tua); font-weight: 500; }
+.kelola--akun .meta__ikon { display: inline-flex; flex: 0 0 auto; color: #93aa9f; }
+.kelola--akun .meta--ada .meta__ikon { color: var(--hijau); }
+.kelola--akun .meta__ikon svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.kelola--akun .status-akun { white-space: nowrap; }
+
+/* ===== Menu aksi ===== */
+.kelola--akun .menu {
+    padding: 7px;
+    transform-origin: top right;
+    animation: menu-masuk .16s cubic-bezier(.2, .8, .2, 1);
+}
+.kelola--akun .menu-item { display: flex; align-items: center; gap: 9px; }
+.kelola--akun .menu-item svg {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: .72;
+}
+
+/* ===== Keadaan kosong ===== */
+.kelola--akun .kosong {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 46px 20px 52px;
+    text-align: center;
+}
+.kelola--akun .kosong__ikon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    margin-bottom: 12px;
+    border-radius: 14px;
+    background: var(--hijau-pucat);
+    color: var(--hijau-tua);
+}
+.kelola--akun .kosong__ikon--cari { background: #f1f4f2; color: var(--teks-redup); }
+.kelola--akun .kosong__ikon svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.kelola--akun .kosong__judul { color: var(--hijau-tua); font-size: .95rem; }
+.kelola--akun .kosong__teks { margin: 4px 0 0; max-width: 360px; font-size: .83rem; color: var(--teks-redup); }
+.kelola--akun .kosong .btn { margin-top: 16px; }
+
+/* ===== Gerakan: berubah saat pengguna bertindak ===== */
+@keyframes panel-masuk {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: none; }
+}
+@keyframes menu-masuk {
+    from { opacity: 0; transform: translateY(-4px) scale(.98); }
+    to { opacity: 1; transform: none; }
+}
+@keyframes baris-keluar {
+    to { opacity: 0; transform: translateY(-4px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .kelola--akun [role="tabpanel"]:not([hidden]) { animation: panel-masuk .2s ease both; }
+    .kelola--akun .baris--keluar { animation: baris-keluar .18s ease forwards; pointer-events: none; }
+}
+
+/* ===== Tablet dan HP ===== */
+@media (max-width: 720px) {
+    .kelola--akun .panel { padding: 12px 12px 4px; }
+    .kelola--akun .tab__btn { padding: 8px 10px; }
+    /* 16px mencegah Safari iOS memperbesar halaman saat kolom difokuskan */
+    .kelola--akun .cari input { width: 100%; font-size: 16px; }
+    #modal-akun .field input { font-size: 16px; }
+    /* Nama lengkap tidak dipotong di HP: tidak ada hover untuk membaca judul penuh */
+    .kelola--akun .identitas__nama { white-space: normal; line-height: 1.35; }
+    .kelola--akun .baris { padding: 13px 6px; }
+    .kelola--akun .kosong { padding: 36px 16px 42px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .kelola--akun [role="tabpanel"]:not([hidden]),
+    .kelola--akun .menu,
+    .kelola--akun .baris--keluar { animation: none !important; }
+}

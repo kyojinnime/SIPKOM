@@ -12,9 +12,12 @@
 @php
     // Total seluruh file dan teks tampilan
     $t = $ringkasan['total'];
+    $rekap = ($ringkasan['mode'] ?? 'aktif') === 'rekap';
     $labelBlok = ['disimpan' => 'Disimpan', 'dilewati' => 'File lama tidak ditimpa',
+                  'sudah_diimpor' => 'File sudah diimpor',
                   'dilewati_pengguna' => 'Dilewati sesuai pilihan', 'ditolak' => 'Ditolak', 'kosong' => 'Tidak ada data'];
-    $warnaBlok = ['disimpan' => 'hijau', 'dilewati' => 'kuning', 'dilewati_pengguna' => 'kuning',
+    $warnaBlok = ['disimpan' => 'hijau', 'dilewati' => 'kuning', 'sudah_diimpor' => 'kuning',
+                  'dilewati_pengguna' => 'kuning',
                   'ditolak' => 'merah', 'kosong' => 'netral'];
 @endphp
 
@@ -22,16 +25,24 @@
 <section class="kelola-kepala">
     <div class="kontainer">
         <h1>Import Selesai</h1>
-        <p>{{ $t['disimpan'] > 0 ? 'Data kompensasi berhasil disimpan.' : 'Tidak ada data yang tersimpan dari file ini.' }}</p>
+        <p>
+            @if ($rekap)
+                Riwayat rekap PDF berhasil disimpan. Total kewajiban aktif tidak diubah.
+            @else
+                {{ $t['disimpan'] > 0 ? 'Data kompensasi berhasil disimpan.' : 'Tidak ada data yang tersimpan dari file ini.' }}
+            @endif
+        </p>
         <div class="ringkas">
             <div class="ringkas__item"><span class="ringkas__angka">{{ $t['disimpan'] }}</span><span class="ringkas__label">Baris tersimpan</span></div>
             <div class="ringkas__item"><span class="ringkas__angka">{{ $t['ditolak'] }}</span><span class="ringkas__label">Ditolak</span></div>
             @if (($t['dilewati_pengguna'] ?? 0) > 0)
                 <div class="ringkas__item"><span class="ringkas__angka">{{ $t['dilewati_pengguna'] }}</span><span class="ringkas__label">Dilewati</span></div>
             @endif
-            <div class="ringkas__item"><span class="ringkas__angka">{{ $t['jam'] }}</span><span class="ringkas__label">Total jam</span></div>
+            <div class="ringkas__item"><span class="ringkas__angka">{{ $t['jam'] }}</span><span class="ringkas__label">{{ $rekap ? 'Total PDF' : 'Total jam' }}</span></div>
             <div class="ringkas__item"><span class="ringkas__angka">{{ $t['akun_baru'] }}</span><span class="ringkas__label">Akun baru</span></div>
-            <div class="ringkas__item"><span class="ringkas__angka">{{ $t['notifikasi'] }}</span><span class="ringkas__label">Notifikasi terkirim</span></div>
+            @if (! $rekap)
+                <div class="ringkas__item"><span class="ringkas__angka">{{ $t['notifikasi'] }}</span><span class="ringkas__label">Notifikasi terkirim</span></div>
+            @endif
         </div>
     </div>
 </section>
@@ -99,6 +110,9 @@
 
                 <div class="impor__aksi">
                     <a href="{{ route('kompen.import') }}" class="btn btn--garis">Import Lagi</a>
+                    @if ($rekap && !empty($ringkasan['periode_id']))
+                        <a href="{{ route('kompen.index', ['periode' => $ringkasan['periode_id'], 'tampilan' => 'rekap']) }}" class="btn btn--solid">Lihat Rekap PDF</a>
+                    @endif
                     <a href="{{ route('kompen.index') }}" class="btn btn--solid">Ke Data Kompensasi</a>
                 </div>
             </div>

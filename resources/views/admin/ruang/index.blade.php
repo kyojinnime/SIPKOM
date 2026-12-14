@@ -9,7 +9,7 @@
 
 @section('konten')
 {{-- ===== BAGIAN: Kepala halaman dan ringkasan ===== --}}
-<section class="kelola-kepala">
+<section class="kelola-kepala kelola--ruang">
     <div class="kontainer">
         <h1>Kelola Ruang</h1>
         <p>Daftarkan ruang atau lab kompensasi, lengkapi foto dan detailnya, lalu tentukan pengawasnya. Pengawas membuka ruang dan mengatur kuota sesi.</p>
@@ -22,33 +22,59 @@
                 <span class="ringkas__angka" data-ringkas="dibuka">{{ $dibuka }}</span>
                 <span class="ringkas__label">Sedang Dibuka</span>
             </div>
+            <div class="ringkas__item">
+                <span class="ringkas__angka" data-ringkas="tanpa-kuota">{{ $tanpaKuota }}</span>
+                <span class="ringkas__label">Tanpa Kuota</span>
+            </div>
         </div>
     </div>
 </section>
 
 {{-- ===== BAGIAN: Pencarian, tombol tambah, dan daftar ===== --}}
-<section class="kontainer kelola">
+<section class="kontainer kelola kelola--ruang">
     <div class="panel">
         <div class="panel__bar">
             <div class="panel__alat">
+                {{-- Tab status: menyaring ruang yang sedang dibuka, tertutup, atau nonaktif --}}
+                <div class="tab" role="tablist" aria-label="Status ruang">
+                    <button type="button" class="tab__btn tab__btn--aktif" role="tab" aria-selected="true" data-tab="semua">
+                        Semua <span class="tab__jumlah" data-tab-jumlah="semua">{{ $ruang->count() }}</span>
+                    </button>
+                    <button type="button" class="tab__btn" role="tab" aria-selected="false" data-tab="buka" tabindex="-1">
+                        Dibuka <span class="tab__jumlah" data-tab-jumlah="buka">{{ $dibuka }}</span>
+                    </button>
+                    <button type="button" class="tab__btn" role="tab" aria-selected="false" data-tab="tutup" tabindex="-1">
+                        Tutup <span class="tab__jumlah" data-tab-jumlah="tutup">{{ $ruang->count() - $dibuka - $nonaktif }}</span>
+                    </button>
+                    <button type="button" class="tab__btn" role="tab" aria-selected="false" data-tab="nonaktif" tabindex="-1">
+                        Nonaktif <span class="tab__jumlah" data-tab-jumlah="nonaktif">{{ $nonaktif }}</span>
+                    </button>
+                </div>
                 <label class="cari">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                    <input type="search" placeholder="Cari ruang atau pengawas..." data-cari-input aria-label="Cari ruang atau pengawas">
+                    <input type="search" placeholder="Cari ruang, pengawas..." data-cari-input aria-label="Cari ruang, pengawas, atau jenis pekerjaan">
                 </label>
             </div>
-            <button type="button" class="btn btn--solid btn--tambah" data-tambah>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-7-7h14"/></svg>
-                Tambah Ruang
-            </button>
+            <div class="panel__aksi">
+                <a href="{{ route('admin.ruang.operasional') }}" class="btn btn--garis btn--tambah">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg>
+                    Operasional
+                </a>
+                <button type="button" class="btn btn--solid btn--tambah" data-tambah>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-7-7h14"/></svg>
+                    Tambah Ruang
+                </button>
+            </div>
         </div>
 
-        <ul class="daftar daftar--master" data-daftar="ruang" data-url="{{ route('admin.ruang.index') }}">
+        <ul class="daftar daftar--master daftar--ruang" data-daftar="ruang" data-url="{{ route('admin.ruang.index') }}"
+            aria-label="Daftar ruang kompensasi">
             @foreach($ruang as $item)
                 @include('admin.ruang._baris', ['item' => $item, 'nomor' => $loop->iteration])
             @endforeach
             <li class="kosong" data-kosong-awal @if($ruang->isNotEmpty()) hidden @endif>Belum ada ruang.</li>
         </ul>
-        <div class="kosong kosong--cari" data-kosong-cari hidden>Tidak ada ruang yang cocok dengan pencarian.</div>
+        <div class="kosong kosong--cari" data-kosong-cari hidden>Tidak ada ruang yang cocok dengan pencarian atau filter.</div>
     </div>
 </section>
 
@@ -107,7 +133,11 @@
                     </div>
                     <div class="foto-ruang__pilih">
                         <input type="file" id="foto" name="foto" accept="image/jpeg,image/png">
-                        <small>JPG atau PNG, maksimal 3 MB. Pilih berkas baru untuk mengganti foto lama.</small>
+                        <small>JPG atau PNG, maksimal 3 MB (6000 x 6000 piksel). Pilih berkas baru untuk mengganti foto lama.</small>
+                        <label class="cek-hapus" data-hapus-foto-bungkus hidden>
+                            <input type="checkbox" name="hapus_foto" value="1" data-hapus-foto>
+                            Hapus foto saat ini
+                        </label>
                     </div>
                 </div>
                 <span class="galat" data-galat="foto" role="alert"></span>

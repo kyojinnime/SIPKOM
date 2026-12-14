@@ -21,7 +21,7 @@
 <section class="kontainer kelola">
     <div class="panel panel--pratinjau">
         <div class="panel__bar">
-            <span class="sel-redup">Pratinjau dokumen PDF di bawah. Berkas unduhan berisi dokumen yang sama.</span>
+            <span class="sel-redup">Pratinjau dokumen PDF di bawah. Di sebagian ponsel pratinjau tidak tampil; gunakan tombol Unduh. Berkas unduhan berisi dokumen yang sama.</span>
             @include('partials.tombol-unduh', [
                 'url' => $unduhUrl,
                 'judul' => 'Unduh ' . $labelUnduh,

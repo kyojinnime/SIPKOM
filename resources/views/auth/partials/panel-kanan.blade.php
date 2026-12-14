@@ -1,23 +1,19 @@
 {{-- Panel kanan halaman login: judul SIPKOM, deskripsi, ilustrasi, dan kartu info. --}}
-@php
-    // Ilustrasi 3D buatan desainer; bila berkasnya belum ada, pakai logo SIPKOM agar panel tidak kosong.
-    $ilustrasi = file_exists(public_path('images/login-ilustrasi.png'))
-        ? 'images/login-ilustrasi.png'
-        : 'images/logo-sipkom-besar.png';
-@endphp
-
 <div class="login__panel">
     <h2 class="login__merek">SIPKOM</h2>
     <p class="login__tagline">Sistem Pengelolaan Kompensasi Mahasiswa</p>
 
     <p class="login__deskripsi">
-        Sistem Pengelola Kompensasi Mahasiswa (SIPKOM) Jurusan Teknik Informatika Politeknik Negeri
+        Sistem Pengelolaan Kompensasi Mahasiswa (SIPKOM) Jurusan Teknik Informatika Politeknik Negeri
         Bengkalis dirancang untuk membantu pengelolaan data dan proses kompensasi mahasiswa secara lebih
         efektif, efisien, dan terintegrasi.
     </p>
 
-    <img src="{{ asset($ilustrasi) }}" alt="" class="login__ilustrasi"
-        @if (str_contains($ilustrasi, 'logo-sipkom-besar')) data-cadangan="1" @endif>
+    <picture class="login__ilustrasi-bingkai">
+        <source srcset="{{ asset('images/login-ilustrasi.webp') }}" type="image/webp">
+        <img src="{{ asset('images/login-ilustrasi.png') }}" alt="" class="login__ilustrasi"
+            width="570" height="486" decoding="async">
+    </picture>
 
     <div class="login__info">
         <span class="login__info-ikon" aria-hidden="true">

@@ -13,7 +13,8 @@ class JumlahKompen extends Model
     protected $table = 'jumlah_kompen';
 
     protected $fillable = [
-        'mahasiswa_id', 'periode_id', 'jumlah_jam', 'keterangan',
+        'mahasiswa_id', 'kelas_id', 'periode_id', 'import_id',
+        'jumlah_jam', 'jumlah_kumulatif', 'keterangan', 'selesai_tanpa_form',
         'dibatalkan_pada', 'alasan_batal', 'mulai_dihitung_id',
     ];
 
@@ -25,6 +26,7 @@ class JumlahKompen extends Model
     protected $casts = [
         'dibatalkan_pada' => 'datetime',
         'mulai_dihitung_id' => 'integer',
+        'selesai_tanpa_form' => 'boolean',
     ];
 
     public function mahasiswa(): BelongsTo

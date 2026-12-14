@@ -90,6 +90,13 @@
 .field--galat select, .field--galat textarea { border-color: #c0504d; }
 .wajib { color: #c0504d; }
 
+/* Keterangan "(opsional)" menempel di label, bukan turun ke baris sendiri;
+   aturan .field small hanya untuk teks bantuan di bawah kolom. */
+.field label small {
+    display: inline; margin-left: 4px;
+    font-size: .75rem; font-weight: 400; color: var(--teks-redup);
+}
+
 /* Pratinjau foto ruang di dialog */
 .foto-ruang { display: flex; gap: 14px; align-items: flex-start; }
 .foto-ruang__pratinjau {
@@ -174,11 +181,15 @@
    [BARU] BAGIAN: Halaman Kelas
    ===================================================================== */
 
-/* Lingkaran nama kelas (mis. "4C") memakai huruf lebih kecil agar muat */
-.avatar--kelas { font-size: .82rem; letter-spacing: -.02em; }
+/* Lingkaran nama kelas (mis. "4C") memakai huruf lebih kecil agar muat.
+   Latar lebih tua agar teks putih lolos kontras WCAG AA. */
+.avatar--kelas { font-size: .82rem; letter-spacing: -.02em; background: var(--hijau-tua); }
+
+/* Ikon kalender periode juga memakai latar lebih tua untuk alasan yang sama */
+.daftar--periode .avatar { background: var(--hijau-tua); }
 
 /* Info kedua di bawah teks meta (mis. jumlah mahasiswa) */
-.meta__sub { display: block; margin-top: 2px; font-size: .75rem; opacity: .85; }
+.meta__sub { display: block; margin-top: 2px; font-size: .75rem; color: var(--teks-redup); }
 
 /* Peringatan lembut: kelas belum punya dosen wali */
 .meta--kosong { color: #a33a46; font-weight: 500; }
@@ -191,3 +202,268 @@
 
 /* Kotak info di dalam panel */
 .panel > .info-password { margin: 12px 0 0; }
+
+/* =====================================================================
+   [BARU] BAGIAN: Halaman Program Studi
+   daftar--ringkas hanya dipakai halaman ini, jadi aturannya aman di sini.
+   ===================================================================== */
+
+/* Jumlah kelas jadi pil: batas kolom terbaca jelas, tidak seperti teks bebas */
+.daftar--ringkas .meta {
+    justify-self: start;
+    padding: 3px 11px; border-radius: 999px;
+    background: var(--hijau-pucat); color: var(--hijau-tua);
+    font-size: .76rem; font-weight: 500; line-height: 1.5;
+}
+.daftar--ringkas .meta--kosong { background: #eef1ef; color: var(--teks-redup); }
+
+/* Kartu ringkasan di atas gradien: latar lebih gelap agar teks putih kecil lolos kontras */
+.kelola--prodi .ringkas__item {
+    background: rgba(6, 43, 29, .32);
+    border-color: rgba(255, 255, 255, .32);
+}
+.kelola--prodi .ringkas__label { opacity: 1; }
+
+/* Nama panjang turun baris (jangan dipotong "..."), termasuk di tablet */
+.daftar--master .identitas__nama {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: break-word;
+}
+
+/* Gerak masuk yang halus: hanya opacity/transform, tidak menggeser tata letak */
+@media (prefers-reduced-motion: no-preference) {
+    .kelola--prodi .panel {
+        animation: prodi-panel-masuk .45s cubic-bezier(.22, 1, .36, 1) both;
+    }
+    .kelola--prodi .ringkas__item {
+        animation: prodi-item-masuk .4s cubic-bezier(.22, 1, .36, 1) both;
+    }
+    .kelola--prodi .ringkas__item:nth-child(2) { animation-delay: .06s; }
+}
+
+@keyframes prodi-panel-masuk {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: none; }
+}
+
+@keyframes prodi-item-masuk {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .kelola--prodi .panel,
+    .kelola--prodi .ringkas__item { animation: none; }
+}
+
+/* =====================================================================
+   BAGIAN: Halaman Kelas dan Periode
+   ===================================================================== */
+
+/* Kelas tanpa dosen wali: penanda lembut, bukan teks merah penuh yang membuat
+   dua puluh baris terlihat seperti galat. */
+.wali-kosong {
+    display: inline-block;
+    padding: 2px 10px; border-radius: 999px;
+    background: #fdf3e3; color: #8a5a16;
+    font-size: .76rem; font-weight: 500;
+}
+
+/* Lencana semester berjalan dan kelas yang belum mulai */
+.status-akun--semester { background: #e6f0ea; color: var(--hijau-tua); font-weight: 600; }
+.status-akun--belum { background: #eef1ef; color: #4f6259; }
+
+/* Kelas yang belum mulai tetap terbaca, tetapi tidak menonjol seperti kelas aktif */
+.baris--belum .avatar { background: #c9d6cf; }
+.baris--belum .identitas__nama { color: var(--teks-redup); }
+
+/* Bila bilah alat terpaksa turun baris (tablet), tombol tambah tetap rata kanan */
+.kelola--kelas .panel__bar .btn--tambah,
+.kelola--periode .panel__bar .btn--tambah { margin-left: auto; }
+
+/* Gerak masuk halaman: panel dan kartu ringkasan, lalu baris daftar bertahap.
+   Hanya opacity/transform agar tidak menggeser tata letak. */
+@media (prefers-reduced-motion: no-preference) {
+    .kelola--kelas .panel,
+    .kelola--periode .panel {
+        animation: master-panel-masuk .45s cubic-bezier(.22, 1, .36, 1) both;
+    }
+    .kelola--kelas .ringkas__item,
+    .kelola--periode .ringkas__item {
+        animation: master-item-masuk .4s cubic-bezier(.22, 1, .36, 1) both;
+    }
+    .kelola--kelas .ringkas__item:nth-child(2),
+    .kelola--periode .ringkas__item:nth-child(2) { animation-delay: .06s; }
+    .kelola--kelas .ringkas__item:nth-child(3),
+    .kelola--periode .ringkas__item:nth-child(3) { animation-delay: .12s; }
+    .kelola--kelas .ringkas__item:nth-child(4),
+    .kelola--periode .ringkas__item:nth-child(4) { animation-delay: .18s; }
+
+    .daftar--kelas .baris,
+    .daftar--periode .baris {
+        animation: master-baris-masuk .32s cubic-bezier(.22, 1, .36, 1) both;
+    }
+    .daftar--kelas .baris:nth-child(2),
+    .daftar--periode .baris:nth-child(2) { animation-delay: .03s; }
+    .daftar--kelas .baris:nth-child(3),
+    .daftar--periode .baris:nth-child(3) { animation-delay: .06s; }
+    .daftar--kelas .baris:nth-child(4),
+    .daftar--periode .baris:nth-child(4) { animation-delay: .09s; }
+    .daftar--kelas .baris:nth-child(5),
+    .daftar--periode .baris:nth-child(5) { animation-delay: .12s; }
+    .daftar--kelas .baris:nth-child(6),
+    .daftar--periode .baris:nth-child(6) { animation-delay: .15s; }
+    .daftar--kelas .baris:nth-child(7),
+    .daftar--periode .baris:nth-child(7) { animation-delay: .18s; }
+    .daftar--kelas .baris:nth-child(8),
+    .daftar--periode .baris:nth-child(8) { animation-delay: .21s; }
+}
+
+@keyframes master-panel-masuk {
+    from { opacity: 0; transform: translateY(14px); }
+    to   { opacity: 1; transform: none; }
+}
+
+@keyframes master-item-masuk {
+    from { opacity: 0; transform: translateY(7px); }
+    to   { opacity: 1; transform: none; }
+}
+
+@keyframes master-baris-masuk {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .kelola--kelas .panel,
+    .kelola--kelas .ringkas__item,
+    .kelola--kelas .baris,
+    .kelola--periode .panel,
+    .kelola--periode .ringkas__item,
+    .kelola--periode .baris { animation: none; }
+}
+
+/* HP: tab tiga bagian muat sebaris, angka ringkasan dua kolom agar tidak berdesakan */
+@media (max-width: 720px) {
+    /* Tiga tab kelas tidak cocok dengan pola 2x2 milik halaman akun */
+    .kelola--kelas .tab {
+        display: flex; width: 100%; border-radius: 999px;
+    }
+    .kelola--kelas .tab__btn {
+        flex: 1 1 0; justify-content: center;
+        gap: 5px; padding: 8px 4px; font-size: .78rem; white-space: nowrap;
+    }
+    .kelola--kelas .tab__jumlah { min-width: 20px; padding: 1px 6px; }
+
+    .kelola--kelas .ringkas,
+    .kelola--periode .ringkas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* HP kecil (<=480px): tiga kolom terlalu sempit; status turun ke baris sendiri
+   agar nama kelas dan prodi tidak terpotong di tengah kata. */
+@media (max-width: 480px) {
+    .daftar--kelas .baris,
+    .daftar--periode .baris {
+        grid-template-areas: "nomor identitas identitas" ". meta meta" ". status tindakan";
+    }
+    .daftar--kelas .status-akun { justify-self: start; }
+    .daftar--kelas .tindakan,
+    .daftar--periode .tindakan { justify-self: end; }
+    .daftar--periode .status-slot { justify-self: start; }
+}
+
+/* =====================================================================
+   BAGIAN: Halaman Kelola Ruang
+   ===================================================================== */
+
+/* Tombol di kanan bilah alat: tautan Operasional dan tombol Tambah */
+.panel__aksi { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+/* Ruang adalah tempat, bukan orang: sudut membulat (bukan lingkaran) agar
+   mudah dibedakan dari daftar akun. */
+.daftar--ruang .avatar {
+    flex-basis: 46px; width: 46px; height: 46px; border-radius: 13px;
+    background: linear-gradient(140deg, var(--hijau-kartu), var(--hijau-tua));
+}
+.daftar--ruang .avatar svg { width: 22px; height: 22px; }
+.daftar--ruang .avatar--foto { background: var(--hijau-pucat); }
+.daftar--ruang .baris--nonaktif .avatar--foto img { filter: grayscale(1); opacity: .7; }
+
+/* Rincian di bawah nama: satu baris, dipotong dengan elipsis bila terlalu panjang.
+   Teks lengkap tetap ada di atribut title. */
+.daftar--ruang .identitas__email {
+    display: block; max-width: 100%;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.daftar--ruang .pemisah { opacity: .5; }
+.catatan-kosong { color: var(--teks-redup); }
+
+/* Kotak centang hapus foto lama di dialog */
+.cek-hapus {
+    display: flex; align-items: center; gap: 8px;
+    margin-top: 8px; font-size: .78rem; font-weight: 500;
+    color: #8a5a16; cursor: pointer;
+}
+.cek-hapus input { width: 16px; height: 16px; margin: 0; accent-color: #a33a46; }
+
+/* Gerak masuk halaman: satu urutan singkat, hanya opacity/transform,
+   dan dimatikan saat pengguna memilih "kurangi gerakan". */
+@media (prefers-reduced-motion: no-preference) {
+    .kelola--ruang .panel {
+        animation: master-panel-masuk .45s cubic-bezier(.22, 1, .36, 1) both;
+    }
+    .kelola--ruang .ringkas__item {
+        animation: master-item-masuk .4s cubic-bezier(.22, 1, .36, 1) both;
+    }
+    .kelola--ruang .ringkas__item:nth-child(2) { animation-delay: .06s; }
+    .kelola--ruang .ringkas__item:nth-child(3) { animation-delay: .12s; }
+
+    .daftar--ruang .baris {
+        animation: master-baris-masuk .32s cubic-bezier(.22, 1, .36, 1) both;
+    }
+    /* Baris hasil simpan tetap tersorot; aturan ini menimpa animation tunggal .baris--baru */
+    .daftar--ruang .baris--baru {
+        animation: master-baris-masuk .32s cubic-bezier(.22, 1, .36, 1) both,
+                   sorot 2.6s ease;
+    }
+    .daftar--ruang .baris:nth-child(2) { animation-delay: .03s; }
+    .daftar--ruang .baris:nth-child(3) { animation-delay: .06s; }
+    .daftar--ruang .baris:nth-child(4) { animation-delay: .09s; }
+    .daftar--ruang .baris:nth-child(5) { animation-delay: .12s; }
+    .daftar--ruang .baris:nth-child(6) { animation-delay: .15s; }
+    .daftar--ruang .baris:nth-child(7) { animation-delay: .18s; }
+    .daftar--ruang .baris:nth-child(8) { animation-delay: .21s; }
+    .daftar--ruang .baris:nth-child(9) { animation-delay: .24s; }
+    .daftar--ruang .baris:nth-child(10) { animation-delay: .27s; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .kelola--ruang .panel,
+    .kelola--ruang .ringkas__item,
+    .daftar--ruang .baris { animation: none; }
+}
+
+/* HP: empat tab status menjadi 2x2 agar tidak berdesakan */
+@media (max-width: 720px) {
+    .panel__aksi { flex-direction: column; align-items: stretch; }
+    .panel__aksi .btn { justify-content: center; }
+
+    /* Rincian boleh dua baris; jangan potong "mahasiswa" di tengah kata */
+    .daftar--ruang .identitas__email {
+        white-space: normal; overflow: hidden; text-overflow: clip;
+        display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    }
+
+    .kelola--ruang .tab {
+        display: grid; width: 100%;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        border-radius: 14px;
+    }
+    .kelola--ruang .tab__btn {
+        justify-content: center; gap: 5px;
+        padding: 8px 6px; font-size: .78rem; white-space: nowrap;
+    }
+    .kelola--ruang .tab__jumlah { min-width: 20px; padding: 1px 6px; }
+}

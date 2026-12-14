@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Kompen\UnggahImportRequest;
 use App\Models\JumlahKompen;
 use App\Models\Periode;
+use App\Models\RiwayatImpor;
 use App\Services\CakupanKompen;
 use App\Services\Impor\ImportKompenService;
 use App\Services\Impor\ImportValidator;
@@ -33,9 +34,12 @@ class ImportKompenController extends Controller
         $admin = CakupanKompen::semua($user);
         $periodeAktif = Periode::yangAktif();
 
-        // Pilihan periode: admin semua (terbaru dulu; urutan enum ganjil < genap), dosen wali hanya periode aktif
+        // Pilihan periode: import aktif hanya periode aktif; admin juga melihat periode lama
+        // untuk mode rekap. Periode yang lebih baru dari aktif tidak ditampilkan.
         $daftarPeriode = $admin
             ? Periode::orderByDesc('tahun_ajaran')->orderByDesc('semester')->get()
+                ->filter(fn (Periode $p) => $periodeAktif === null || ! $p->lebihBaruDari($periodeAktif))
+                ->values()
             : collect([$periodeAktif])->filter();
 
         // Kondisi yang membuat form tidak boleh tampil
@@ -48,9 +52,18 @@ class ImportKompenController extends Controller
                 : 'Belum ada periode aktif. Hubungi admin.';
         }
 
+        $rekapTerakhir = $admin
+            ? RiwayatImpor::with('periode', 'kelas', 'user')
+                ->where('mode', 'rekap')
+                ->latest('id')
+                ->limit(10)
+                ->get()
+            : collect();
+
         return view('kompen.import.unggah', [
             'admin' => $admin,
             'daftarPeriode' => $daftarPeriode,
+            'rekapTerakhir' => $rekapTerakhir,
             // Kosong = otomatis dari kode semester di file
             'periodeDipilih' => old('periode_id'),
             'pesanBlokir' => $pesanBlokir,
@@ -76,15 +89,19 @@ class ImportKompenController extends Controller
         }
 
         $berkas = $request->file('berkas');
+        $hash = hash_file('sha256', $berkas->getRealPath());
 
         // Baca PDF; galat apa pun menjadi pesan ramah di bawah kolom berkas
         try {
             $hasil = $parser->parse($berkas->getRealPath());
         } catch (PdfTidakValidException $e) {
             return back()
-                ->withInput($request->only('periode_id'))
+                ->withInput($request->only('periode_id', 'mode'))
                 ->withErrors(['berkas' => $e->getMessage()]);
         }
+
+        // Pilihan periode: kosong = dibaca otomatis dari kode semester di file
+        $mode = $request->validated('mode') ?? 'aktif';
 
         // Periode: pilihan manual, atau otomatis dari kode semester di footer file
         $periode = $request->validated('periode_id')
@@ -95,24 +112,53 @@ class ImportKompenController extends Controller
             $kode = $hasil['meta']['id_semester'];
 
             return back()
-                ->withInput($request->only('periode_id'))
+                ->withInput($request->only('periode_id', 'mode'))
                 ->withErrors(['periode_id' => $kode === null
                     ? 'Kode semester tidak terbaca dari file. Pilih periode secara manual.'
                     : "Periode untuk kode semester {$kode} belum ada di Data Master. Buat dulu atau pilih periode secara manual."]);
         }
 
-        // Dosen wali hanya boleh mengimpor ke periode aktif, termasuk hasil deteksi otomatis
-        if (! CakupanKompen::semua($user) && ! $periode->aktif) {
+        $aktif = Periode::yangAktif();
+
+        if ($mode === 'rekap') {
+            if (! CakupanKompen::semua($user)) {
+                return back()->withInput($request->only('periode_id', 'mode'))
+                    ->withErrors(['mode' => 'Mode rekap hanya dapat dijalankan admin.']);
+            }
+            if ($aktif === null || (int) $periode->id === (int) $aktif->id || $periode->lebihBaruDari($aktif)) {
+                return back()->withInput($request->only('periode_id', 'mode'))
+                    ->withErrors(['periode_id' => 'Rekap hanya untuk periode sebelum periode aktif (' . ($aktif?->label() ?? 'belum ada') . ').']);
+            }
+        } else {
+            // Dosen wali hanya boleh mengimpor ke periode aktif
+            if (! CakupanKompen::semua($user) && ! $periode->aktif) {
+                return back()
+                    ->withInput($request->only('periode_id', 'mode'))
+                    ->withErrors(['periode_id' => "File ini untuk {$periode->label()}, bukan periode aktif. Hubungi admin bila data lama perlu diimpor."]);
+            }
+
+            // Import aktif tidak boleh untuk periode lama/baru selain periode aktif.
+            if ($aktif === null || (int) $periode->id !== (int) $aktif->id) {
+                return back()
+                    ->withInput($request->only('periode_id', 'mode'))
+                    ->withErrors(['periode_id' => 'Import aktif hanya untuk periode aktif (' . ($aktif?->label() ?? 'belum ada') . '). Pilih mode rekap untuk data lama.']);
+            }
+        }
+
+        // File identik yang sudah pernah diterapkan sebagai data aktif di periode lain
+        // tidak boleh dijadikan rekap periode ini.
+        if ($mode === 'rekap' && ($bentrok = $this->rekapPeriodeBentrok($hash, $periode))) {
             return back()
-                ->withInput($request->only('periode_id'))
-                ->withErrors(['periode_id' => "File ini untuk {$periode->label()}, bukan periode aktif. Hubungi admin bila data lama perlu diimpor."]);
+                ->withInput($request->only('periode_id', 'mode'))
+                ->withErrors(['berkas' => 'File identik sudah pernah diimpor sebagai data aktif untuk periode ' . ($bentrok->periode?->label() ?? '-') . '. Periksa kembali periode PDF sebelum menjadikannya rekap.']);
         }
 
         // Periksa terhadap database dan aturan bisnis; hasilnya "rencana" untuk pratinjau
         $rencana = $validator->analisis(
             $hasil, $periode, $user,
             $berkas->getClientOriginalName(),
-            hash_file('sha256', $berkas->getRealPath())
+            $hash,
+            $mode
         );
 
         // Simpan di cache; kunci memuat id akun sehingga pratinjau tidak bisa dibuka akun lain
@@ -137,6 +183,7 @@ class ImportKompenController extends Controller
         Cache::put($kunci.':data', [
             'hasil' => $hasil,
             'periode_id' => $periode->id,
+            'mode' => $mode,
             'nama_berkas' => $rencana['nama_berkas'],
             'hash' => $rencana['hash'],
             'pilih_tersedia' => $tersedia,
@@ -165,6 +212,19 @@ class ImportKompenController extends Controller
     private function kunciCache(int $userId, string $token): string
     {
         return "impor_pratinjau:{$userId}:{$token}";
+    }
+
+    /** Riwayat import file identik sebagai data aktif pada periode lain, bila ada. */
+    private function rekapPeriodeBentrok(string $hash, Periode $periode): ?RiwayatImpor
+    {
+        return RiwayatImpor::with('periode')
+            ->where('hash_berkas', $hash)
+            ->where('periode_id', '!=', $periode->id)
+            // Rekap lama boleh memakai file yang sama untuk arsip periode lain;
+            // yang berbahaya adalah file yang pernah diterapkan sebagai data aktif.
+            ->where('mode', '!=', 'rekap')
+            ->orderByDesc('id')
+            ->first();
     }
 
     /** Kunci cache ringkasan hasil simpan, terikat pada akun pengimpor. */
@@ -197,6 +257,7 @@ class ImportKompenController extends Controller
             'pilih_dikirim' => ['nullable', 'boolean'],
             'pilih' => ['nullable', 'array'],
             'pilih.*' => ['string', 'regex:/^\d+:\d+$/'],
+            'konfirmasi_turun' => ['nullable', 'boolean'],
         ]);
 
         // Form lama tanpa penanda = simpan semua baris. Penanda tanpa isi = tidak ada yang dipilih.
@@ -204,8 +265,28 @@ class ImportKompenController extends Controller
 
         // Dosen wali hanya boleh mengimpor ke periode aktif (aturan yang sama dengan halaman unggah)
         $periode = Periode::findOrFail($data['periode_id']);
-        if (! CakupanKompen::semua($user) && ! $periode->aktif) {
-            return back()->withErrors(['simpan' => 'Periode ini tidak lagi aktif. Unggah ulang file Anda.']);
+        $mode = $data['mode'] ?? 'aktif';
+        $aktif = Periode::yangAktif();
+
+        if ($mode === 'rekap') {
+            if (! CakupanKompen::semua($user)) {
+                return back()->withErrors(['simpan' => 'Mode rekap hanya dapat dijalankan admin.']);
+            }
+            if ($aktif === null || (int) $periode->id === (int) $aktif->id || $periode->lebihBaruDari($aktif)) {
+                return back()->withErrors(['simpan' => 'Rekap hanya untuk periode sebelum periode aktif.']);
+            }
+        } else {
+            if (! CakupanKompen::semua($user) && ! $periode->aktif) {
+                return back()->withErrors(['simpan' => 'Periode ini tidak lagi aktif. Unggah ulang file Anda.']);
+            }
+            if ($aktif === null || (int) $periode->id !== (int) $aktif->id) {
+                return back()->withErrors(['simpan' => 'Import aktif hanya untuk periode aktif. Pilih mode rekap untuk data lama.']);
+            }
+        }
+
+        // Pemeriksaan ulang di sisi simpan: pratinjau bisa saja sudah usang.
+        if ($mode === 'rekap' && ($bentrok = $this->rekapPeriodeBentrok($data['hash'], $periode))) {
+            return back()->withErrors(['simpan' => 'File identik sudah pernah diimpor sebagai data aktif untuk periode ' . ($bentrok->periode?->label() ?? '-') . '. Periksa kembali periode PDF sebelum menjadikannya rekap.']);
         }
 
         // Kunci agar klik ganda atau dua tab tidak menyimpan dua kali
@@ -218,7 +299,9 @@ class ImportKompenController extends Controller
             $ringkasan = $service->simpan(
                 $data['hasil'], $periode, $user, $data['nama_berkas'], $data['hash'],
                 $input['timpa'] ?? [], $input['nolkan'] ?? [], $pilih,
-                $data['pilih_tersedia'] ?? null
+                $data['pilih_tersedia'] ?? null,
+                $request->boolean('konfirmasi_turun'),
+                $mode
             );
         } catch (Throwable $e) {
             report($e);   // galat lengkap masuk storage/logs/laravel.log

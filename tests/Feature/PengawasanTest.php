@@ -10,6 +10,7 @@ use App\Models\Periode;
 use App\Models\Ruang;
 use App\Models\SesiRuang;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Schema;
 use Tests\Support\SiapkanData;
 use Tests\TestCase;
@@ -104,6 +105,17 @@ class PengawasanTest extends TestCase
             ->assertOk()->assertJsonCount(0, 'hasil');
     }
 
+    public function test_pencarian_catat_jam_tidak_membocorkan_hasil_dari_nim_di_luar_cakupan(): void
+    {
+        [, , $mhsB, $pa] = $this->siapkanDuaRuang();
+
+        // NIM B ada di ruang pengawas lain; hasil untuk pengawas A harus kosong.
+        $this->actingAs($pa->user)
+            ->getJson(route('pengawas.pengawasan.mahasiswa', ['q' => $mhsB->nim]))
+            ->assertOk()
+            ->assertJsonCount(0, 'hasil');
+    }
+
     public function test_dashboard_menghitung_kartu_dalam_cakupan(): void
     {
         [$periode, $mhsA, , $pa, , $ruangA] = $this->siapkanDuaRuang();
@@ -184,6 +196,20 @@ class PengawasanTest extends TestCase
             ->assertOk()
             ->assertViewHas('ruangDibuka', 1)
             ->assertViewHas('ruangPenuh', 1);
+    }
+
+    public function test_dashboard_tidak_menghitung_ruang_nonaktif_sebagai_penuh(): void
+    {
+        [, , , $pa, , $ruangA] = $this->siapkanDuaRuang();
+
+        // Ruang nonaktif tidak dibuka, jadi tidak boleh dihitung "penuh" walau sesinya berisi.
+        $ruangA->update(['aktif' => false, 'status_tersedia' => true]);
+        SesiRuang::where('ruang_id', $ruangA->id)->firstOrFail()->update(['kuota' => 1]);
+
+        $this->actingAs($pa->user)->get(route('pengawas.dashboard'))
+            ->assertOk()
+            ->assertViewHas('ruangDibuka', 0)
+            ->assertViewHas('ruangPenuh', 0);
     }
 
     public function test_hapus_dan_ubah_dari_daftar_tetap_terotorisasi(): void
@@ -278,5 +304,108 @@ class PengawasanTest extends TestCase
             ->assertSee('data-catat-buka', false)
             ->assertSee('data-ubah-realisasi', false)
             ->assertSee('data-hapus-realisasi', false);
+    }
+
+    /** Kompensasi yang sudah ditutup tetap terlihat agar riwayat tidak hilang. */
+    public function test_pengajuan_selesai_tetap_tampil_di_daftar(): void
+    {
+        $periode = $this->buatPeriode();
+        $kelas = $this->buatKelas($periode, null);
+        $mhs = $this->buatMahasiswa($kelas, '6304240001', 'Mahasiswa Selesai', $periode, 16, true);
+        $pengawas = $this->buatPengawas('Pengawas', 'p1');
+        $ruang = $this->buatRuang($pengawas);
+
+        $pengajuan = $this->buatPengajuan($mhs, $ruang, null, PengajuanKompen::DITERIMA);
+        $pengajuan->update([
+            'status'      => PengajuanKompen::SELESAI,
+            'selesai_pada' => now(),
+        ]);
+
+        $this->actingAs($pengawas->user)->get(route('pengawas.pengawasan'))
+            ->assertOk()
+            ->assertSee('Mahasiswa Selesai')
+            ->assertSee('Sudah ditutup')
+            ->assertViewHas('totalMahasiswa', 1);
+    }
+
+    /** Ruang nonaktif tidak dihitung sebagai ruang yang sedang dibuka. */
+    public function test_ringkasan_ruang_dibuka_hanya_menghitung_ruang_aktif(): void
+    {
+        $pengawas = $this->buatPengawas('Pengawas', 'p1');
+        $this->buatRuang($pengawas, null, ['status_tersedia' => true]);
+        $this->buatRuang($pengawas, null, [
+            'nama_ruang'     => 'Lab Nonaktif',
+            'status_tersedia' => true,
+            'aktif'           => false,
+        ]);
+
+        $this->actingAs($pengawas->user)->get(route('pengawas.pengawasan'))
+            ->assertOk()
+            ->assertViewHas('ruangDibuka', 1);
+    }
+
+    /** Satu mahasiswa dengan dua pengajuan diterima hanya muncul sekali di pencarian. */
+    public function test_pencarian_tidak_mengembalikan_mahasiswa_ganda(): void
+    {
+        $periode = $this->buatPeriode();
+        $kelas = $this->buatKelas($periode, null);
+        $mhs = $this->buatMahasiswa($kelas, '6304240001', 'Mahasiswa Ganda', $periode, 16, true);
+        $pengawas = $this->buatPengawas('Pengawas', 'p1');
+        $ruangA = $this->buatRuang($pengawas, null, ['nama_ruang' => 'Lab A']);
+        $ruangB = $this->buatRuang($pengawas, null, ['nama_ruang' => 'Lab B']);
+
+        $this->buatPengajuan($mhs, $ruangA, null, PengajuanKompen::DITERIMA);
+        $this->buatPengajuan($mhs, $ruangB, null, PengajuanKompen::DITERIMA);
+
+        $this->actingAs($pengawas->user)
+            ->getJson(route('pengawas.pengawasan.mahasiswa', ['q' => 'Ganda']))
+            ->assertOk()
+            ->assertJsonCount(1, 'hasil');
+    }
+
+    /** Ruang nonaktif menolak jam baru, tetapi riwayat lama tetap bisa dikoreksi. */
+    public function test_catat_realtisasi_di_ruang_nonaktif_ditolak(): void
+    {
+        $periode = $this->buatPeriode();
+        $kelas = $this->buatKelas($periode, null);
+        $mhs = $this->buatMahasiswa($kelas, '6304240001', 'Mahasiswa Nonaktif', $periode, 16, true);
+        $pengawas = $this->buatPengawas('Pengawas', 'p1');
+        $ruang = $this->buatRuang($pengawas, null, ['aktif' => false]);
+        $pengajuan = $this->buatPengajuan($mhs, $ruang, null, PengajuanKompen::DITERIMA);
+
+        $this->actingAs($pengawas->user)
+            ->postJson(route('pengawas.realisasi.catat'), [
+                'pengajuan_id' => $pengajuan->id,
+                'mahasiswa_id' => $mhs->id,
+                'ruang_id'     => $ruang->id,
+                'tanggal'      => now()->toDateString(),
+                'jam_kredit'   => 2,
+                'bukti'        => [UploadedFile::fake()->image('bukti.jpg', 100, 100)],
+            ])
+            ->assertForbidden();
+    }
+
+    /** Menutup pengajuan tanpa jam tetap boleh walau ruangnya nonaktif. */
+    public function test_selesaikan_dengan_jam_baru_di_ruang_nonaktif_ditolak(): void
+    {
+        $periode = $this->buatPeriode();
+        $kelas = $this->buatKelas($periode, null);
+        $mhs = $this->buatMahasiswa($kelas, '6304240001', 'Mahasiswa Nonaktif', $periode, 16, true);
+        $pengawas = $this->buatPengawas('Pengawas', 'p1');
+        $ruang = $this->buatRuang($pengawas, null, ['aktif' => false]);
+        $pengajuan = $this->buatPengajuan($mhs, $ruang, null, PengajuanKompen::DITERIMA);
+
+        $this->actingAs($pengawas->user)
+            ->postJson(route('pengawas.pengajuan.selesaikan', $pengajuan->id), [
+                'catat_jam'  => 1,
+                'tanggal'    => now()->toDateString(),
+                'jam_kredit' => 2,
+                'bukti'      => [UploadedFile::fake()->image('bukti.jpg', 100, 100)],
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath(
+                'errors.catat_jam.0',
+                'Ruang sudah nonaktif. Tutup pengajuan tanpa menambah jam baru.'
+            );
     }
 }

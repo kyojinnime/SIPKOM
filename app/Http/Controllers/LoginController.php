@@ -2,9 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\DosenWali;
-use App\Models\Pengawas;
-use App\Models\User;
+use App\Services\PencariAkun;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -33,7 +31,7 @@ class LoginController extends Controller
     }
 
     /** Memproses login: validasi, batas percobaan, cek password, cek akun aktif, buat sesi. */
-    public function proses(Request $request): RedirectResponse
+    public function proses(Request $request, PencariAkun $pencari): RedirectResponse
     {
         $data = $request->validate([
             'username' => ['required', 'string', 'max:50'],
@@ -47,7 +45,7 @@ class LoginController extends Controller
         $username = trim($data['username']);
 
         // Cari akun lewat username, email, lalu NIP dosen/pengawas.
-        $user = $this->cariAkun($username);
+        $user = $pencari->cari($username);
 
         // Kunci pembatas: satu akun dihitung satu, apa pun nama yang diketik (username atau email),
         // supaya bergantian memakai keduanya tidak menggandakan jatah percobaan.
@@ -88,6 +86,11 @@ class LoginController extends Controller
             return $this->gagal($request, 'Akun Anda dinonaktifkan. Hubungi admin.');
         }
 
+        // Naikkan hash lama ke parameter terbaru tanpa mengubah password pengguna.
+        if (Hash::needsRehash($user->password)) {
+            $user->forceFill(['password' => $data['password']])->save();
+        }
+
         // Berhasil: bersihkan hitungan gagal, buat sesi baru (cegah session fixation).
         // 'Ingat saya' memakai cookie remember Laravel agar tetap masuk walau browser ditutup.
         RateLimiter::clear($kunci);
@@ -95,43 +98,10 @@ class LoginController extends Controller
         $request->session()->regenerate();
 
         // Ke halaman tujuan semula bila ada, kalau tidak ke Beranda.
-        // 'ganti_password' dibaca popup wajib ganti password (Langkah 8) pada halaman berikutnya.
-        return redirect()->intended(route('beranda'))
-            ->with('ganti_password', (bool) $user->must_change_password);
-    }
-
-    /** Cari akun lewat username, email, lalu NIP dosen/pengawas. */
-    private function cariAkun(string $pengenal): ?User
-    {
-        $akun = User::where('username', $pengenal)->first()
-            ?? User::where('email', $pengenal)->first();
-
-        if ($akun) {
-            return $akun;
-        }
-
-        // NIP boleh diketik dengan spasi, titik, atau strip.
-        $nomor = preg_replace('/[\s.\-]/', '', $pengenal) ?? '';
-
-        if (! ctype_digit($nomor) || strlen($nomor) < 8 || strlen($nomor) > 30) {
-            return null;
-        }
-
-        $kandidat = DosenWali::with('user')->where('nip', $nomor)->get()
-            ->merge(Pengawas::with('user')->where('nip', $nomor)->get())
-            ->pluck('user')
-            ->filter()
-            ->unique('id')
-            ->values();
-
-        // Satu NIP harus menunjuk tepat satu akun; data lama yang ganda gagal tertutup.
-        if ($kandidat->count() !== 1) {
-            return null;
-        }
-
-        $user = $kandidat->first();
-
-        return in_array($user->role, ['dosen_wali', 'pengawas'], true) ? $user : null;
+        // Akun dengan password awal tetap bisa memakai halaman mana pun; popup pengingat
+        // dibuka otomatis lewat flag 'ganti_password' dan bisa ditutup dengan "Nanti"
+        // (permintaan klien: jangan memblokir akses data).
+        return redirect()->intended(route('beranda'))->with('ganti_password', $user->must_change_password);
     }
 
     /** Keluar: hapus sesi dan token CSRF, kembali ke Beranda. */

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\LogAktivitas;
 use App\Models\Prodi;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,8 +17,9 @@ class ProdiController extends Controller
     public function index()
     {
         $prodi = Prodi::withCount('kelas')->orderBy('nama_prodi')->get();
+        $totalKelas = $prodi->sum('kelas_count'); // sudah ada dari withCount, tanpa query tambahan
 
-        return view('admin.prodi.index', compact('prodi'));
+        return view('admin.prodi.index', compact('prodi', 'totalKelas'));
     }
 
     /**
@@ -42,17 +44,33 @@ class ProdiController extends Controller
         ];
     }
 
+    /** Balasan 422 untuk nama bentrok, termasuk saat dua admin menyimpan bersamaan. */
+    private function galatNamaBentrok(): JsonResponse
+    {
+        $pesan = 'Program studi dengan nama ini sudah ada.';
+
+        return response()->json([
+            'message' => $pesan,
+            'errors'  => ['nama_prodi' => [$pesan]],
+        ], 422);
+    }
+
     /** Simpan prodi baru. Balasan 201 berisi pesan dan HTML satu baris. */
     public function store(Request $request): JsonResponse
     {
         $valid = $request->validate($this->aturan(), $this->pesan());
 
-        $prodi = DB::transaction(function () use ($valid) {
-            $prodi = Prodi::create($valid);
-            LogAktivitas::catat('prodi_tambah', $prodi, null, ['nama_prodi' => $prodi->nama_prodi]);
+        try {
+            $prodi = DB::transaction(function () use ($valid) {
+                $prodi = Prodi::create($valid);
+                LogAktivitas::catat('prodi_tambah', $prodi, null, ['nama_prodi' => $prodi->nama_prodi]);
 
-            return $prodi;
-        });
+                return $prodi;
+            });
+        } catch (QueryException $e) {
+            if ((string) $e->getCode() === '23000') { return $this->galatNamaBentrok(); }
+            throw $e;
+        }
 
         return $this->balasan($prodi, 'Program studi ditambahkan.', 201);
     }
@@ -64,10 +82,15 @@ class ProdiController extends Controller
         $lama = ['nama_prodi' => $prodi->nama_prodi];
         $valid = $request->validate($this->aturan($id), $this->pesan());
 
-        DB::transaction(function () use ($prodi, $valid, $lama) {
-            $prodi->update($valid);
-            LogAktivitas::catat('prodi_ubah', $prodi, $lama, ['nama_prodi' => $prodi->nama_prodi]);
-        });
+        try {
+            DB::transaction(function () use ($prodi, $valid, $lama) {
+                $prodi->update($valid);
+                LogAktivitas::catat('prodi_ubah', $prodi, $lama, ['nama_prodi' => $prodi->nama_prodi]);
+            });
+        } catch (QueryException $e) {
+            if ((string) $e->getCode() === '23000') { return $this->galatNamaBentrok(); }
+            throw $e;
+        }
 
         return $this->balasan($prodi, 'Program studi diperbarui.');
     }
@@ -85,10 +108,20 @@ class ProdiController extends Controller
             ], 409);
         }
 
-        DB::transaction(function () use ($prodi) {
-            $prodi->delete();
-            LogAktivitas::catat('prodi_hapus', $prodi, ['nama_prodi' => $prodi->nama_prodi], null);
-        });
+        try {
+            DB::transaction(function () use ($prodi) {
+                $prodi->delete();
+                LogAktivitas::catat('prodi_hapus', $prodi, ['nama_prodi' => $prodi->nama_prodi], null);
+            });
+        } catch (QueryException $e) {
+            // Kelas baru bisa ditambahkan di antara cek dan hapus: kunci asing menolak (23000).
+            if ((string) $e->getCode() === '23000') {
+                return response()->json([
+                    'pesan' => 'Tidak bisa dihapus: prodi baru saja dipakai kelas.',
+                ], 409);
+            }
+            throw $e;
+        }
 
         return response()->json(['pesan' => 'Program studi dihapus.', 'id' => $id]);
     }

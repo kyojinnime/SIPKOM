@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Tests\Support\SiapkanData;
 use Tests\TestCase;
@@ -161,6 +163,29 @@ class LoginNipTest extends TestCase
             'username' => '198701234567890123',
             'password' => 'rahasia123',
         ])->assertSessionHas('ganti_password', true);
+    }
+
+    public function test_hash_password_lama_dinaikkan_setelah_login_berhasil(): void
+    {
+        $dosen = $this->buatDosen('Dosen A', 'dosen_a');
+
+        // Lewati cast 'hashed' agar hash berbiaya lama benar-benar tersimpan.
+        DB::table('users')->where('id', $dosen->user->id)->update([
+            'password' => password_hash('rahasia123', PASSWORD_BCRYPT, ['cost' => 12]),
+        ]);
+        $dosen->user->refresh();
+
+        $hashLama = $dosen->user->password;
+        $this->assertTrue(Hash::needsRehash($hashLama));
+
+        $this->post(route('login.proses'), [
+            'username' => 'dosen_a',
+            'password' => 'rahasia123',
+        ])->assertRedirect(route('beranda'));
+
+        $hashBaru = $dosen->user->fresh()->password;
+        $this->assertNotSame($hashLama, $hashBaru);
+        $this->assertFalse(Hash::needsRehash($hashBaru));
     }
 
     public function test_pembatas_per_ip_menolak_setelah_30_gagal(): void

@@ -1,0 +1,720 @@
+/* =====================================================================
+   admin/dashboard.css - Dashboard Admin
+   Dimuat setelah kelola-akun.css. Berisi layout ringkasan, antrean
+   tindakan, daftar mahasiswa/kelas, keadaan kosong, dan gerak masuk.
+   ===================================================================== */
+
+.dasbor {
+    padding-bottom: 56px;
+}
+
+/* ===== BAGIAN: Kepala halaman ===== */
+.dasbor-kepala__baris {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 18px;
+}
+
+.dasbor-periode {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 9px 15px;
+    border: 1px solid rgba(255, 255, 255, 0.34);
+    border-radius: 12px;
+    background: rgba(8, 55, 36, 0.22);
+    color: var(--putih);
+}
+
+.dasbor-periode__label {
+    font-size: 0.66rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    opacity: 0.82;
+}
+
+.dasbor-periode__nilai {
+    font-size: 0.92rem;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+/* ===== BAGIAN: Panel dasar ===== */
+.dasbor-panel {
+    padding: 20px 22px;
+    border-radius: 16px;
+    background: var(--putih);
+    box-shadow: 0 10px 30px rgba(15, 80, 50, 0.1);
+}
+
+.dasbor-panel__kepala {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid #e3ece7;
+    margin-bottom: 16px;
+}
+
+.dasbor-panel__kepala h2 {
+    margin: 0;
+    font-size: 1.05rem;
+    line-height: 1.35;
+    color: var(--hijau-tua);
+}
+
+.dasbor-panel__kepala p {
+    margin: 2px 0 0;
+    font-size: 0.79rem;
+    color: var(--teks-redup);
+}
+
+.dasbor-ringkasan {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.85fr);
+    gap: 18px;
+}
+
+/* ===== BAGIAN: Status kompensasi ===== */
+.dasbor-status {
+    display: flex;
+    flex-direction: column;
+}
+
+.dasbor-metrik {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.dasbor-metrik__item {
+    min-width: 0;
+    padding: 13px 14px;
+    border-radius: 12px;
+    background: #f4faf7;
+}
+
+.dasbor-metrik__item--selesai {
+    background: #e9f7ef;
+}
+
+.dasbor-metrik__item--belum {
+    background: #f7f9f8;
+}
+
+.dasbor-metrik__label {
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: var(--teks-redup);
+    text-transform: uppercase;
+}
+
+.dasbor-metrik__angka {
+    display: block;
+    margin: 4px 0 6px;
+    font-size: 2.15rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--hijau-tua);
+    font-variant-numeric: tabular-nums;
+}
+
+.dasbor-metrik__item a {
+    font-size: 0.73rem;
+    font-weight: 600;
+    color: var(--hijau-tua);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.dasbor-metrik__item a:hover {
+    color: var(--hijau-tua);
+}
+
+/* Bilah progres: latar = belum selesai, isi = selesai.
+   Hanya transform yang dianimasikan agar tetap murah. */
+.dasbor-bilah {
+    position: relative;
+    height: 10px;
+    margin-top: 18px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #d9ebe2;
+}
+
+.dasbor-bilah__selesai {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--bagian);
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--hijau-tua), var(--hijau));
+    transform-origin: left center;
+    animation: dasbor-isi 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes dasbor-isi {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+}
+
+.dasbor-legenda {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin-top: 9px;
+    font-size: 0.74rem;
+    color: var(--teks-redup);
+}
+
+.dasbor-legenda span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.dasbor-legenda strong {
+    margin-left: auto;
+    color: var(--hijau-tua);
+    font-variant-numeric: tabular-nums;
+}
+
+.dasbor-titik {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.dasbor-titik--selesai { background: var(--hijau); }
+.dasbor-titik--belum { background: #b9d8c8; }
+
+.dasbor-status__kaki {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin: auto 0 0;
+    padding-top: 14px;
+    border-top: 1px solid #eef4f0;
+    font-size: 0.79rem;
+    color: var(--teks-redup);
+}
+
+.dasbor-status__kaki strong {
+    color: var(--hijau-tua);
+    font-variant-numeric: tabular-nums;
+}
+
+.dasbor-status__kaki a {
+    font-weight: 600;
+    color: var(--hijau-tua);
+    text-decoration: none;
+}
+
+.dasbor-status__kaki a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.dasbor-kosong-inline {
+    margin: 16px 0 0;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: #f7f9f8;
+    font-size: 0.8rem;
+    color: var(--teks-redup);
+}
+
+/* ===== BAGIAN: Perlu tindakan ===== */
+.dasbor-tindak__daftar {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.dasbor-tindak__item {
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr) auto 16px;
+    align-items: center;
+    gap: 11px;
+    padding: 11px 12px;
+    border-radius: 12px;
+    background: #f5faf7;
+    text-decoration: none;
+    transition: background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.dasbor-tindak__item:hover,
+.dasbor-tindak__item:focus-visible {
+    background: #ecf7f0;
+    box-shadow: 0 6px 16px rgba(15, 80, 50, 0.09);
+}
+
+.dasbor-tindak__item--perlu {
+    background: #fffaef;
+}
+
+.dasbor-tindak__item--perlu:hover,
+.dasbor-tindak__item--perlu:focus-visible {
+    background: #fff5df;
+}
+
+.dasbor-tindak__ikon {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: var(--hijau-pucat);
+    color: var(--hijau-tua);
+}
+
+.dasbor-tindak__item--perlu .dasbor-tindak__ikon {
+    background: #fbe8c4;
+    color: #7a4f00;
+}
+
+.dasbor-tindak__ikon svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.dasbor-tindak__teks {
+    min-width: 0;
+}
+
+.dasbor-tindak__teks strong {
+    display: block;
+    font-size: 0.86rem;
+    line-height: 1.35;
+    color: var(--teks);
+}
+
+.dasbor-tindak__teks small {
+    display: block;
+    margin-top: 1px;
+    font-size: 0.73rem;
+    line-height: 1.4;
+    color: var(--teks-redup);
+}
+
+.dasbor-tindak__angka {
+    font-size: 1.28rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--hijau-tua);
+    font-variant-numeric: tabular-nums;
+}
+
+.dasbor-tindak__item--perlu .dasbor-tindak__angka {
+    color: #7a4f00;
+}
+
+.dasbor-tindak__panah {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: var(--teks-redup);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform 0.16s ease;
+}
+
+.dasbor-tindak__item:hover .dasbor-tindak__panah {
+    transform: translateX(3px);
+}
+
+.dasbor-tindak__catatan {
+    margin: 12px 0 0;
+    font-size: 0.7rem;
+    line-height: 1.5;
+    color: var(--teks-redup);
+}
+
+/* ===== BAGIAN: Tautan dengan panah ===== */
+.dasbor-tautan {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--hijau-tua);
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.dasbor-tautan svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform 0.16s ease;
+}
+
+.dasbor-tautan:hover {
+    color: var(--hijau-tua);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.dasbor-tautan:hover svg {
+    transform: translateX(3px);
+}
+
+.dasbor-tautan--kecil {
+    font-size: 0.75rem;
+}
+
+/* ===== BAGIAN: Panel isi (mahasiswa dan kelas) ===== */
+.dasbor-seksi {
+    margin-top: 18px;
+}
+
+.dasbor-mhs,
+.dasbor-kelas {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.dasbor-mhs__baris {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1.25fr) minmax(190px, 1fr) auto auto;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 4px;
+    border-bottom: 1px solid #eef4f0;
+}
+
+.dasbor-mhs__baris:last-child,
+.dasbor-kelas__baris:last-child {
+    border-bottom: 0;
+}
+
+.dasbor-mhs__avatar,
+.dasbor-kelas__kode {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--hijau-pucat);
+    color: var(--hijau-tua);
+    font-size: 0.9rem;
+    font-weight: 700;
+}
+
+.dasbor-mhs__identitas,
+.dasbor-kelas__identitas {
+    min-width: 0;
+}
+
+.dasbor-mhs__identitas strong,
+.dasbor-kelas__identitas strong {
+    display: block;
+    overflow: hidden;
+    font-size: 0.87rem;
+    line-height: 1.4;
+    color: var(--teks);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dasbor-mhs__identitas small,
+.dasbor-kelas__identitas small {
+    display: block;
+    overflow: hidden;
+    margin-top: 1px;
+    font-size: 0.73rem;
+    color: var(--teks-redup);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dasbor-mhs__progres {
+    min-width: 0;
+}
+
+.dasbor-mhs__progres-teks {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 5px;
+    font-size: 0.72rem;
+    color: var(--teks-redup);
+    font-variant-numeric: tabular-nums;
+}
+
+.dasbor-mhs__progres-teks strong {
+    font-weight: 600;
+    color: var(--hijau-tua);
+    white-space: nowrap;
+}
+
+.dasbor-mhs__jalur {
+    display: block;
+    height: 6px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #e4f1e9;
+}
+
+.dasbor-mhs__jalur span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--hijau);
+}
+
+.dasbor-lencana {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #fff4d6;
+    color: #7a4f00;
+    font-size: 0.7rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.dasbor-kelas__baris {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 14px;
+    padding: 11px 4px;
+    border-bottom: 1px solid #eef4f0;
+}
+
+.dasbor-kelas__kode {
+    width: 48px;
+    height: 38px;
+    border-radius: 10px;
+    font-size: 0.8rem;
+    letter-spacing: -0.02em;
+}
+
+.dasbor-kelas__status {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #fff4d6;
+    color: #7a4f00;
+    font-size: 0.7rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.dasbor-catatan {
+    margin: 12px 0 0;
+    font-size: 0.74rem;
+    color: var(--teks-redup);
+}
+
+/* ===== BAGIAN: Keadaan kosong ===== */
+.dasbor-kosong {
+    padding: 28px 16px 22px;
+    text-align: center;
+    color: var(--teks-redup);
+}
+
+.dasbor-kosong__ikon {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    margin: 0 auto 11px;
+    border-radius: 50%;
+    background: var(--hijau-pucat);
+    color: var(--hijau);
+}
+
+.dasbor-kosong__ikon svg {
+    width: 26px;
+    height: 26px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.dasbor-kosong p {
+    max-width: 50ch;
+    margin: 0 auto;
+    font-size: 0.84rem;
+    line-height: 1.6;
+}
+
+.dasbor-panel--kosong {
+    padding: 42px 22px;
+    text-align: center;
+}
+
+.dasbor-panel--kosong h2 {
+    margin: 0 0 6px;
+    font-size: 1.2rem;
+    color: var(--hijau-tua);
+}
+
+.dasbor-panel--kosong p {
+    margin: 0 auto 18px;
+    max-width: 46ch;
+    font-size: 0.86rem;
+    color: var(--teks-redup);
+}
+
+/* ===== BAGIAN: Tablet ===== */
+@media (max-width: 900px) {
+    .dasbor-ringkasan {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ===== BAGIAN: Smartphone ===== */
+@media (max-width: 720px) {
+    .dasbor-panel {
+        padding: 16px 14px;
+        border-radius: 14px;
+    }
+
+    .dasbor-kepala__baris {
+        align-items: flex-start;
+    }
+
+    .dasbor-metrik {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 7px;
+    }
+
+    .dasbor-metrik__item {
+        padding: 10px 9px;
+    }
+
+    .dasbor-metrik__label {
+        font-size: 0.64rem;
+    }
+
+    .dasbor-metrik__angka {
+        font-size: 1.75rem;
+    }
+
+    .dasbor-metrik__item a {
+        font-size: 0.68rem;
+        line-height: 1.35;
+    }
+
+    .dasbor-legenda {
+        gap: 6px 12px;
+        font-size: 0.7rem;
+    }
+
+    .dasbor-legenda strong {
+        width: 100%;
+        margin-left: 0;
+    }
+
+    .dasbor-tindak__item {
+        grid-template-columns: 34px minmax(0, 1fr) auto 14px;
+        gap: 9px;
+        padding: 10px;
+    }
+
+    .dasbor-tindak__ikon {
+        width: 34px;
+        height: 34px;
+    }
+
+    .dasbor-tindak__angka {
+        font-size: 1.15rem;
+    }
+
+    .dasbor-mhs__baris {
+        grid-template-columns: 38px minmax(0, 1fr) auto;
+        grid-template-areas:
+            "avatar identitas aksi"
+            "progres progres progres";
+        gap: 8px 11px;
+        padding: 12px 2px;
+    }
+
+    .dasbor-mhs__avatar {
+        grid-area: avatar;
+        width: 38px;
+        height: 38px;
+    }
+
+    .dasbor-mhs__identitas { grid-area: identitas; }
+    .dasbor-mhs__progres { grid-area: progres; }
+    .dasbor-mhs__baris .dasbor-tautan--kecil { grid-area: aksi; }
+    .dasbor-mhs__baris .dasbor-lencana { display: none; }
+
+    .dasbor-mhs__identitas strong,
+    .dasbor-mhs__identitas small {
+        white-space: normal;
+    }
+
+    .dasbor-kelas__baris {
+        grid-template-columns: 42px minmax(0, 1fr);
+        gap: 4px 12px;
+        padding: 11px 2px;
+    }
+
+    .dasbor-kelas__kode {
+        grid-row: span 2;
+        width: 42px;
+        height: 38px;
+    }
+
+    .dasbor-kelas__status {
+        grid-column: 2;
+        justify-self: start;
+        margin-top: 2px;
+    }
+}
+
+@media (max-width: 420px) {
+    .dasbor-metrik__angka {
+        font-size: 1.55rem;
+    }
+
+    .dasbor-metrik__item a {
+        display: inline-block;
+        max-width: 12ch;
+    }
+}
+
+/* Gerak dikurangi, tetapi isi dan status tetap terbaca. */
+@media (prefers-reduced-motion: reduce) {
+    .dasbor-bilah__selesai {
+        animation: none;
+    }
+
+    .dasbor-tindak__panah,
+    .dasbor-tautan svg,
+    .dasbor-tindak__item {
+        transition: none;
+    }
+
+    .dasbor-tindak__item:hover .dasbor-tindak__panah,
+    .dasbor-tautan:hover svg {
+        transform: none;
+    }
+}

@@ -112,6 +112,45 @@ class DataKompenTindakanTest extends TestCase
             ->assertDontSee('data-aksi="ubah"', false);
     }
 
+    public function test_detail_menampilkan_pratinjau_form_setelah_semua_jam_selesai(): void
+    {
+        $periode = $this->buatPeriode();
+        $admin = $this->buatAkun('admin', 'admin_form');
+        $kelas = $this->buatKelas($periode, null);
+        $mhs = $this->buatMahasiswa($kelas, '6304240001', 'Mahasiswa Satu', $periode, 4, true);
+        $baris = JumlahKompen::where('mahasiswa_id', $mhs->id)->firstOrFail();
+        $this->buatRealisasi($baris, 4);
+
+        $this->actingAs($admin)->get(route('kompen.mahasiswa', $mhs->id))
+            ->assertOk()
+            ->assertSee('Pratinjau Form')
+            ->assertSee(route('kompen.form.pratinjau', $mhs->id), false);
+    }
+
+    public function test_pratinjau_form_hanya_untuk_mahasiswa_dalam_cakupan_dosen(): void
+    {
+        $periode = $this->buatPeriode();
+        $dosen = $this->buatDosen('Eva', 'eva_form');
+        $kelas = $this->buatKelas($periode, $dosen);
+        $mhs = $this->buatMahasiswa($kelas, '6304240001', 'Mahasiswa Satu', $periode, 4, true);
+        $baris = JumlahKompen::where('mahasiswa_id', $mhs->id)->firstOrFail();
+        $this->buatRealisasi($baris, 4);
+
+        $this->actingAs($dosen->user)->get(route('kompen.form.pratinjau', $mhs->id))
+            ->assertOk()
+            ->assertSee('Pratinjau Form Pelaksanaan Kompensasi')
+            ->assertSee(route('publik.form', $mhs->id), false)
+            ->assertSee(route('kompen.mahasiswa', $mhs->id), false);
+
+        $lain = $this->buatKelas($periode, null, 'A');
+        $mhsLain = $this->buatMahasiswa($lain, '6304240002', 'Mahasiswa Lain', $periode, 4, true);
+        $barisLain = JumlahKompen::where('mahasiswa_id', $mhsLain->id)->firstOrFail();
+        $this->buatRealisasi($barisLain, 4);
+
+        $this->actingAs($dosen->user)->get(route('kompen.form.pratinjau', $mhsLain->id))
+            ->assertForbidden();
+    }
+
     public function test_data_kompen_menawarkan_ukuran_halaman_dan_menghormati_pilihannya(): void
     {
         $periode = $this->buatPeriode();

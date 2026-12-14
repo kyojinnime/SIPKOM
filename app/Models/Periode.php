@@ -52,4 +52,27 @@ class Periode extends Model
     {
         return $this->semester === 'ganjil' ? 1 : 2;
     }
+
+    /** True bila periode ini lebih baru dari periode lain (tahun ajaran, lalu semester). */
+    public function lebihBaruDari(?self $lain): bool
+    {
+        if (! $lain) {
+            return false;
+        }
+
+        $tahun = $this->tahunMulai() <=> $lain->tahunMulai();
+        if ($tahun !== 0) {
+            return $tahun > 0;
+        }
+
+        return $this->getSemesterIndex() > $lain->getSemesterIndex();
+    }
+
+    /** True bila periode ini lebih baru dari periode aktif (atau tidak ada periode aktif). */
+    public static function lebihBaruDariAktif(self $periode): bool
+    {
+        $aktif = self::yangAktif();
+
+        return $aktif !== null && $periode->lebihBaruDari($aktif);
+    }
 }

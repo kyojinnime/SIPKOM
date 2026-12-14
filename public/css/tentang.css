@@ -5,66 +5,11 @@
    ===================================================================== */
 
 /* ===== Hero: template yang sama dengan Beranda ===== */
-.hero-beranda--tentang .hero-beranda__ket { font-size: clamp(.7rem, .8vw, .88rem); }
-/* Logo besar sedikit lebih kecil agar kartu pembuat tetap lega */
+.hero-beranda--tentang .hero-beranda__ket { font-size: clamp(.78rem, .85vw, .92rem); }
+/* Logo besar di hero; ukuran desktop diatur di media query bawah. */
 .hero-beranda--tentang .hero-beranda__logo-besar { width: clamp(150px, 14vw, 280px); }
 
-/* ===== Kredit pembuat: strip ringkas, bukan kartu mengapung di atas foto ===== */
-.tentang-kredit { padding: 26px 0 6px; }
-.tentang-kredit__isi {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 16px 20px;
-    border-radius: var(--radius);
-    background: var(--putih);
-    border: 1px solid #dfeee5;
-    box-shadow: var(--bayangan);
-}
-.tentang-kredit__awal {
-    flex: 0 0 46px;
-    width: 46px;
-    height: 46px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-    background: var(--hijau-pucat);
-    color: var(--hijau-tua);
-    font-size: .95rem;
-    font-weight: 700;
-    letter-spacing: .02em;
-}
-.tentang-kredit__info { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
-.tentang-kredit__label {
-    font-size: .62rem;
-    font-weight: 600;
-    letter-spacing: .14em;
-    text-transform: uppercase;
-    color: var(--hijau);
-}
-.tentang-kredit__nama { font-size: .98rem; color: var(--hijau-tua); }
-.tentang-kredit__peran { font-size: .74rem; color: var(--teks-redup); }
-.tentang-kredit__tahun {
-    margin-left: auto;
-    font-size: .72rem;
-    color: var(--teks-redup);
-    text-align: right;
-    white-space: nowrap;
-}
 
-/* ===== Angka singkat ===== */
-.tentang-angka { padding-top: 40px; padding-bottom: 8px; }
-.tentang-angka__grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
-.tentang-angka__item {
-    padding: 18px 16px; text-align: center;
-    background: var(--putih); border-radius: var(--radius); box-shadow: var(--bayangan);
-    border-top: 3px solid var(--hijau-terang);
-}
-.tentang-angka__nilai { display: block; font-size: 1.7rem; font-weight: 700; color: var(--hijau-tua); line-height: 1.2; }
-.tentang-angka__nilai--kecil { font-size: 1.05rem; padding-top: 8px; }
-.tentang-angka__label { font-size: .78rem; color: var(--teks-redup); }
-.tentang-angka__item--periode { border-top-color: var(--hijau-kartu); }
 
 /* ===== Cara kerja ===== */
 .tentang-langkah {
@@ -89,51 +34,204 @@
 /* ===== Bagian pesan ===== */
 .tentang-konsultasi__ket { margin: -8px 0 20px; max-width: 420px; font-size: .86rem; line-height: 1.7; opacity: .95; }
 
-/* ===== Animasi masuk ringan (sekali jalan, dihormati prefers-reduced-motion) ===== */
-.tentang-angka__item,
-.tentang-langkah__item,
-.tentang-kredit__isi {
-    animation: tentang-naik .5s ease both;
+/* ===== Signature pembuat di blok kontak ===== */
+.tentang-signature {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255, 255, 255, .2);
 }
-.tentang-angka__item:nth-child(2) { animation-delay: .06s; }
-.tentang-angka__item:nth-child(3) { animation-delay: .12s; }
-.tentang-angka__item:nth-child(4) { animation-delay: .18s; }
-.tentang-langkah__item:nth-child(2) { animation-delay: .06s; }
-.tentang-langkah__item:nth-child(3) { animation-delay: .12s; }
-.tentang-langkah__item:nth-child(4) { animation-delay: .18s; }
+.tentang-signature__inisial {
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .14);
+    color: var(--putih);
+    font-size: .64rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+}
+.tentang-signature > div {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+.tentang-signature__label {
+    font-size: .62rem;
+    font-weight: 600;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, .72);
+}
+.tentang-signature strong {
+    font-size: .88rem;
+    color: var(--putih);
+}
+.tentang-signature__meta {
+    font-size: .72rem;
+    color: rgba(255, 255, 255, .76);
+}
 
-@keyframes tentang-naik {
-    from { opacity: 0; transform: translateY(12px); }
+/* ===== Latar khusus halaman Tentang ===== */
+/* Hero memakai WebP yang sama di desktop; gambar mobile tetap di view. */
+@media (min-width: 1280px) {
+    .hero-beranda--tentang {
+        background-image: url('../images/hero-beranda.webp');
+    }
+    /* Satu ukuran fluid untuk semua desktop: CTA tidak mendorong logo ke gelombang. */
+    .hero-beranda--tentang .hero-beranda__logo-besar {
+        width: clamp(120px, 10.8vw, 260px);
+        margin-top: 10px;
+    }
+}
+
+/* Bagian pesan: latar WebP hanya untuk Tentang.
+   Lapisan gelap lebih kuat di sisi teks agar teks putih tetap terbaca di semua crop. */
+.konsultasi--tentang {
+    background:
+        linear-gradient(90deg, rgba(15, 27, 20, .82) 0%, rgba(15, 27, 20, .68) 55%, rgba(15, 27, 20, .58) 100%),
+        url('../images/konsultasi-bg.webp') center / cover no-repeat,
+        #2c3a34;
+}
+
+/* ===== Aksen emas di bawah subjudul hero ===== */
+/* Tagline dibuat <p>, bukan <h2>, agar struktur judul halaman tetap benar. */
+.hero-beranda--tentang .hero-beranda__tagline {
+    margin: 0;
+    font-size: clamp(.66rem, .85vw, .95rem);
+    line-height: 1.5;
+    letter-spacing: .1em;
+    font-weight: 600;
+    color: #0c7443;
+}
+.hero-beranda--tentang .hero-beranda__tagline::after {
+    content: '';
+    display: block;
+    width: 58px;
+    height: 3px;
+    margin-top: clamp(8px, 1vw, 14px);
+    border-radius: 3px;
+    background: linear-gradient(90deg, #cf9b3c, #ecd79c);
+    transform-origin: left center;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .hero-beranda--tentang .hero-beranda__tagline::after {
+        animation: garisTumbuh .7s .2s cubic-bezier(.16, 1, .3, 1) both;
+    }
+}
+@keyframes garisTumbuh {
+    from { opacity: 0; transform: scaleX(0); }
+    to { opacity: 1; transform: scaleX(1); }
+}
+
+/* ===== Langkah kerja: kartu dan gerak masuk ===== */
+.tentang-langkah__item {
+    border: 1px solid #e6f0ea;
+    transition: transform .25s cubic-bezier(.16, 1, .3, 1),
+                box-shadow .25s ease,
+                border-color .25s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .tentang-langkah__item:hover {
+        transform: translateY(-4px);
+        border-color: #cfe6da;
+        box-shadow: 0 14px 28px rgba(15, 80, 50, .14);
+    }
+}
+
+/* Satu momen animasi: empat langkah muncul berurutan saat masuk layar.
+   Tanpa JavaScript kartu tetap terlihat; animasi hanya ditambahkan oleh tentang.js. */
+@keyframes tentang-muncul {
+    from { opacity: 0; transform: translateY(16px); }
     to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .tentang-langkah__item[data-muncul].terlihat {
+        animation: tentang-muncul .55s cubic-bezier(.16, 1, .3, 1) backwards;
+    }
+}
+
+/* ===== Kontak dan formulir ===== */
+.kontak__tautan {
+    color: inherit;
+    text-decoration: none;
+    border-bottom: 1px solid rgba(255, 255, 255, .35);
+    padding-bottom: 1px;
+}
+.kontak__tautan:hover {
+    border-bottom-color: #fff;
+}
+
+/* Kontras placeholder dan fokus yang lebih jelas di kartu putih. */
+.konsultasi__form input,
+.konsultasi__form textarea {
+    background: #e9efec;
+    color: var(--teks);
+}
+.konsultasi__form input::placeholder,
+.konsultasi__form textarea::placeholder {
+    color: #55625b;
+}
+.konsultasi__form input:focus,
+.konsultasi__form textarea:focus {
+    outline: 2px solid var(--hijau-tua);
+    outline-offset: 1px;
+}
+.konsultasi__hitung {
+    display: block;
+    margin: -6px 0 12px;
+    text-align: right;
+    font-size: .72rem;
+    color: var(--teks-redup);
+    font-variant-numeric: tabular-nums;
+}
+/* Tombol kirim memakai hijau aksi yang lebih gelap agar teks putih lolos 4.5:1. */
+.konsultasi--tentang .konsultasi__form .btn {
+    background: var(--hijau-aksi);
+}
+.konsultasi--tentang .konsultasi__form .btn:hover {
+    background: var(--hijau-tua);
 }
 
 /* ===== Tablet ===== */
 @media (max-width: 1279px) {
-    /* Strip kredit boleh turun baris agar tidak berdesakan */
-    .tentang-kredit__isi { flex-wrap: wrap; }
-    .tentang-kredit__tahun { margin-left: 0; text-align: left; }
+    /* Tagline mengikuti ukuran subjudul hero versi layar kecil. */
+    .hero-beranda--tentang .hero-beranda__tagline {
+        font-size: clamp(.66rem, 1.5vw, .82rem);
+        letter-spacing: .08em;
+    }
 }
 
 @media (max-width: 992px) {
-    .tentang-angka__grid { grid-template-columns: repeat(2, 1fr); }
     .tentang-langkah { grid-template-columns: repeat(2, 1fr); }
 }
 
 /* ===== Smartphone ===== */
 @media (max-width: 640px) {
-    .tentang-kredit { padding: 18px 0 4px; }
-    .tentang-kredit__isi { flex-wrap: wrap; gap: 10px; padding: 14px 16px; }
-    .tentang-kredit__awal { flex-basis: 40px; width: 40px; height: 40px; font-size: .85rem; }
-    .tentang-kredit__nama { font-size: .9rem; }
-    .tentang-kredit__tahun { font-size: .68rem; }
-    .tentang-angka__grid { gap: 10px; }
-    .tentang-angka__item { padding: 14px 10px; }
-    .tentang-angka__nilai { font-size: 1.4rem; }
+    .hero-beranda--tentang .hero-beranda__tagline {
+        font-size: .78rem;
+        letter-spacing: .06em;
+    }
+    .tentang-signature { align-items: flex-start; }
     .tentang-langkah { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .tentang-angka__item,
-    .tentang-langkah__item,
-    .tentang-kredit__isi { animation: none; }
+    .tentang-langkah__item {
+        transition: none;
+    }
+    .tentang-langkah__item[data-muncul].terlihat {
+        animation: none;
+    }
+    .tentang-langkah__item:hover {
+        transform: none;
+    }
 }

@@ -41,7 +41,10 @@ class RuangPolicy
     /** Boleh mencatat realisasi di ruang ini; admin boleh mewakili pengawas. */
     public function catatRealisasi(User $user, Ruang $ruang): bool
     {
+        // Ruang nonaktif tidak menerima jam baru; koreksi catatan lama tetap
+        // lewat policy update agar riwayat bisa dirapikan.
         return in_array($user->role, ['pengawas', 'admin'], true)
+            && $ruang->aktif
             && CakupanRuang::bolehAkses($user, $ruang);
     }
 }

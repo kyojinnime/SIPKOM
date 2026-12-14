@@ -28,6 +28,8 @@ class UnggahImportRequest extends FormRequest
             : array_filter([Periode::yangAktif()?->id]);
 
         return [
+            // aktif = mengubah total periode aktif; rekap = hanya riwayat periode lama
+            'mode' => ['nullable', Rule::in(['aktif', 'rekap'])],
             // Opsional: bila kosong, periode dibaca otomatis dari kode semester di file
             'periode_id' => ['nullable', 'integer', Rule::in($periodeBoleh)],
             // Dua pemeriksaan: ekstensi dan isi file (MIME). Ukuran dalam KB.
@@ -39,6 +41,7 @@ class UnggahImportRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'mode.in'             => 'Jenis import tidak valid.',
             'periode_id.integer'  => 'Periode tidak valid.',
             'periode_id.in'       => 'Periode yang dipilih tidak tersedia untuk Anda.',
             'berkas.required'     => 'Pilih file PDF terlebih dahulu.',

@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\JumlahKompen;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\Support\SiapkanData;
 use Tests\TestCase;
 
@@ -54,7 +56,7 @@ class HalamanPublikTest extends TestCase
 
         $this->get(route('publik.data'))->assertOk()
             ->assertSee('Nama Mahasiswa')
-            ->assertSee('Jam Kompensasi')
+            ->assertSee('Total kewajiban')
             // Urut NIM terkecil, bukan abjad nama
             ->assertViewHas('daftar', fn ($d) => $d->pluck('nama')->all() === ['Zulkifli', 'Andi', 'Budi Santoso']);
     }
@@ -234,16 +236,180 @@ class HalamanPublikTest extends TestCase
         }
     }
 
-    public function test_lokasi_publik_menautkan_mahasiswa_ke_halaman_pengajuan(): void
+    public function test_lokasi_publik_mengarahkan_mahasiswa_ke_halaman_ajukan(): void
     {
-        $this->siapkan();
         $akun = $this->buatAkun('mahasiswa', '6304240099', 'Akun Uji');
 
+        // Satu pintu masuk untuk mahasiswa: halaman aksi, bukan halaman info publik.
         $this->actingAs($akun)->get(route('publik.lokasi'))
-            ->assertOk()
-            ->assertSee('href="'.route('mahasiswa.lokasi').'"', false)
-            ->assertSee('Ajukan Kompensasi')
+            ->assertRedirect(route('mahasiswa.lokasi'));
+    }
+
+    public function test_lokasi_publik_mengirim_header_keamanan_dasar(): void
+    {
+        $this->siapkan();
+
+        $respon = $this->get(route('publik.lokasi'))->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
+            ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+            ->assertHeaderMissing('X-Powered-By');
+
+        $this->assertStringContainsString('camera=()', (string) $respon->headers->get('Permissions-Policy'));
+        $this->assertStringContainsString("frame-ancestors 'self'", (string) $respon->headers->get('Content-Security-Policy'));
+    }
+
+    public function test_lokasi_publik_tidak_menawarkan_login_saat_semua_ruang_penuh(): void
+    {
+        $periode = $this->buatPeriode();
+        $kelas = $this->buatKelas($periode, null);
+        $mhs = $this->buatMahasiswa($kelas, '6304240077', 'Mahasiswa Penuh', $periode, 8);
+        $pengawas = $this->buatPengawas('Pengawas Penuh', 'p-penuh');
+        $ruang = $this->buatRuang($pengawas, null, ['nama_ruang' => 'Lab Penuh', 'kuota' => 1]);
+        $sesi = $this->buatSesi($ruang, $pengawas->user, 1);
+        $ruang->update(['status_tersedia' => true]);
+        $this->buatPengajuan($mhs, $ruang, $sesi);
+
+        $this->get(route('publik.lokasi'))->assertOk()
+            ->assertSee('Lab Penuh')
+            ->assertSee('Kuota sesi ini sudah terisi penuh.')
+            ->assertSee('0 tersisa')
+            // Tombol login hanya masuk akal bila ada ruang yang benar-benar bisa diajukan.
             ->assertDontSee('Login untuk mengajukan');
+    }
+
+    public function test_lokasi_publik_meringkas_status_ruang(): void
+    {
+        $this->siapkan();
+        $pengawas = $this->buatPengawas('Pengawas Tutup', 'p-tutup');
+        $this->buatRuang($pengawas, null, ['nama_ruang' => 'Lab Tutup']);
+
+        $this->get(route('publik.lokasi'))->assertOk()
+            ->assertViewHas('ringkasan', fn (array $r) => $r['total'] === 2
+                && $r['tersedia'] === 1
+                && $r['penuh'] === 0
+                && $r['tutup'] === 1
+                && $r['slot'] === 4);
+    }
+
+    public function test_lokasi_publik_memakai_aset_khusus_dan_filter_aksesibel(): void
+    {
+        $this->siapkan();
+        $pengawas = $this->buatPengawas('Pengawas Foto', 'p-foto');
+        $this->buatRuang($pengawas, null, [
+            'nama_ruang' => 'Lab Foto',
+            'foto' => 'images/lab-jaringan.jpg',
+        ]);
+
+        $this->get(route('publik.lokasi'))->assertOk()
+            ->assertSee('css/lokasi-kompensasi.css', false)
+            ->assertSee('js/lokasi-kompensasi.js', false)
+            ->assertDontSee('css/data-kompen.css', false)
+            ->assertDontSee('css/pengawas.css', false)
+            ->assertSee('data-lokasi-filter="tersedia"', false)
+            ->assertSee('aria-live="polite"', false)
+            ->assertSee('alt="Foto ruang Lab Foto"', false)
+            ->assertSee('loading="lazy"', false)
+            ->assertSee('width="640"', false);
+    }
+
+    public function test_lokasi_publik_tidak_n_plus_satu_saat_banyak_ruang(): void
+    {
+        $this->siapkan();
+        $pengawas = $this->buatPengawas('Pengawas Banyak', 'p-banyak');
+
+        foreach (range(1, 5) as $i) {
+            $this->buatRuang($pengawas, null, ['nama_ruang' => "Lab Tambahan {$i}"]);
+        }
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        $this->get(route('publik.lokasi'))->assertOk();
+
+        $jumlah = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        $this->assertLessThanOrEqual(10, $jumlah, "Halaman lokasi memakai {$jumlah} query.");
+    }
+
+    public function test_lokasi_publik_menampilkan_keadaan_kosong_tanpa_ruang(): void
+    {
+        $this->get(route('publik.lokasi'))->assertOk()
+            ->assertSee('Belum ada ruang kompensasi')
+            ->assertSee('Lihat Data Kompensasi')
+            ->assertDontSee('data-lokasi-grid', false);
+    }
+
+    public function test_foto_ruang_publik_dikecilkan_dan_disimpan_sebagai_cache(): void
+    {
+        Storage::fake('public');
+
+        $pengawas = $this->buatPengawas('Pengawas Foto', 'p-foto-besar');
+        $ruang = $this->buatRuang($pengawas, null, [
+            'nama_ruang' => 'Lab Foto Besar',
+            'foto' => 'ruang/uji.png',
+        ]);
+
+        Storage::disk('public')->makeDirectory('ruang');
+        $sumber = Storage::disk('public')->path('ruang/uji.png');
+        $gambar = imagecreatetruecolor(1200, 900);
+        imagefilledrectangle($gambar, 0, 0, 1199, 899, imagecolorallocate($gambar, 20, 100, 60));
+        imagepng($gambar, $sumber);
+        imagedestroy($gambar);
+
+        $this->get(route('publik.lokasi.foto', ['ruang' => $ruang->id, 'v' => 1]))
+            ->assertOk()
+            ->assertHeader('content-type', 'image/jpeg');
+
+        $thumb = Storage::disk('public')->files('ruang-thumb');
+        $this->assertCount(1, $thumb);
+
+        $ukuran = getimagesize(Storage::disk('public')->path($thumb[0]));
+        $this->assertNotFalse($ukuran);
+        $this->assertLessThanOrEqual(900, $ukuran[0]);
+        $this->assertLessThanOrEqual(700, $ukuran[1]);
+    }
+
+    public function test_foto_ruang_nonaktif_atau_tanpa_foto_menghasilkan_404(): void
+    {
+        $pengawas = $this->buatPengawas('Pengawas Foto', 'p-foto-404');
+        $tanpaFoto = $this->buatRuang($pengawas, null, ['nama_ruang' => 'Tanpa Foto']);
+        $nonaktif = $this->buatRuang($pengawas, null, [
+            'nama_ruang' => 'Foto Nonaktif',
+            'foto' => 'images/lab-jaringan.jpg',
+            'aktif' => false,
+        ]);
+
+        $this->get(route('publik.lokasi.foto', $tanpaFoto))->assertNotFound();
+        $this->get(route('publik.lokasi.foto', $nonaktif))->assertNotFound();
+    }
+
+    public function test_foto_ruang_tidak_bisa_keluar_dari_folder_gambar_atau_menyajikan_berkas_non_gambar(): void
+    {
+        Storage::fake('public');
+        $pengawas = $this->buatPengawas('Pengawas Foto', 'p-foto-aman');
+        $akar = Storage::disk('public')->path('');
+
+        // Berkas gambar di luar folder disk public.
+        $luarPath = tempnam(dirname($akar), 'rahasia-');
+        $this->assertNotFalse($luarPath);
+        $luar = $this->buatRuang($pengawas, null, [
+            'nama_ruang' => 'Foto Luar',
+            'foto' => '../'.basename($luarPath),
+        ]);
+
+        // Berkas non-gambar di dalam folder disk public.
+        Storage::disk('public')->put('bukan-gambar.txt', 'isi teks');
+        $bukanGambar = $this->buatRuang($pengawas, null, [
+            'nama_ruang' => 'Foto Teks',
+            'foto' => 'bukan-gambar.txt',
+        ]);
+
+        $this->get(route('publik.lokasi.foto', $luar))->assertNotFound();
+        $this->get(route('publik.lokasi.foto', $bukanGambar))->assertNotFound();
+
+        @unlink($luarPath);
     }
 
     public function test_galeri_kompensasi_publik_bisa_dibuka_tamu(): void
@@ -251,7 +417,7 @@ class HalamanPublikTest extends TestCase
         $this->siapkan();
 
         $this->get(route('publik.galeri'))->assertOk()
-            ->assertSee('GALERI KOMPENSASI')
+            ->assertSee('Galeri Kompensasi')
             ->assertSee('Belum ada dokumentasi kompensasi');
     }
 
@@ -310,14 +476,170 @@ class HalamanPublikTest extends TestCase
         $this->assertStringNotContainsString('data-galeri-hitung', $html);
     }
 
-    public function test_halaman_publik_tetap_terbuka_untuk_pengguna_yang_sudah_login(): void
+    public function test_galeri_bisa_disaring_per_ruang(): void
+    {
+        $periode = $this->buatPeriode();
+        $pengawas = $this->buatPengawas('Pengawas', 'p1');
+        $ruangA = $this->buatRuang($pengawas, null, ['nama_ruang' => 'Lab A']);
+        $ruangB = $this->buatRuang($pengawas, null, ['nama_ruang' => 'Lab B']);
+        $kelas = $this->buatKelas($periode, null);
+
+        foreach ([['6304240001', 'kk-a', 'Kerja A', $ruangA], ['6304240002', 'kk-b', 'Kerja B', $ruangB]] as [$nim, $kelompok, $kegiatan, $ruang]) {
+            $mhs = $this->buatMahasiswa($kelas, $nim, 'Mahasiswa '.$nim, $periode, 8);
+            $baris = JumlahKompen::where('mahasiswa_id', $mhs->id)->firstOrFail();
+            $this->buktiUntuk($kelompok, $pengawas->user_id, 1);
+            $this->buatRealisasi($baris, 4)->update([
+                'ruang_id' => $ruang->id,
+                'kelompok_id' => $kelompok,
+                'kegiatan' => $kegiatan,
+            ]);
+        }
+
+        $this->get(route('publik.galeri', ['ruang' => $ruangA->id]))
+            ->assertOk()
+            ->assertSee('Kerja A')
+            ->assertDontSee('Kerja B')
+            ->assertViewHas('galeri', fn ($g) => $g->total() === 1)
+            ->assertViewHas('ringkasan', fn ($r) => $r['dokumentasi'] === 1 && $r['ruang'] === 1 && $r['jam'] === 4 && $r['foto'] === 1);
+
+        // Dua dokumentasi tanpa saringan tampil berdampingan, bukan satu kartu unggulan.
+        $this->get(route('publik.galeri'))->assertOk()
+            ->assertViewHas('ringkasan', fn ($r) => $r['dokumentasi'] === 2 && $r['ruang'] === 2 && $r['jam'] === 8 && $r['foto'] === 2)
+            ->assertSee('galeri-chip__jumlah', false)
+            ->assertSee('galeri-grid--dua');
+        $html = $this->get(route('publik.galeri'))->assertOk()->getContent();
+        $this->assertSame(2, substr_count($html, 'class="kartu-galeri"'));
+        $this->assertStringNotContainsString('data-unggulan', $html);
+    }
+
+    public function test_galeri_tiga_dokumentasi_memakai_satu_kartu_unggulan(): void
+    {
+        $periode = $this->buatPeriode();
+        $pengawas = $this->buatPengawas('Pengawas', 'p1');
+        $ruang = $this->buatRuang($pengawas, null, ['nama_ruang' => 'Lab Unggulan']);
+        $kelas = $this->buatKelas($periode, null);
+
+        foreach ([1, 2, 3] as $n) {
+            $mhs = $this->buatMahasiswa($kelas, '630424001'.$n, 'Mahasiswa '.$n, $periode, 8);
+            $baris = JumlahKompen::where('mahasiswa_id', $mhs->id)->firstOrFail();
+            $this->buktiUntuk('kk-unggulan-'.$n, $pengawas->user_id, 1);
+            $this->buatRealisasi($baris, 4)->update([
+                'ruang_id' => $ruang->id,
+                'kelompok_id' => 'kk-unggulan-'.$n,
+                'kegiatan' => 'Kerja '.$n,
+            ]);
+        }
+
+        $html = $this->get(route('publik.galeri'))->assertOk()->getContent();
+
+        // Hanya kartu pertama yang menjadi panggung; dua sisanya kartu biasa.
+        $this->assertSame(1, substr_count($html, 'data-unggulan'));
+        $this->assertSame(3, substr_count($html, 'class="kartu-galeri"'));
+        $this->assertStringContainsString('Dokumentasi terbaru', $html);
+        $this->assertStringContainsString('Buka pratinjau', $html);
+    }
+
+    public function test_galeri_memakai_dropdown_saat_ruang_lebih_dari_empat(): void
+    {
+        $periode = $this->buatPeriode();
+        $pengawas = $this->buatPengawas('Pengawas', 'p1');
+        $kelas = $this->buatKelas($periode, null);
+
+        foreach (range(1, 5) as $n) {
+            $ruang = $this->buatRuang($pengawas, null, ['nama_ruang' => 'Lab '.$n]);
+            $mhs = $this->buatMahasiswa($kelas, '63042401'.$n, 'Mahasiswa '.$n, $periode, 8);
+            $baris = JumlahKompen::where('mahasiswa_id', $mhs->id)->firstOrFail();
+            $this->buktiUntuk('kk-ruang-'.$n, $pengawas->user_id, 1);
+            $this->buatRealisasi($baris, 4)->update([
+                'ruang_id' => $ruang->id,
+                'kelompok_id' => 'kk-ruang-'.$n,
+            ]);
+        }
+
+        $this->get(route('publik.galeri'))
+            ->assertOk()
+            ->assertSee('data-galeri-saring', false)
+            ->assertSee('Semua ruang')
+            ->assertDontSee('galeri-chip', false);
+    }
+
+    public function test_galeri_memakai_dropdown_saat_nama_ruang_panjang(): void
+    {
+        $periode = $this->buatPeriode();
+        $pengawas = $this->buatPengawas('Pengawas', 'p1');
+        $kelas = $this->buatKelas($periode, null);
+        $namaPanjang = [
+            'Laboratorium Jaringan Komputer dan Multimedia Terpadu',
+            'Laboratorium Rekayasa Perangkat Lunak dan Sistem Informasi',
+        ];
+
+        foreach ($namaPanjang as $n => $nama) {
+            $ruang = $this->buatRuang($pengawas, null, ['nama_ruang' => $nama]);
+            $mhs = $this->buatMahasiswa($kelas, '63042402'.$n, 'Mahasiswa Panjang '.$n, $periode, 8);
+            $baris = JumlahKompen::where('mahasiswa_id', $mhs->id)->firstOrFail();
+            $this->buktiUntuk('kk-panjang-'.$n, $pengawas->user_id, 1);
+            $this->buatRealisasi($baris, 4)->update([
+                'ruang_id' => $ruang->id,
+                'kelompok_id' => 'kk-panjang-'.$n,
+            ]);
+        }
+
+        $this->get(route('publik.galeri'))
+            ->assertOk()
+            ->assertSee('data-galeri-saring', false)
+            ->assertSee('Semua ruang')
+            ->assertDontSee('galeri-chip', false);
+    }
+
+    public function test_saringan_ruang_tak_dikenal_menampilkan_keadaan_kosong(): void
+    {
+        $periode = $this->buatPeriode();
+        $pengawas = $this->buatPengawas('Pengawas', 'p1');
+        $ruang = $this->buatRuang($pengawas, null, ['nama_ruang' => 'Lab Jaringan']);
+        $kelas = $this->buatKelas($periode, null);
+        $mhs = $this->buatMahasiswa($kelas, '6304240003', 'Mahasiswa', $periode, 8);
+        $baris = JumlahKompen::where('mahasiswa_id', $mhs->id)->firstOrFail();
+        $this->buktiUntuk('kk-asing', $pengawas->user_id, 1);
+        $this->buatRealisasi($baris, 4)->update(['ruang_id' => $ruang->id, 'kelompok_id' => 'kk-asing']);
+
+        $this->get(route('publik.galeri', ['ruang' => 999999]))
+            ->assertOk()
+            ->assertSee('Belum ada dokumentasi di ruang ini')
+            ->assertSee('Tampilkan semua ruang');
+    }
+
+    public function test_halaman_galeri_di_luar_rentang_memberi_jalan_kembali(): void
+    {
+        $this->get(route('publik.galeri', ['page' => 99]))
+            ->assertOk()
+            ->assertSee('Halaman ini tidak berisi dokumentasi')
+            ->assertSee('Kembali ke halaman pertama');
+    }
+
+    public function test_galeri_tetap_terbuka_untuk_akun_yang_wajib_ganti_password(): void
+    {
+        $this->siapkan();
+
+        $akun = $this->buatAkun('mahasiswa', 'mhs-ganti-galeri', 'Mahasiswa Ganti');
+        $akun->forceFill(['must_change_password' => true])->save();
+
+        // Halaman publik tidak boleh menahan pengguna; popup ganti password tetap tampil di header.
+        $this->actingAs($akun)->get(route('publik.galeri'))->assertOk();
+
+        // Foto bukti juga tidak boleh dialihkan ke halaman profil.
+        $this->actingAs($akun)->get(route('galeri.bukti', 999999))->assertNotFound();
+    }
+
+    public function test_halaman_publik_tetap_terbuka_untuk_pengguna_yang_sudah_login_kecuali_lokasi_mahasiswa(): void
     {
         [, $kelas, $mhs] = $this->siapkan();
         $akun = $this->buatAkun('mahasiswa', '6304240099', 'Akun Uji');
         $mhs->update(['user_id' => $akun->id]);
 
         $this->actingAs($akun)->get(route('publik.data'))->assertOk();
-        $this->actingAs($akun)->get(route('publik.lokasi'))->assertOk();
+        // Mahasiswa diarahkan ke halaman aksi agar tidak ada dua halaman yang mirip.
+        $this->actingAs($akun)->get(route('publik.lokasi'))
+            ->assertRedirect(route('mahasiswa.lokasi'));
         $this->actingAs($akun)->get(route('publik.galeri'))->assertOk();
     }
 
@@ -342,7 +664,12 @@ class HalamanPublikTest extends TestCase
         // Siapa pun (tamu) boleh mengunduh, tanpa login
         $res = $this->get(route('publik.form', $mhs->id));
         $res->assertOk()->assertHeader('content-type', 'application/pdf');
+        $res->assertDownload('form-kompensasi-budi-santoso-6304240058.pdf');
         $this->assertStringStartsWith('%PDF', (string) $res->getContent());
+
+        // Berkas berisi data pribadi: tidak diindeks dan tidak disimpan cache bersama
+        $res->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        $this->assertStringContainsString('no-store', (string) $res->headers->get('cache-control'));
 
         // Mode tampil (iframe) berisi berkas yang sama, hanya disposisinya inline
         $inline = $this->get(route('publik.form', $mhs->id).'?pratinjau=1');

@@ -45,7 +45,9 @@ class TambahKewajibanRequest extends FormRequest
         if ($this->mahasiswaBaru()) {
             $aturan['mahasiswa_id'] = ['nullable'];
             $aturan['nim'] = ['required', 'string', 'max:20', 'regex:/^[0-9]+$/',
-                Rule::unique('mahasiswa', 'nim')];
+                Rule::unique('mahasiswa', 'nim'),
+                // NIM menjadi username akun; cegah bentrok dengan akun non-mahasiswa
+                Rule::unique('users', 'username')];
             $aturan['nama_mahasiswa'] = ['required', 'string', 'max:100'];
             $aturan['kelas_id'] = ['required', 'integer', Rule::exists('kelas', 'id'),
                 // Dosen wali hanya boleh menambah mahasiswa ke kelas yang ditugaskan padanya
@@ -87,7 +89,7 @@ class TambahKewajibanRequest extends FormRequest
             'mahasiswa_id.exists' => 'Mahasiswa tidak ditemukan.',
             'nim.required' => 'NIM wajib diisi untuk mahasiswa baru.',
             'nim.regex' => 'NIM harus berupa angka.',
-            'nim.unique' => 'NIM ini sudah terdaftar. Pilih mahasiswanya dari daftar.',
+            'nim.unique' => 'NIM ini sudah dipakai akun lain. Pilih mahasiswanya dari daftar bila sudah terdaftar.',
             'nama_mahasiswa.required' => 'Nama mahasiswa wajib diisi.',
             'kelas_id.required' => 'Kelas wajib dipilih untuk mahasiswa baru.',
             'kelas_id.exists' => 'Kelas yang dipilih tidak valid.',

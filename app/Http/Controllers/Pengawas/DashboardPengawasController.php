@@ -22,6 +22,7 @@ class DashboardPengawasController extends Controller
         $user = $request->user();
         $ruang = CakupanRuang::ruang($user)
             ->with(['sesiTerbuka' => fn ($q) => $q->withCount('pengajuanAktif as aktif_count')])
+            ->orderBy('nama_ruang')
             ->get();
         $ruangIds = $ruang->pluck('id');
 
@@ -44,13 +45,19 @@ class DashboardPengawasController extends Controller
             'selesai'     => (int) $perStatus->get(KompenHitung::SELESAI, 0),
         ];
         $totalSisa = array_sum(array_column($ring, 'sisa'));
+        $totalWajib = array_sum(array_column($ring, 'wajib'));
+        $totalTerlaksana = array_sum(array_column($ring, 'terlaksana'));
+        $persenJam = $totalWajib > 0
+            ? min(100, (int) round($totalTerlaksana / $totalWajib * 100))
+            : 0;
 
         // Ruang penuh memakai definisi yang sama dengan halaman publik:
-        // sesi terbuka, kuota > 0, dan pengajuan aktif sudah memenuhi kuota.
+        // ruang aktif, sesi terbuka, kuota > 0, dan pengajuan aktif sudah memenuhi kuota.
         $ruangPenuh = $ruang->filter(function (Ruang $r) {
             $sesi = $r->sesiTerbuka;
 
-            return $r->status_tersedia
+            return $r->aktif
+                && $r->status_tersedia
                 && $sesi !== null
                 && $sesi->kuota > 0
                 && (int) ($sesi->aktif_count ?? 0) >= $sesi->kuota;
@@ -80,6 +87,7 @@ class DashboardPengawasController extends Controller
             ->limit(8)->get();
 
         return view('pengawas.dashboard', [
+            'ruang'         => $ruang,
             'ruangDipegang' => $ruang->count(),
             'labelRuang'    => $user->role === 'admin' ? 'Total ruang' : 'Ruang dipegang',
             'ruangDibuka'   => $ruang->where('aktif', true)->where('status_tersedia', true)->count(),
@@ -87,6 +95,9 @@ class DashboardPengawasController extends Controller
             'mahasiswaBerjalan' => $berjalan,
             'statusRingkas' => $statusRingkas,
             'totalSisa'     => $totalSisa,
+            'totalWajib'    => $totalWajib,
+            'totalTerlaksana' => $totalTerlaksana,
+            'persenJam'     => $persenJam,
             'jamBulanIni'   => $jamBulanIni,
             'pengajuanMenunggu' => $pengajuanMenunggu,
             'pengajuanMenungguTerbaru' => $pengajuanMenungguTerbaru,

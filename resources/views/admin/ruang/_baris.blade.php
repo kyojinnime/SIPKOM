@@ -5,36 +5,60 @@
     $utama  = $item->pengawas?->nama_pengawas ?? 'Belum ada pengawas';
     $kedua  = $item->pengawasKedua?->nama_pengawas;   // boleh kosong
     $kuota  = $item->kuota;
+    $kerja  = $item->jenis_pekerjaan ?? [];
+    $jumlahKerja = count($kerja);
+
+    // Daftar memakai thumbnail publik (resize + cache) agar tidak mengunduh foto
+    // berukuran penuh hanya untuk kotak 46px. Ruang nonaktif tetap memakai berkas asli.
+    $urlThumb = ($item->aktif && $item->foto)
+        ? route('publik.lokasi.foto', ['ruang' => $item->id, 'v' => $item->updated_at?->timestamp])
+        : null;
 
     // Lencana: Nonaktif (admin menutup permanen) > Dibuka (pengawas menerima mahasiswa) > Tutup
-    if (!$aktif)       { $lencana = 'Nonaktif'; $kelasLencana = 'status-akun--nonaktif'; }
-    elseif ($dibuka)   { $lencana = 'Dibuka';   $kelasLencana = 'status-akun--aktif'; }
-    else               { $lencana = 'Tutup';    $kelasLencana = 'status-akun--netral'; }
+    if (!$aktif)       { $lencana = 'Nonaktif'; $kelasLencana = 'status-akun--nonaktif'; $status = 'nonaktif'; }
+    elseif ($dibuka)   { $lencana = 'Dibuka';   $kelasLencana = 'status-akun--aktif';    $status = 'buka'; }
+    else               { $lencana = 'Tutup';    $kelasLencana = 'status-akun--netral';   $status = 'tutup'; }
+
+    // Rincian satu baris: kuota, lalu jenis pekerjaan pertama + jumlah sisanya
+    $rincian = $kuota ? "Kuota {$kuota} mahasiswa" : 'Kuota belum diatur';
+    if ($jumlahKerja) {
+        $rincian .= ' · ' . $kerja[0] . ($jumlahKerja > 1 ? ' +' . ($jumlahKerja - 1) : '');
+    }
 @endphp
 
 <li class="baris {{ $aktif ? '' : 'baris--nonaktif' }}" data-baris data-id="{{ $item->id }}"
-    data-nama="{{ $item->nama_ruang }}" data-pengawas-id="{{ $item->pengawas_id }}"
+    data-status="{{ $status }}" data-nama="{{ $item->nama_ruang }}"
+    data-pengawas-id="{{ $item->pengawas_id }}"
     data-pengawas-kedua-id="{{ $item->pengawas_kedua_id }}" data-aktif="{{ $aktif ? '1' : '0' }}"
     data-foto="{{ $item->url_foto }}"
-    data-pekerjaan="{{ json_encode($item->jenis_pekerjaan ?? []) }}"
+    data-pekerjaan="{{ json_encode($kerja) }}"
     data-deskripsi="{{ $item->deskripsi }}" data-kuota="{{ $item->kuota }}"
-    data-cari="{{ mb_strtolower($item->nama_ruang . ' ' . $utama . ' ' . $kedua) }}">
+    data-cari="{{ mb_strtolower($item->nama_ruang . ' ' . $utama . ' ' . $kedua . ' ' . implode(' ', $kerja)) }}">
 
     {{-- Nomor urut: diisi ulang oleh JS --}}
     <span class="nomor">{{ $nomor ?? '' }}</span>
 
-    {{-- Identitas: foto (bila ada) atau ikon ruang, nama, kuota (diatur pengawas) --}}
+    {{-- Identitas: foto (bila ada) atau ikon ruang, nama, kuota dan jenis pekerjaan --}}
     <div class="identitas">
         <span class="avatar {{ $item->url_foto ? 'avatar--foto' : '' }}" aria-hidden="true">
             @if($item->url_foto)
-                <img src="{{ $item->url_foto }}" alt="" loading="lazy">
+                <img src="{{ $urlThumb ?? $item->url_foto }}" alt="" width="46" height="46" loading="lazy" decoding="async">
             @else
                 <svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg>
             @endif
         </span>
         <div class="identitas__teks">
             <strong class="identitas__nama">{{ $item->nama_ruang }}</strong>
-            <span class="identitas__email">{{ $kuota ? "Kuota {$kuota} mahasiswa" : 'Kuota belum diatur pengawas' }}</span>
+            <span class="identitas__email" title="{{ $rincian }}">
+                @if($kuota)
+                    Kuota {{ $kuota }} mahasiswa
+                @else
+                    <span class="catatan-kosong">Kuota belum diatur</span>
+                @endif
+                @if($jumlahKerja)
+                    <span class="pemisah" aria-hidden="true">·</span> {{ $kerja[0] }}@if($jumlahKerja > 1)<span class="pekerjaan-sisa" title="{{ implode(', ', $kerja) }}"> +{{ $jumlahKerja - 1 }}</span>@endif
+                @endif
+            </span>
         </div>
     </div>
 

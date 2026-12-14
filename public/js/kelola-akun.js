@@ -1,17 +1,20 @@
 /* =====================================================================
    kelola-akun.js - halaman Kelola Akun
-   Isi: pindah tab, pencarian langsung, menu aksi, popup tambah/ubah (tanpa reload)
-   Aksi nonaktifkan, reset password, hapus ditambahkan di Langkah 5.
+   Isi: pindah tab, pencarian langsung, menu aksi, popup tambah/ubah,
+   serta konfirmasi nonaktifkan / reset password / hapus (tanpa reload).
    ===================================================================== */
 
 (function () {
     'use strict';
 
     // ===== BAGIAN: Elemen dan keadaan =====
-    var tombolTab = document.querySelectorAll('[data-tab]');
+    var tombolTab = Array.prototype.slice.call(document.querySelectorAll('[data-tab]'));
     var panel = document.querySelectorAll('[data-panel]');
     var inputCari = document.getElementById('cari-akun');
     var labelTambah = document.querySelector('[data-tambah-label]');
+    var kepalaDaftar = document.querySelector('[data-daftar-kepala]');
+    var tombolBersihCari = document.querySelectorAll('[data-cari-bersih]');
+    var kurangiGerak = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     // [BARU] elemen popup
     var modal = document.getElementById('modal-akun');
@@ -21,7 +24,7 @@
     var tombolSimpan = form.querySelector('[data-simpan]');
     var infoPassword = form.querySelector('[data-info-password]');
     var galatUmum = form.querySelector('[data-galat-umum]');
-    
+
     // [BARU] elemen popup konfirmasi
     var konf = document.getElementById('modal-konfirmasi');
     var konfJudul = document.getElementById('konf-judul');
@@ -45,6 +48,8 @@
     var mode = 'tambah';       // 'tambah' atau 'ubah'
     var tipeModal = 'dosen';   // jenis akun yang sedang ada di popup
     var idModal = null;        // id profil yang sedang diubah
+    var urutanModal = 0;       // penanda agar balasan lama tidak menutup popup baru
+    var urutanKonf = 0;        // penanda yang sama untuk popup konfirmasi
 
     /** Menampilkan pesan lewat toast milik app.js (bila ada); lama = milidetik. */
     function toast(pesan, lama) {
@@ -69,6 +74,11 @@
         // Kosong total (belum ada data) vs kosong karena pencarian
         panelAktif.querySelector('[data-kosong]').hidden = baris.length !== 0;
         panelAktif.querySelector('[data-kosong-cari]').hidden = !(baris.length > 0 && tampil === 0);
+
+        // Judul kolom tidak berguna bila tidak ada baris yang tampil
+        if (kepalaDaftar) {
+            kepalaDaftar.hidden = !(baris.length > 0 && tampil > 0);
+        }
     }
 
     /** Pindah ke tab tertentu: ubah tampilan tab, panel, label tombol, dan alamat (#dosen / #pengawas). */
@@ -80,6 +90,8 @@
             var aktif = t.getAttribute('data-tab') === nama;
             t.classList.toggle('tab__btn--aktif', aktif);
             t.setAttribute('aria-selected', aktif ? 'true' : 'false');
+            // Roving tabindex: Tab masuk ke tab aktif, panah kiri/kanan pindah tab.
+            t.tabIndex = aktif ? 0 : -1;
         });
         panel.forEach(function (p) {
             p.hidden = p.getAttribute('data-panel') !== nama;
@@ -98,8 +110,9 @@
             document.querySelector('[data-jumlah-tab="' + t + '"]').textContent = jumlah;
             document.querySelector('[data-ringkas="' + t + '"]').textContent = jumlah;
         });
-        document.querySelector('[data-ringkas="nonaktif"]').textContent =
-            document.querySelectorAll('.baris--nonaktif').length;
+
+        var jumlahNonaktif = document.querySelectorAll('.baris--nonaktif').length;
+        document.querySelector('[data-ringkas="nonaktif"]').textContent = jumlahNonaktif;
     }
 
     // ===== BAGIAN: Menu aksi (titik tiga) =====
@@ -120,6 +133,7 @@
     function hapusGalat() {
         form.querySelectorAll('[data-galat]').forEach(function (s) { s.textContent = ''; });
         form.querySelectorAll('.field--galat').forEach(function (f) { f.classList.remove('field--galat'); });
+        form.querySelectorAll('[aria-invalid="true"]').forEach(function (i) { i.removeAttribute('aria-invalid'); });
         galatUmum.hidden = true;
         galatUmum.textContent = '';
     }
@@ -129,9 +143,11 @@
         mode = modeBaru;
         tipeModal = tipe;
         idModal = baris ? baris.getAttribute('data-id') : null;
+        urutanModal++;
 
         hapusGalat();
         form.reset();
+        form.removeAttribute('aria-busy');
 
         judulModal.textContent = (mode === 'tambah' ? 'Tambah ' : 'Ubah ') + namaTab[tipe];
         subModal.textContent = mode === 'tambah'
@@ -151,16 +167,28 @@
 
     /** Menampilkan galat validasi (422) di bawah kolom masing-masing. */
     function tampilkanGalat(galat) {
+        var adaKolom = false;
+
         Object.keys(galat).forEach(function (kolom) {
             var span = form.querySelector('[data-galat="' + kolom + '"]');
-            if (span) {
-                span.textContent = galat[kolom][0];
-                span.closest('.field').classList.add('field--galat');
-            }
+            if (!span) { return; }
+
+            adaKolom = true;
+            span.textContent = galat[kolom][0];
+            span.closest('.field').classList.add('field--galat');
+
+            var input = span.closest('.field').querySelector('input');
+            if (input) { input.setAttribute('aria-invalid', 'true'); }
         });
+
         // Fokus ke kolom bermasalah pertama
         var pertama = form.querySelector('.field--galat input');
         if (pertama) { pertama.focus(); }
+
+        if (!adaKolom) {
+            galatUmum.textContent = 'Periksa kembali data yang diisi.';
+            galatUmum.hidden = false;
+        }
     }
 
     /** Mengubah teks HTML dari server menjadi elemen <li>. */
@@ -174,6 +202,11 @@
     function aturSimpan(sedangKirim) {
         tombolSimpan.disabled = sedangKirim;
         tombolSimpan.textContent = sedangKirim ? 'Menyimpan...' : 'Simpan';
+        if (sedangKirim) {
+            form.setAttribute('aria-busy', 'true');
+        } else {
+            form.removeAttribute('aria-busy');
+        }
     }
 
     /** Mengirim form lewat fetch lalu memperbarui daftar tanpa reload. */
@@ -181,13 +214,20 @@
         e.preventDefault();
         hapusGalat();
 
+        // Simpan keadaan saat kirim. Bila pengguna menutup/membuka popup lain
+        // selama menunggu balasan, balasan lama tidak boleh mengubah baris yang salah.
+        var modeKirim = mode;
+        var tipeKirim = tipeModal;
+        var idKirim = idModal;
+        var urutanKirim = urutanModal;
+
         // Alamat dari atribut form; __TIPE__ dan __ID__ diganti nilai sebenarnya
-        var url = (mode === 'tambah' ? form.getAttribute('data-url-simpan') : form.getAttribute('data-url-ubah'))
-            .replace('__TIPE__', tipeModal)
-            .replace('__ID__', idModal);
+        var url = (modeKirim === 'tambah' ? form.getAttribute('data-url-simpan') : form.getAttribute('data-url-ubah'))
+            .replace('__TIPE__', tipeKirim)
+            .replace('__ID__', idKirim);
 
         var data = new FormData(form);                       // sudah berisi _token (CSRF)
-        if (mode === 'ubah') { data.append('_method', 'PUT'); }
+        if (modeKirim === 'ubah') { data.append('_method', 'PUT'); }
 
         aturSimpan(true);
         try {
@@ -205,21 +245,24 @@
 
             // Berhasil: sisipkan baris baru (di paling atas) atau ganti baris lama
             var el = buatElemen(json.html);
-            if (mode === 'tambah') {
-                var daftar = document.querySelector('[data-panel="' + tipeModal + '"] .daftar');
+            if (modeKirim === 'tambah') {
+                var daftar = document.querySelector('[data-panel="' + tipeKirim + '"] .daftar');
                 daftar.insertBefore(el, daftar.firstChild);
                 el.classList.add('baris--baru');
-                inputCari.value = ''; // agar baris baru tidak tersaring dan hilang dari tampilan
+                if (tabAktif === tipeKirim) {
+                    inputCari.value = ''; // agar baris baru tidak tersaring dan hilang dari tampilan
+                }
             } else {
-                var lama = document.querySelector('[data-panel="' + tipeModal + '"] [data-baris][data-id="' + idModal + '"]');
+                var lama = document.querySelector('[data-panel="' + tipeKirim + '"] [data-baris][data-id="' + idKirim + '"]');
                 if (lama) { lama.replaceWith(el); }
             }
 
-            modal.close();
+            // Hanya tutup popup yang masih menjadi popup aktif
+            if (urutanKirim === urutanModal) { modal.close(); }
             perbaruiAngka();
             saring();
             // Pesan tambah memuat password awal, jadi ditampilkan lebih lama
-            toast(json.pesan, mode === 'tambah' ? 7000 : 2500);
+            toast(json.pesan, modeKirim === 'tambah' ? 7000 : 2500);
         } catch (err) {
             galatUmum.textContent = 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.';
             galatUmum.hidden = false;
@@ -236,7 +279,7 @@
         if (e.target === modal) { modal.close(); }
     });
 
-        // ===== BAGIAN: [BARU] Popup konfirmasi (nonaktifkan, reset password, hapus) =====
+    // ===== BAGIAN: [BARU] Popup konfirmasi (nonaktifkan, reset password, hapus) =====
 
     /** Isi popup per aksi: judul, teks, label tombol, dan gaya ('info' = hijau, 'bahaya' = merah). */
     function isiKonfirmasi(aksi, nama, aktif) {
@@ -263,6 +306,7 @@
         aksiKonf = aksi;
         tipeKonf = tipe;
         barisKonf = baris;
+        urutanKonf++;
 
         var isi = isiKonfirmasi(aksi, baris.getAttribute('data-nama'), !baris.classList.contains('baris--nonaktif'));
         konfJudul.textContent = isi.judul;
@@ -273,26 +317,74 @@
         konfGalat.hidden = true;
         konfGalat.textContent = '';
         konfOk.disabled = false;
+        konf.removeAttribute('aria-busy');
 
         konf.showModal();
         konfBatal.focus();
     }
 
+    /** Menghapus baris dengan animasi singkat, lalu memindahkan fokus ke baris terdekat. */
+    function hapusBaris(baris) {
+        var berikut = baris.nextElementSibling;
+        while (berikut && (!berikut.matches('[data-baris]') || berikut.hidden)) {
+            berikut = berikut.nextElementSibling;
+        }
+
+        var fokus = berikut ? berikut.querySelector('[data-menu-tombol]') : null;
+        if (!fokus) {
+            var sebelum = baris.previousElementSibling;
+            while (sebelum && (!sebelum.matches('[data-baris]') || sebelum.hidden)) {
+                sebelum = sebelum.previousElementSibling;
+            }
+            if (sebelum) { fokus = sebelum.querySelector('[data-menu-tombol]'); }
+        }
+        if (!fokus) { fokus = document.querySelector('[data-tambah]'); }
+
+        function selesai() {
+            if (baris.parentNode) { baris.remove(); }
+            perbaruiAngka();
+            saring();
+            if (fokus && document.contains(fokus)) { fokus.focus(); }
+        }
+
+        if (kurangiGerak) { selesai(); return; }
+
+        var selesaiSekali = false;
+        function selesaiAman() {
+            if (selesaiSekali) { return; }
+            selesaiSekali = true;
+            selesai();
+        }
+
+        baris.classList.add('baris--keluar');
+        baris.addEventListener('animationend', selesaiAman, { once: true });
+        setTimeout(selesaiAman, 260); // jaring pengaman bila animationend tidak terpanggil
+    }
+
     /** Menjalankan aksi yang dikonfirmasi lewat fetch, lalu memperbarui daftar tanpa reload. */
     konfOk.addEventListener('click', async function () {
-        var id = barisKonf.getAttribute('data-id');
-        var url = konf.getAttribute('data-url-' + aksiKonf)
-            .replace('__TIPE__', tipeKonf)
+        if (!barisKonf || !aksiKonf) { return; }
+
+        // Simpan keadaan saat kirim; hindari menutup/mengubah popup yang lebih baru.
+        var aksiKirim = aksiKonf;
+        var tipeKirim = tipeKonf;
+        var barisKirim = barisKonf;
+        var urutanKirim = urutanKonf;
+        var id = barisKirim.getAttribute('data-id');
+
+        var url = konf.getAttribute('data-url-' + aksiKirim)
+            .replace('__TIPE__', tipeKirim)
             .replace('__ID__', id);
 
         // Laravel memakai method spoofing: dikirim POST dengan _method PATCH / DELETE
         var data = new FormData();
         data.append('_token', token);
-        data.append('_method', aksiKonf === 'hapus' ? 'DELETE' : 'PATCH');
+        data.append('_method', aksiKirim === 'hapus' ? 'DELETE' : 'PATCH');
 
         var teksAsal = konfOk.textContent;
         konfOk.disabled = true;                   // cegah klik ganda
         konfOk.textContent = 'Memproses...';
+        konf.setAttribute('aria-busy', 'true');
         try {
             var res = await fetch(url, {
                 method: 'POST',
@@ -312,15 +404,15 @@
             }
 
             // Berhasil: sesuaikan daftar
-            if (aksiKonf === 'hapus') {
-                barisKonf.remove();
-            } else if (aksiKonf === 'toggle') {
+            if (aksiKirim === 'hapus') {
+                hapusBaris(barisKirim);
+            } else if (aksiKirim === 'toggle') {
                 var el = buatElemen(json.html);   // baris baru dari server (status dan teks menu sudah benar)
                 el.classList.add('baris--baru');
-                barisKonf.replaceWith(el);
+                barisKirim.replaceWith(el);
             }
 
-            konf.close();
+            if (urutanKirim === urutanKonf) { konf.close(); }
             perbaruiAngka();
             saring();
             // Pesan panjang (memuat password awal atau peringatan) tampil lebih lama
@@ -329,8 +421,11 @@
             konfGalat.textContent = 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.';
             konfGalat.hidden = false;
         } finally {
-            konfOk.disabled = false;
-            konfOk.textContent = teksAsal;
+            if (urutanKirim === urutanKonf) {
+                konf.removeAttribute('aria-busy');
+                konfOk.disabled = false;
+                konfOk.textContent = teksAsal;
+            }
         }
     });
 
@@ -378,17 +473,66 @@
         tutupSemuaMenu();
     });
 
-    // Tombol Esc menutup menu aksi (popup sudah menutup sendiri lewat <dialog>)
+    // Tombol Esc menutup menu aksi dan mengembalikan fokus ke tombolnya.
+    // Popup memakai <dialog>, jadi Esc sudah ditangani browser.
     document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') { tutupSemuaMenu(); }
+        if (e.key !== 'Escape') { return; }
+
+        var menuTerbuka = document.querySelector('[data-menu]:not([hidden])');
+        if (!menuTerbuka) { return; }
+
+        var tombol = menuTerbuka.parentNode.querySelector('[data-menu-tombol]');
+        tutupSemuaMenu();
+        if (tombol) { tombol.focus(); }
     });
 
     // ===== BAGIAN: Inisialisasi =====
     tombolTab.forEach(function (t) {
         t.addEventListener('click', function () { pilihTab(t.getAttribute('data-tab')); });
-    });
-    inputCari.addEventListener('input', saring);
 
-    // Buka tab sesuai alamat (#pengawas), bila tidak ada pakai tab pertama
+        // Panah kiri/kanan (dan Home/End) berpindah tab sesuai pola ARIA tabs.
+        t.addEventListener('keydown', function (e) {
+            var i = tombolTab.indexOf(t);
+            var berikut = null;
+
+            if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+                berikut = tombolTab[(i + 1) % tombolTab.length];
+            } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+                berikut = tombolTab[(i - 1 + tombolTab.length) % tombolTab.length];
+            } else if (e.key === 'Home') {
+                berikut = tombolTab[0];
+            } else if (e.key === 'End') {
+                berikut = tombolTab[tombolTab.length - 1];
+            }
+
+            if (!berikut) { return; }
+            e.preventDefault();
+            pilihTab(berikut.getAttribute('data-tab'));
+            berikut.focus();
+        });
+    });
+
+    inputCari.addEventListener('input', saring);
+    inputCari.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && inputCari.value !== '') {
+            e.preventDefault();
+            inputCari.value = '';
+            saring();
+        }
+    });
+
+    tombolBersihCari.forEach(function (t) {
+        t.addEventListener('click', function () {
+            inputCari.value = '';
+            saring();
+            inputCari.focus();
+        });
+    });
+
+    // Buka tab sesuai alamat (#pengawas), bila tidak ada pakai tab pertama.
+    // Ikuti juga perubahan hash dari tombol Back/Forward atau tautan lain di halaman.
+    window.addEventListener('hashchange', function () {
+        pilihTab(location.hash.replace('#', ''));
+    });
     pilihTab(location.hash.replace('#', ''));
 })();

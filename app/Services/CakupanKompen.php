@@ -20,6 +20,9 @@ class CakupanKompen
     /** Cache per request: akun -> data dosen wali, agar tidak query berulang. */
     private static array $cacheDosen = [];
 
+    /** Cache per request: "akun:periode" -> id mahasiswa dalam cakupan. */
+    private static array $cacheMahasiswa = [];
+
     /** Data dosen wali milik akun ini; null bila akun bukan dosen wali atau datanya belum ada. */
     public static function dosenWali(User $user): ?DosenWali
     {
@@ -75,6 +78,30 @@ class CakupanKompen
     /** True bila mahasiswa ini ada dalam cakupan akun pada periode tersebut. */
     public static function bolehAkses(User $user, Mahasiswa $mahasiswa, int $periodeId): bool
     {
-        return self::mahasiswa($user, $periodeId)->whereKey($mahasiswa->getKey())->exists();
+        // Admin selalu boleh: tidak perlu query per baris.
+        if (self::semua($user)) {
+            return true;
+        }
+
+        if (self::dosenWali($user) === null) {
+            return false;
+        }
+
+        return in_array($mahasiswa->getKey(), self::idMahasiswa($user, $periodeId), true);
+    }
+
+    /**
+     * Id mahasiswa dalam cakupan, satu query per akun+periode per request.
+     * Dipakai policy per baris agar daftar 25 baris tidak menembak 25 query.
+     *
+     * @return int[]
+     */
+    private static function idMahasiswa(User $user, ?int $periodeId): array
+    {
+        $kunci = $user->id.':'.($periodeId ?? 'semua');
+
+        return self::$cacheMahasiswa[$kunci] ??= self::mahasiswa($user, $periodeId)
+            ->pluck('mahasiswa.id')
+            ->all();
     }
 }

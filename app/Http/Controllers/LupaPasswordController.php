@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\PencariAkun;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -35,7 +36,7 @@ class LupaPasswordController extends Controller
     }
 
     /** Mencari akun lalu mengirim tautan reset bila akun berhak menerimanya. */
-    public function kirim(Request $request): RedirectResponse
+    public function kirim(Request $request, PencariAkun $pencari): RedirectResponse
     {
         $data = $request->validate([
             'email' => ['required', 'string', 'max:50'],
@@ -46,9 +47,8 @@ class LupaPasswordController extends Controller
 
         $kunci = trim($data['email']);
 
-        // Satu kolom menerima email atau NIM/username, sama seperti halaman masuk
-        $user = User::where('email', $kunci)->first()
-            ?? User::where('username', $kunci)->first();
+        // Satu kolom menerima email, username, atau NIP, sama seperti halaman masuk.
+        $user = $pencari->cari($kunci);
 
         // Akun tidak ada, nonaktif, atau tidak punya email nyata: jangan kirim apa pun,
         // tetapi balas dengan pesan yang sama seperti akun yang valid.

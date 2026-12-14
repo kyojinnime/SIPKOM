@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\JumlahKompen;
 use App\Models\SesiRuang;
+use App\Services\CakupanKompen;
 use App\Services\CakupanRuang;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 /**
@@ -46,6 +49,30 @@ class PratinjauController extends Controller
         );
     }
 
+    /**
+     * Form Pelaksanaan Kompensasi: pratinjau dari halaman detail mahasiswa.
+     * Dosen wali hanya untuk mahasiswa dalam cakupannya; admin untuk semua.
+     */
+    public function formPerwalian(Request $request, int $mahasiswa): View
+    {
+        Gate::authorize('viewAny', JumlahKompen::class);
+
+        abort_unless(
+            CakupanKompen::mahasiswa($request->user(), null)->whereKey($mahasiswa)->exists(),
+            403
+        );
+
+        return $this->tampil(
+            'Pratinjau Form Pelaksanaan Kompensasi',
+            'Periksa isi form di bawah. Berkas PDF diunduh dengan isi yang sama.',
+            $this->dokumen(route('publik.form', $mahasiswa)),
+            route('publik.form', $mahasiswa),
+            route('kompen.mahasiswa', $mahasiswa),
+            'Kembali ke Detail Mahasiswa',
+            'Form Kompensasi'
+        );
+    }
+
     /** Laporan realisasi per ruang. Hanya ruang dalam cakupan akun. */
     public function laporanRuang(Request $request): View
     {
@@ -82,20 +109,6 @@ class PratinjauController extends Controller
             route('pengawas.laporan'),
             'Kembali ke Laporan',
             'Laporan Sesi'
-        );
-    }
-
-    /** Laporan riwayat kompensasi milik mahasiswa. */
-    public function laporanMahasiswa(Request $request): View
-    {
-        return $this->tampil(
-            'Pratinjau Laporan Kompensasi',
-            'Periksa isi laporan di bawah. Berkas PDF diunduh dengan isi yang sama.',
-            $this->dokumen(route('mahasiswa.laporan.pdf', $request->query())),
-            route('mahasiswa.laporan.pdf', $request->query()),
-            route('mahasiswa.laporan', $request->query()),
-            'Kembali ke Laporan',
-            'Laporan Kompensasi'
         );
     }
 

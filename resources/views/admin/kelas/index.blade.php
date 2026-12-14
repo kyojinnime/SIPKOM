@@ -11,13 +11,16 @@
 @php
     // Label periode aktif untuk kartu ringkasan
     $labelAktif = $aktif ? $aktif->tahun_ajaran . ' ' . ucfirst($aktif->semester) : '-';
+    // Semester yang muncul di daftar; di ganjil 1,3,5,7 dan di genap 2,4,6,8
+    $perSemester = $kelas->whereNotNull('semester_aktif')->groupBy('semester_aktif')->map->count();
+    $semesterTersedia = $perSemester->keys()->sort()->values();
 @endphp
 
 {{-- ===== BAGIAN: Kepala halaman dan ringkasan ===== --}}
-<section class="kelola-kepala">
+<section class="kelola-kepala kelola--kelas">
     <div class="kontainer">
         <h1>Kelola Kelas</h1>
-        <p>Satu kelas tetap sama dari masuk sampai lulus. Nama semester (mis. 4C) berubah otomatis mengikuti periode aktif.</p>
+        <p>Daftar kelas dari seluruh program studi dan angkatan, lengkap dengan dosen wali dan jumlah mahasiswanya. Nama semester mengikuti periode aktif.</p>
         <div class="ringkas">
             <div class="ringkas__item">
                 <span class="ringkas__angka" data-ringkas="aktif">{{ $hitung['aktif'] }}</span>
@@ -28,6 +31,10 @@
                 <span class="ringkas__label">Belum Ada Dosen Wali</span>
             </div>
             <div class="ringkas__item">
+                <span class="ringkas__angka" data-ringkas="belum">{{ $hitung['belum'] }}</span>
+                <span class="ringkas__label">Belum Mulai</span>
+            </div>
+            <div class="ringkas__item">
                 <span class="ringkas__angka">{{ $labelAktif }}</span>
                 <span class="ringkas__label">Periode Aktif</span>
             </div>
@@ -36,22 +43,25 @@
 </section>
 
 {{-- ===== BAGIAN: Tab, pencarian, filter, tombol tambah, dan daftar ===== --}}
-<section class="kontainer kelola">
+<section class="kontainer kelola kelola--kelas">
     <div class="panel">
         <div class="panel__bar">
             <div class="panel__alat">
-                {{-- Tab pil: kelas aktif dan kelas yang sudah lulus --}}
-                <div class="tab" role="tablist">
+                {{-- Tab pil: kelas yang berjalan, sudah lulus, dan belum mulai --}}
+                <div class="tab" role="tablist" aria-label="Status kelas">
                     <button type="button" class="tab__btn tab__btn--aktif" role="tab" aria-selected="true" data-tab="aktif">
                         Aktif <span class="tab__jumlah" data-tab-jumlah="aktif">{{ $hitung['aktif'] }}</span>
                     </button>
-                    <button type="button" class="tab__btn" role="tab" aria-selected="false" data-tab="lulus">
+                    <button type="button" class="tab__btn" role="tab" aria-selected="false" data-tab="lulus" tabindex="-1">
                         Lulus <span class="tab__jumlah" data-tab-jumlah="lulus">{{ $hitung['lulus'] }}</span>
+                    </button>
+                    <button type="button" class="tab__btn" role="tab" aria-selected="false" data-tab="belum" tabindex="-1">
+                        Belum Mulai <span class="tab__jumlah" data-tab-jumlah="belum">{{ $hitung['belum'] }}</span>
                     </button>
                 </div>
                 <label class="cari">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                    <input type="search" placeholder="Cari kelas atau dosen wali..." data-cari-input aria-label="Cari kelas atau dosen wali">
+                    <input type="search" placeholder="Cari kelas atau wali..." data-cari-input aria-label="Cari kelas atau dosen wali">
                 </label>
                 <label class="pilih">
                     <select data-filter-prodi aria-label="Filter program studi">
@@ -61,6 +71,16 @@
                         @endforeach
                     </select>
                 </label>
+                @if($semesterTersedia->isNotEmpty())
+                    <label class="pilih">
+                        <select data-filter-semester aria-label="Filter semester">
+                            <option value="">Semua semester</option>
+                            @foreach($semesterTersedia as $s)
+                                <option value="{{ $s }}">Semester {{ $s }} ({{ $perSemester[$s] }})</option>
+                            @endforeach
+                        </select>
+                    </label>
+                @endif
             </div>
             <button type="button" class="btn btn--solid btn--tambah" data-tambah
                     @if(!$aktif) disabled title="Aktifkan satu periode dulu di menu Kelola Periode" @endif>
@@ -74,14 +94,15 @@
         @endunless
 
         {{-- data-tahun-mulai dan data-indeks dipakai JS untuk pratinjau semester di dialog --}}
-        <ul class="daftar daftar--master" data-daftar="kelas" data-url="{{ route('admin.kelas.index') }}"
-            data-tahun-mulai="{{ $aktif?->tahunMulai() }}" data-indeks="{{ $aktif?->getSemesterIndex() }}">
+        <ul class="daftar daftar--master daftar--kelas" data-daftar="kelas" data-url="{{ route('admin.kelas.index') }}"
+            data-tahun-mulai="{{ $aktif?->tahunMulai() }}" data-indeks="{{ $aktif?->getSemesterIndex() }}"
+            aria-label="Daftar kelas">
             @foreach($kelas as $item)
                 @include('admin.kelas._baris', ['item' => $item, 'nomor' => $loop->iteration])
             @endforeach
             <li class="kosong" data-kosong-awal @if($kelas->isNotEmpty()) hidden @endif>Belum ada kelas.</li>
         </ul>
-        <div class="kosong kosong--cari" data-kosong-cari hidden>Tidak ada kelas yang cocok.</div>
+        <div class="kosong kosong--cari" data-kosong-cari hidden>Tidak ada kelas yang ditampilkan.</div>
     </div>
 </section>
 
@@ -116,7 +137,8 @@
             <div class="field-baris">
                 <div class="field">
                     <label for="angkatan">Angkatan <span class="wajib" aria-hidden="true">*</span></label>
-                    <input type="number" id="angkatan" name="angkatan" min="2000" inputmode="numeric" placeholder="2024">
+                    <input type="number" id="angkatan" name="angkatan" min="2000" inputmode="numeric" placeholder="2024"
+                           @if($aktif) max="{{ $aktif->tahunMulai() + 1 }}" @endif>
                     <span class="galat" data-galat="angkatan" role="alert"></span>
                 </div>
                 <div class="field">

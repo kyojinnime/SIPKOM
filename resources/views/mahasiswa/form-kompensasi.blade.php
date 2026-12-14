@@ -2,21 +2,21 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>Form Pelaksanaan Kompensasi Mahasiswa {{ $mahasiswa->nim }}</title>
+    <title>Form Pelaksanaan Kompensasi - {{ $mahasiswa->nama_mahasiswa }} ({{ $mahasiswa->nim }})</title>
     <style>
-        @page { margin: 14mm 14mm 12mm; }
+        @page { margin: 13mm 14mm 12mm; }
         body { font-family: 'Times New Roman', 'DejaVu Serif', serif; font-size: 9.5pt; color: #111; }
 
-        /* ===== Kop surat: logo kiri, teks tengah, garis ganda ===== */
+        /* ===== Kop surat: logo kiri, teks tengah, penyeimbang kanan, garis ganda ===== */
         table.kop { width: 100%; border-collapse: collapse; }
         table.kop td { vertical-align: middle; padding: 0; }
-        .kop-logo { width: 18mm; }
-        .kop-logo img { width: 16mm; }
-        .kop-teks { text-align: center; line-height: 1.25; font-size: 9pt; }
-        .kop-teks .institusi { font-size: 12pt; font-weight: bold; }
-        .garis-ganda { border-top: 3px double #111; margin: 3px 0 12px; }
+        .kop-logo { width: 28mm; }
+        .kop-logo img { width: 24mm; }
+        .kop-teks { text-align: center; line-height: 1.28; font-size: 9pt; }
+        .kop-teks .institusi { font-size: 13pt; font-weight: bold; line-height: 1.2; }
+        .garis-ganda { border-top: 3px double #111; margin: 5px 0 12px; }
 
-        .judul { text-align: center; font-size: 11.5pt; font-weight: bold; margin-bottom: 14px; }
+        .judul { text-align: center; font-size: 12pt; font-weight: bold; margin-bottom: 12px; }
 
         /* ===== Identitas: dua kolom label/nilai, lalu dua kelompok ===== */
         table.identitas { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
@@ -33,11 +33,16 @@
         .tinggi { height: 18px; }
         .tengah { text-align: center; }
 
-        /* ===== Tanda tangan ===== */
-        table.ttd { width: 100%; border-collapse: collapse; margin-top: 22px; }
-        table.ttd td { width: 50%; text-align: center; vertical-align: top; font-size: 9pt; }
-        .ttd-ruang { height: 46px; }
-        .kanan { text-align: right; margin-bottom: 18px; }
+        /* ===== Tanda tangan =====
+           Tanggal berdiri sendiri di kanan, lalu diberi jarak sebelum blok
+           jabatan. Dua kolom memakai tinggi judul sama agar nama dan NIP sejajar. */
+        .tgl { text-align: right; margin: 6px 0 12mm; font-size: 9pt; }
+        table.ttd { width: 100%; border-collapse: collapse; margin-top: 0; page-break-inside: avoid; }
+        table.ttd td { width: 50%; text-align: center; vertical-align: top; font-size: 9pt; padding: 0; }
+        .ttd-judul { height: 27px; line-height: 1.35; }
+        .ttd-ruang { height: 42px; }
+        .ttd-nama { font-weight: bold; line-height: 1.3; }
+        .ttd-nip { font-size: 8.2pt; color: #222; line-height: 1.3; }
 
         .kaki { margin-top: 14px; font-size: 7.8pt; color: #333; line-height: 1.4; }
     </style>
@@ -45,6 +50,9 @@
 <body>
     @php
         $logoPath = public_path((string) ($kop['logo'] ?? ''));
+        $dosenNip = trim((string) ($dosen_wali_nip ?? ''));
+        $ketuaProdi = trim((string) ($kop['ketua_prodi'] ?? ''));
+        $ketuaNip = trim((string) ($kop['nip_ketua_prodi'] ?? ''));
     @endphp
 
     <table class="kop">
@@ -59,6 +67,8 @@
                     <div class="{{ $i === 1 ? 'institusi' : '' }}">{{ $teks }}</div>
                 @endforeach
             </td>
+            {{-- Penyeimbang lebar logo agar teks kop benar-benar di tengah halaman --}}
+            <td class="kop-logo" aria-hidden="true"></td>
         </tr>
     </table>
     <div class="garis-ganda"></div>
@@ -78,7 +88,7 @@
             <td class="lbl">NIM</td>
             <td class="titik">:</td>
             <td>{{ $mahasiswa->nim }}</td>
-            <td class="lbl">Juml. jam Kompensasi</td>
+            <td class="lbl">Jumlah Jam Kompensasi</td>
             <td class="titik">:</td>
             <td>{{ $jumlah_jam }} jam</td>
         </tr>
@@ -86,7 +96,7 @@
             <td class="lbl">Tingkat</td>
             <td class="titik">:</td>
             <td>{{ $tingkat }}</td>
-            <td class="lbl">Pengawas lapangan</td>
+            <td class="lbl">Pengawas Lapangan</td>
             <td class="titik">:</td>
             <td>{{ $pengawas }}</td>
         </tr>
@@ -108,7 +118,7 @@
                 <th style="width: 20%">Tempat<br>pelaksanaan</th>
                 <th style="width: 11%">Jumlah jam<br>pelaksanaan</th>
                 <th style="width: 11%">Sisa jam<br>kompensasi</th>
-                <th style="width: 20%">Tandatangan<br>pengawas</th>
+                <th style="width: 20%">Tanda tangan<br>pengawas</th>
                 <th style="width: 16%">Keterangan</th>
             </tr>
         </thead>
@@ -127,19 +137,25 @@
         </tbody>
     </table>
 
+    <div class="tgl">Bengkalis, {{ $dibuat }}</div>
+
     <table class="ttd">
         <tr>
             <td>
-                <div>Dosen Wali</div>
+                <div class="ttd-judul">Dosen Wali,<br>&nbsp;</div>
                 <div class="ttd-ruang"></div>
-                <div><strong>{{ $dosen_wali !== '-' ? $dosen_wali : '(..................................)' }}</strong></div>
+                <div class="ttd-nama">{{ $dosen_wali !== '-' ? $dosen_wali : '(..................................)' }}</div>
+                @if ($dosenNip !== '')
+                    <div class="ttd-nip">NIP. {{ $dosenNip }}</div>
+                @endif
             </td>
             <td>
-                <div class="kanan">Bengkalis, {{ $dibuat }}</div>
-                <div>Mengetahui,</div>
-                <div>Ketua Program Studi</div>
+                <div class="ttd-judul">Mengetahui,<br>Koordinator Program Studi,</div>
                 <div class="ttd-ruang"></div>
-                <div><strong>(....................................)</strong></div>
+                <div class="ttd-nama">{{ $ketuaProdi !== '' ? $ketuaProdi : '(..................................)' }}</div>
+                @if ($ketuaNip !== '')
+                    <div class="ttd-nip">NIP. {{ $ketuaNip }}</div>
+                @endif
             </td>
         </tr>
     </table>
@@ -148,6 +164,9 @@
         <strong>Keterangan :</strong><br>
         1. Form ini digunakan pada saat registrasi tiap semester (naik kelas)<br>
         2. Diserahkan ke ADMIN JURUSAN sebagai syarat Registrasi
+        @if (!empty($arsip))
+            <br><br><strong>Salinan arsip</strong> — dibuat {{ $dibuat }} dan tidak berubah walau kewajiban kemudian diubah atau dibatalkan.
+        @endif
     </div>
 </body>
 </html>

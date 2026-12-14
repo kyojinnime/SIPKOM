@@ -10,9 +10,9 @@ use App\Models\Ruang;
 use App\Models\User;
 use App\Services\GaleriKompen;
 use App\Services\NotifikasiService;
-use App\Services\SemesterHelper;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -36,7 +36,6 @@ class BerandaController extends Controller
 
         return view('beranda', [
             'periode' => $periode,
-            'semesterBerjalan' => SemesterHelper::semesterBerjalan(),
             'statistik' => $this->hitungStatistik($periode),
             'galeri' => $this->galeri(),
             'lokasi' => $this->lokasi(),
@@ -46,12 +45,19 @@ class BerandaController extends Controller
         ]);
     }
 
-    /** Halaman Tentang SIPKOM: penjelasan sistem dan formulir pesan ke admin. */
-    public function tentang(): View
+    /**
+     * Halaman Tentang SIPKOM: penjelasan sistem dan formulir pesan ke admin.
+     * Tidak ada statistik di halaman ini, jadi data kompensasi tidak perlu dimuat.
+     */
+    public function tentang(): Response
     {
-        return view('tentang-sipkom', [
-            'statistik' => $this->hitungStatistik(Periode::yangAktif()),
-            'periode' => Periode::yangAktif(),
+        return response()->view('tentang-sipkom')->withHeaders([
+            // Halaman berisi form; jangan sampai dibingkai situs lain.
+            'X-Frame-Options' => 'SAMEORIGIN',
+            'X-Content-Type-Options' => 'nosniff',
+            'Referrer-Policy' => 'strict-origin-when-cross-origin',
+            // HTML berisi token CSRF; jangan disimpan cache bersama.
+            'Cache-Control' => 'private, no-store',
         ]);
     }
 
@@ -73,17 +79,19 @@ class BerandaController extends Controller
         ]);
 
         DB::transaction(function () use ($data, $notifikasi) {
-            PesanKonsultasi::create($data);
+            $pesan = PesanKonsultasi::create($data);
 
-            // Satu notifikasi per admin aktif, berisi potongan pertanyaan
+            // Satu notifikasi per admin aktif, berisi potongan pertanyaan.
+            // Tautan memakai jangkar pesan agar admin langsung mendarat di baris yang dimaksud.
             $ringkas = mb_substr(trim($data['pertanyaan']), 0, 120);
+            $tautan = route('admin.pesan.index', [], false).'#pesan-'.$pesan->id;
             $daftar = User::where('role', 'admin')->where('is_active', true)->pluck('id')
                 ->map(fn ($id) => [
                     'user_id' => (int) $id,
                     'jenis' => 'pesan_konsultasi',
                     'judul' => 'Pesan baru dari '.$data['email'],
                     'isi' => $ringkas,
-                    'tautan' => route('admin.pesan.index'),
+                    'tautan' => $tautan,
                 ])->all();
 
             $notifikasi->kirimBanyak($daftar);

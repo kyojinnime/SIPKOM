@@ -8,52 +8,68 @@
     <link rel="stylesheet" href="{{ aset('css/pengawas.css') }}">
 @endpush
 
+@php
+    $admin = auth()->user()->role === 'admin';
+@endphp
+
 @section('konten')
     {{-- ===== Kepala: ringkasan ===== --}}
     <section class="kelola-kepala">
         <div class="kontainer">
             <span class="mode-halaman">Operasional ruang</span>
             <h1>Pengawasan Ruang</h1>
-            <p>Mahasiswa yang pengajuannya diterima di ruang yang dipegang, atau seluruh ruang untuk admin.</p>
-            <div class="ringkas">
-                <div class="ringkas__item">
+            <p>
+                @if ($admin)
+                    Mahasiswa yang diterima di seluruh ruang, termasuk yang sudah selesai.
+                @else
+                    Mahasiswa yang diterima di ruang yang Anda pegang, termasuk yang sudah selesai.
+                @endif
+            </p>
+            <div class="ringkas" role="list" aria-label="Ringkasan pengawasan">
+                <div class="ringkas__item" role="listitem">
                     <span class="ringkas__angka">{{ $totalMahasiswa }}</span>
-                    <span class="ringkas__label">Mahasiswa diterima</span>
+                    <span class="ringkas__label">Mahasiswa di ruang</span>
                 </div>
-                <div class="ringkas__item">
+                <div class="ringkas__item" role="listitem">
                     <span class="ringkas__angka">{{ $totalJam }}</span>
-                    <span class="ringkas__label">Jam dicatat</span>
+                    <span class="ringkas__label">Jam tercatat</span>
                 </div>
-                <div class="ringkas__item">
-                    <span class="ringkas__angka">{{ $daftarRuang->where('status_tersedia', true)->count() }}</span>
+                <div class="ringkas__item" role="listitem">
+                    <span class="ringkas__angka">{{ $ruangDibuka }}</span>
                     <span class="ringkas__label">Ruang dibuka</span>
                 </div>
             </div>
         </div>
     </section>
 
-    <section class="kontainer kelola pengawas">
+    <section class="kontainer kelola pengawas pengawasan">
 
         @if (session('sukses'))
-            <div class="panel panel--pesan"><p class="pesan-sukses">{{ session('sukses') }}</p></div>
+            <div class="panel panel--pesan" role="status"><p class="pesan-sukses">{{ session('sukses') }}</p></div>
         @endif
         @if ($errors->any())
-            <div class="panel panel--pesan"><p class="galat-umum">{{ $errors->first() }}</p></div>
+            <div class="panel panel--pesan" role="alert"><p class="galat-umum">{{ $errors->first() }}</p></div>
         @endif
 
         {{-- ===== Filter ===== --}}
-        <form method="GET" action="{{ route('pengawas.pengawasan') }}" class="panel filter-pengawas">
+        <form method="GET" action="{{ route('pengawas.pengawasan') }}"
+              class="panel filter-pengawas filter-pengawas--pengawasan" role="search" aria-label="Saring pengawasan">
+            @if ($tampilLama)
+                <input type="hidden" name="lama" value="1">
+            @endif
             <div class="field">
                 <label for="f-ruang">Ruang</label>
                 <select id="f-ruang" name="ruang">
                     <option value="">Semua ruang</option>
                     @foreach ($daftarRuang as $r)
-                        <option value="{{ $r->id }}" @selected($ruangId === $r->id)>{{ $r->nama_ruang }}</option>
+                        <option value="{{ $r->id }}" @selected($ruangId === $r->id)>
+                            {{ $r->nama_ruang }}{{ $r->aktif ? '' : ' (nonaktif)' }}
+                        </option>
                     @endforeach
                 </select>
             </div>
-            <div class="field">
-                <label for="f-periode">Periode</label>
+            <div class="field field--periode">
+                <label for="f-periode">Periode <span class="filter-petunjuk">jam &amp; riwayat</span></label>
                 <select id="f-periode" name="periode">
                     <option value="">Semua periode</option>
                     @foreach ($daftarPeriode as $p)
@@ -64,7 +80,7 @@
                 </select>
             </div>
             <div class="field">
-                <label for="f-status">Status</label>
+                <label for="f-status">Status mahasiswa</label>
                 <select id="f-status" name="status">
                     <option value="semua" @selected($status === 'semua')>Semua status</option>
                     <option value="belum_mulai" @selected($status === 'belum_mulai')>Belum Mulai</option>
@@ -73,8 +89,9 @@
                 </select>
             </div>
             <div class="field field--cari">
-                <label for="f-cari">Cari</label>
-                <input type="search" id="f-cari" name="q" value="{{ $q }}" placeholder="Nama atau NIM">
+                <label for="f-cari">Cari mahasiswa</label>
+                <input type="search" id="f-cari" name="q" value="{{ $q }}" placeholder="Nama atau NIM"
+                       autocomplete="off" inputmode="search" enterkeyhint="search">
             </div>
             <div class="filter-pengawas__aksi">
                 <button type="submit" class="btn btn--solid btn--kecil">Terapkan</button>
@@ -83,16 +100,38 @@
         </form>
 
         {{-- ===== Daftar mahasiswa ===== --}}
-        <div class="panel">
+        <div class="panel panel--mahasiswa" id="mahasiswa">
             <div class="panel__kepala">
-                <h2>Mahasiswa diterima di ruang</h2>
-                <button type="button" class="btn btn--solid btn--kecil" data-catat-buka>Catat Jam</button>
+                <div>
+                    <h2>Mahasiswa di ruang</h2>
+                    <p class="panel__ket">
+                        {{ $daftar->total() }} mahasiswa{{ $adaFilter ? ' cocok dengan filter' : '' }}.
+                    </p>
+                </div>
+                @if ($ruangAktif->isEmpty())
+                    <button type="button" class="btn btn--solid btn--kecil" disabled
+                            title="Tidak ada ruang aktif untuk dicatat">
+                        Catat Jam
+                    </button>
+                @else
+                    <button type="button" class="btn btn--solid btn--kecil btn--dengan-ikon" data-catat-buka>
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+                        </svg>
+                        Catat Jam
+                    </button>
+                @endif
             </div>
 
             {{-- Data lama: realisasi sebelum fitur pengajuan ada (tanpa pengajuan) --}}
             @if ($jumlahLama > 0)
-                <p class="detail__teks">
-                    {{ $tampilLama ? 'Data lama ikut ditampilkan.' : $jumlahLama . ' mahasiswa hanya punya catatan lama tanpa pengajuan.' }}
+                <p class="notis-data-lama">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>
+                    </svg>
+                    <span>
+                        {{ $tampilLama ? 'Data lama ikut ditampilkan.' : $jumlahLama . ' mahasiswa punya catatan lama tanpa pengajuan.' }}
+                    </span>
                     <a href="{{ route('pengawas.pengawasan', array_merge(request()->except(['lama', 'page']), $tampilLama ? [] : ['lama' => 1])) }}">
                         {{ $tampilLama ? 'Sembunyikan data lama' : 'Tampilkan data lama' }}
                     </a>
@@ -100,49 +139,96 @@
             @endif
 
             @if ($daftar->isEmpty())
-                <p class="kosong">
-                    Belum ada mahasiswa dengan pengajuan diterima di ruangmu.
-                </p>
+                <div class="kosong kosong--pengawasan">
+                    <svg class="kosong__ikon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M8 4h8a2 2 0 0 1 2 2v13l-6-3-6 3V6a2 2 0 0 1 2-2Z"/>
+                        <path d="M9 8h6M9 11h4"/>
+                    </svg>
+                    @if ($adaFilter && $totalMahasiswa > 0)
+                        <h3>Tidak ada mahasiswa yang cocok</h3>
+                        <p>Ubah atau reset filter untuk melihat mahasiswa lain.</p>
+                        <a href="{{ route('pengawas.pengawasan') }}" class="btn btn--garis btn--kecil">Reset filter</a>
+                    @else
+                        <h3>Belum ada mahasiswa dengan pengajuan diterima</h3>
+                        <p>
+                            @if ($admin)
+                                Mahasiswa muncul di sini setelah pengajuan diterima di salah satu ruang.
+                            @else
+                                Mahasiswa muncul di sini setelah Anda menerima pengajuan di ruang yang Anda pegang.
+                            @endif
+                        </p>
+                        <div class="kosong__aksi">
+                            @if ($adaFilter)
+                                <a href="{{ route('pengawas.pengawasan') }}" class="btn btn--garis btn--kecil">Reset filter</a>
+                            @endif
+                            @if ($admin)
+                                <a href="{{ route('admin.ruang.operasional') }}" class="btn btn--garis btn--kecil">Operasional ruang</a>
+                            @else
+                                <a href="{{ route('pengawas.pengajuan') }}" class="btn btn--garis btn--kecil">Lihat pengajuan masuk</a>
+                            @endif
+                        </div>
+                    @endif
+                </div>
             @else
                 <div class="rel-bungkus">
-                    <table class="rel rel--kartu">
+                    <table class="rel rel--kartu rel--siswa" aria-label="Mahasiswa di ruang">
                         <thead>
                             <tr>
-                                <th>Mahasiswa</th>
-                                <th>Kelas</th>
-                                <th>Ruang</th>
-                                <th>Diterima</th>
-                                <th>Jam di ruang</th>
-                                <th>Terlaksana</th>
-                                <th>Sisa total</th>
-                                <th>Status</th>
-                                <th>Aksi</th>
+                                <th scope="col">Mahasiswa</th>
+                                <th scope="col">Ruang</th>
+                                <th scope="col">Diterima</th>
+                                <th scope="col">Jam di ruang</th>
+                                <th scope="col">Progres</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach ($daftar as $m)
+                                @php
+                                    $persen = $m['wajib'] > 0
+                                        ? min(100, (int) round($m['terlaksana'] / $m['wajib'] * 100))
+                                        : 0;
+                                @endphp
                                 <tr>
                                     <td data-label="Mahasiswa">
-                                        <strong>{{ $m['nama'] }}</strong>
-                                        <small class="sel-redup">{{ $m['nim'] }}</small>
+                                        <span class="sel-identitas">
+                                            <strong>{{ $m['nama'] }}</strong>
+                                            <small class="sel-redup">{{ $m['nim'] }} &middot; {{ $m['kelas'] }}</small>
+                                        </span>
                                     </td>
-                                    <td data-label="Kelas">{{ $m['kelas'] }}</td>
                                     <td data-label="Ruang">{{ $m['ruang'] ?? '-' }}</td>
                                     <td data-label="Diterima">
                                         @if ($m['lama'])
                                             <span class="lencana-kompen lencana-kompen--belum_mulai">Data lama</span>
                                         @else
                                             {{ $m['diterima']?->format('d/m/Y') ?? '-' }}
+                                            @if ($m['pengajuan_status'] === 'selesai' && $m['selesai_pada'])
+                                                <small class="sel-redup">
+                                                    Selesai {{ $m['selesai_pada']->format('d/m/Y') }}
+                                                </small>
+                                            @endif
                                         @endif
                                     </td>
-                                    <td data-label="Jam di ruang">{{ $m['jam_ruang'] }} jam</td>
-                                    <td data-label="Terlaksana">{{ $m['terlaksana'] }} / {{ $m['wajib'] }} jam</td>
-                                    <td data-label="Sisa total">{{ $m['sisa'] }} jam</td>
+                                    <td data-label="Jam di ruang"><span class="angka">{{ $m['jam_ruang'] }}</span> jam</td>
+                                    <td data-label="Progres">
+                                        <div class="progres-sel">
+                                            <div class="progres-baris">
+                                                <span class="progres-angka">{{ $m['terlaksana'] }} / {{ $m['wajib'] }} jam</span>
+                                                <span class="progres-sisa">sisa {{ $m['sisa'] }} jam</span>
+                                            </div>
+                                            <div class="progres" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+                                                 aria-valuenow="{{ $persen }}" aria-label="Progres kompensasi">
+                                                <span class="progres__isi {{ $persen >= 100 ? 'progres__isi--selesai' : '' }}"
+                                                      style="--progres: {{ $persen }}%"></span>
+                                            </div>
+                                        </div>
+                                    </td>
                                     <td data-label="Status">
                                         <span class="lencana-kompen lencana-kompen--{{ $m['status'] }}">{{ $m['label'] }}</span>
                                     </td>
                                     <td data-label="Aksi">
-                                        @if (!$m['lama'] && !empty($m['pengajuan_id']))
+                                        @if ($m['bisa_selesai'])
                                             <button type="button" class="btn btn--solid btn--kecil"
                                                     data-selesaikan
                                                     data-url="{{ route('pengawas.pengajuan.selesaikan', $m['pengajuan_id']) }}"
@@ -153,7 +239,7 @@
                                                     data-info="{{ $m['nim'] }} | {{ $m['kelas'] }} | {{ $m['ruang'] }} | sisa {{ $m['sisa'] }} jam"
                                                     data-sisa="{{ $m['sisa'] }}">Selesaikan</button>
                                         @else
-                                            <span class="sel-redup">-</span>
+                                            <span class="sel-redup">{{ $m['lama'] ? '-' : 'Sudah ditutup' }}</span>
                                         @endif
                                     </td>
                                 </tr>
@@ -167,26 +253,37 @@
         </div>
 
         {{-- ===== Realisasi terbaru: sumber ubah dan hapus ===== --}}
-        <div class="panel panel--jarak">
+        <div class="panel panel--jarak" id="riwayat">
             <div class="panel__kepala">
-                <h2>Riwayat Realisasi Ruang</h2>
-                <span class="sel-redup">25 catatan terakhir</span>
+                <div>
+                    <h2>Riwayat Realisasi Ruang</h2>
+                    <p class="panel__ket">25 catatan terbaru{{ $periodeId ? ' pada periode dipilih' : '' }}.</p>
+                </div>
             </div>
 
             @if ($realisasi->isEmpty())
-                <p class="kosong">Belum ada realisasi.</p>
+                <div class="kosong kosong--pengawasan">
+                    <svg class="kosong__ikon" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+                    </svg>
+                    <h3>Belum ada realisasi</h3>
+                    <p>Jam yang dicatat di ruang akan muncul di sini.</p>
+                    @if ($ruangAktif->isNotEmpty())
+                        <button type="button" class="btn btn--garis btn--kecil" data-catat-buka>Catat jam pertama</button>
+                    @endif
+                </div>
             @else
                 <div class="rel-bungkus">
-                    <table class="rel rel--kartu">
+                    <table class="rel rel--kartu rel--riwayat" aria-label="Riwayat realisasi ruang">
                         <thead>
                             <tr>
-                                <th>Tanggal</th>
-                                <th>Mahasiswa</th>
-                                <th>Ruang</th>
-                                <th>Jam</th>
-                                <th>Deskripsi Kegiatan</th>
-                                <th>Bukti</th>
-                                <th>Aksi</th>
+                                <th scope="col">Tanggal</th>
+                                <th scope="col">Mahasiswa</th>
+                                <th scope="col">Ruang</th>
+                                <th scope="col">Jam</th>
+                                <th scope="col">Deskripsi Kegiatan</th>
+                                <th scope="col">Bukti</th>
+                                <th scope="col">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -194,8 +291,10 @@
                                 <tr>
                                     <td data-label="Tanggal">{{ $r['tanggal'] ?? '-' }}</td>
                                     <td data-label="Mahasiswa">
-                                        <strong>{{ $r['nama'] }}</strong>
-                                        <small class="sel-redup">{{ $r['nim'] }}</small>
+                                        <span class="sel-identitas">
+                                            <strong>{{ $r['nama'] }}</strong>
+                                            <small class="sel-redup">{{ $r['nim'] }}</small>
+                                        </span>
                                     </td>
                                     <td data-label="Ruang">{{ $r['ruang'] }}</td>
                                     <td data-label="Jam">{{ $r['jam'] }} jam</td>
@@ -204,8 +303,9 @@
                                         <div class="bukti-mini">
                                             @foreach ($r['bukti'] as $b)
                                                 <a href="{{ route('pengawas.bukti', $b->id) }}" target="_blank"
-                                                   rel="noopener" title="{{ $b->nama_asli }}">
-                                                    <img src="{{ route('pengawas.bukti', $b->id) }}" alt="Bukti" loading="lazy">
+                                                   rel="noopener" title="{{ $b->nama_asli }}"
+                                                   aria-label="Buka bukti {{ $b->nama_asli }}">
+                                                    <img src="{{ route('pengawas.bukti', $b->id) }}" alt="" loading="lazy">
                                                 </a>
                                             @endforeach
                                         </div>
@@ -260,16 +360,20 @@
             </div>
 
             <div class="modal__badan">
-                <div class="galat-umum" data-galat-umum hidden></div>
+                <div class="galat-umum" data-galat-umum role="alert" hidden></div>
 
                 <div class="field">
                     <div data-bagian-cari>
                         <label for="catat-cari">Cari mahasiswa <span class="wajib">*</span></label>
                         <input type="search" id="catat-cari" data-cari-mahasiswa autocomplete="off"
-                               placeholder="Nama atau NIM, minimal 3 karakter" data-url="{{ $urlCari }}">
-                        <ul class="cari-hasil" data-cari-hasil hidden></ul>
+                               placeholder="Nama atau NIM, minimal 3 karakter" data-url="{{ $urlCari }}"
+                               role="combobox" aria-autocomplete="list" aria-expanded="false"
+                               aria-controls="catat-cari-hasil" aria-describedby="catat-cari-bantuan">
+                        <small id="catat-cari-bantuan">Ketik minimal 3 karakter, lalu pilih hasil dengan panah atas/bawah.</small>
+                        <ul class="cari-hasil" id="catat-cari-hasil" data-cari-hasil role="listbox"
+                            aria-live="polite" hidden></ul>
                     </div>
-                    <div class="cari-terpilih" data-terpilih hidden>
+                    <div class="cari-terpilih" data-terpilih role="status" aria-live="polite" hidden>
                         <strong data-terpilih-nama></strong>
                         <span data-terpilih-info></span>
                     </div>
@@ -292,10 +396,18 @@
                     <div class="field">
                         <label for="catat-ruang">Ruang <span class="wajib">*</span></label>
                         <select id="catat-ruang" name="ruang_id">
-                            @foreach ($daftarRuang as $r)
-                                <option value="{{ $r->id }}" @selected($ruangId === $r->id)>{{ $r->nama_ruang }}</option>
-                            @endforeach
+                            @if ($ruangAktif->isNotEmpty())
+                                <option value="" disabled @selected($ruangId === 0)>Pilih ruang</option>
+                            @endif
+                            @forelse ($daftarRuang as $r)
+                                <option value="{{ $r->id }}" @selected($ruangId === $r->id) @disabled(!$r->aktif)>
+                                    {{ $r->nama_ruang }}{{ $r->aktif ? '' : ' (nonaktif)' }}
+                                </option>
+                            @empty
+                                <option value="">Tidak ada ruang</option>
+                            @endforelse
                         </select>
+                        <small>Hanya ruang aktif yang bisa mencatat jam baru.</small>
                         <span class="galat" data-galat="ruang_id"></span>
                     </div>
 
@@ -365,7 +477,7 @@
             </div>
 
             <div class="modal__badan">
-                <div class="galat-umum" data-galat-umum hidden></div>
+                <div class="galat-umum" data-galat-umum role="alert" hidden></div>
                 <input type="hidden" name="mahasiswa_id" data-ubah-mahasiswa>
                 <input type="hidden" name="ruang_id" data-ubah-ruang>
                 <input type="hidden" name="pengajuan_id" data-ubah-pengajuan>

@@ -12,22 +12,31 @@
               + $pengawas->filter(fn ($p) => !$p->user->is_active)->count();
 @endphp
 
-{{-- ===== BAGIAN 1: Kepala halaman (gradasi sama dengan hero Beranda) ===== --}}
-<section class="kelola-kepala">
+{{-- ===== BAGIAN 1: Kepala halaman (pola yang sama dengan halaman kelola lain) ===== --}}
+<section class="kelola-kepala kelola--akun">
     <div class="kontainer">
         <h1>Kelola Akun</h1>
         <p>Daftarkan akun dosen wali dan pengawas lapangan. Akun mahasiswa dibuat otomatis saat dosen wali mengimpor data.</p>
 
         <div class="ringkas">
-            <div class="ringkas__item"><span class="ringkas__angka" data-ringkas="dosen">{{ $dosen->count() }}</span><span class="ringkas__label">Dosen Wali</span></div>
-            <div class="ringkas__item"><span class="ringkas__angka" data-ringkas="pengawas">{{ $pengawas->count() }}</span><span class="ringkas__label">Pengawas</span></div>
-            <div class="ringkas__item"><span class="ringkas__angka" data-ringkas="nonaktif">{{ $nonaktif }}</span><span class="ringkas__label">Akun nonaktif</span></div>
+            <div class="ringkas__item">
+                <span class="ringkas__angka" data-ringkas="dosen">{{ $dosen->count() }}</span>
+                <span class="ringkas__label">Dosen Wali</span>
+            </div>
+            <div class="ringkas__item">
+                <span class="ringkas__angka" data-ringkas="pengawas">{{ $pengawas->count() }}</span>
+                <span class="ringkas__label">Pengawas</span>
+            </div>
+            <div class="ringkas__item">
+                <span class="ringkas__angka" data-ringkas="nonaktif">{{ $nonaktif }}</span>
+                <span class="ringkas__label">Akun nonaktif</span>
+            </div>
         </div>
     </div>
 </section>
 
 {{-- ===== BAGIAN 2: Panel daftar (naik menimpa kepala halaman) ===== --}}
-<section class="kontainer kelola">
+<section class="kontainer kelola kelola--akun">
     <div class="panel">
 
         {{-- Bilah alat: tab, pencarian, tombol tambah --}}
@@ -38,7 +47,7 @@
                     Dosen Wali <span class="tab__jumlah" data-jumlah-tab="dosen">{{ $dosen->count() }}</span>
                 </button>
                 <button type="button" role="tab" class="tab__btn" id="tab-pengawas"
-                        data-tab="pengawas" aria-selected="false" aria-controls="panel-pengawas">
+                        data-tab="pengawas" aria-selected="false" aria-controls="panel-pengawas" tabindex="-1">
                     Pengawas <span class="tab__jumlah" data-jumlah-tab="pengawas">{{ $pengawas->count() }}</span>
                 </button>
             </div>
@@ -47,13 +56,22 @@
                 <label class="cari">
                     <span class="sr-only">Cari akun</span>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                    <input type="search" id="cari-akun" placeholder="Cari nama, email, atau NIP/NIK" autocomplete="off">
+                    <input type="search" id="cari-akun" placeholder="Cari nama, email, atau NIP/NIK"
+                           autocomplete="off" enterkeyhint="search" aria-controls="panel-dosen panel-pengawas">
                 </label>
                 <button type="button" class="btn btn--solid btn--tambah" data-tambah>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                     Tambah <span data-tambah-label>Dosen Wali</span>
                 </button>
             </div>
+        </div>
+
+        {{-- Judul kolom: memberi konteks pada daftar yang bentuknya seperti buku register --}}
+        <div class="daftar__kepala" data-daftar-kepala aria-hidden="true">
+            <span>Akun</span>
+            <span>Penugasan</span>
+            <span>Status</span>
+            <span></span>
         </div>
 
         {{-- Panel tab Dosen Wali --}}
@@ -64,9 +82,23 @@
                 @endforeach
             </ul>
             {{-- Keadaan kosong: belum ada data sama sekali --}}
-            <p class="kosong" data-kosong @if ($dosen->isNotEmpty()) hidden @endif>Belum ada dosen wali. Klik "Tambah Dosen Wali" untuk membuat akun pertama.</p>
+            <div class="kosong" data-kosong @if ($dosen->isNotEmpty()) hidden @endif>
+                <span class="kosong__ikon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="16" y1="11" x2="22" y2="11"/></svg>
+                </span>
+                <strong class="kosong__judul">Belum ada dosen wali</strong>
+                <p class="kosong__teks">Tambahkan akun pertama supaya dosen wali bisa mulai mengimpor data mahasiswa.</p>
+                <button type="button" class="btn btn--solid" data-tambah>Tambah Dosen Wali</button>
+            </div>
             {{-- Keadaan kosong: ada data, tapi tidak cocok dengan pencarian --}}
-            <p class="kosong" data-kosong-cari hidden>Tidak ada dosen wali yang cocok dengan pencarian.</p>
+            <div class="kosong" data-kosong-cari hidden>
+                <span class="kosong__ikon kosong__ikon--cari" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                </span>
+                <strong class="kosong__judul">Akun tidak ditemukan</strong>
+                <p class="kosong__teks">Coba kata kunci lain, atau bersihkan pencarian untuk melihat semua akun.</p>
+                <button type="button" class="btn btn--garis" data-cari-bersih>Bersihkan pencarian</button>
+            </div>
         </div>
 
         {{-- Panel tab Pengawas --}}
@@ -76,11 +108,26 @@
                     @include('admin.partials.baris-akun', ['tipe' => 'pengawas', 'item' => $p])
                 @endforeach
             </ul>
-            <p class="kosong" data-kosong @if ($pengawas->isNotEmpty()) hidden @endif>Belum ada pengawas. Klik "Tambah Pengawas" untuk membuat akun pertama.</p>
-            <p class="kosong" data-kosong-cari hidden>Tidak ada pengawas yang cocok dengan pencarian.</p>
+            <div class="kosong" data-kosong @if ($pengawas->isNotEmpty()) hidden @endif>
+                <span class="kosong__ikon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="16" y1="11" x2="22" y2="11"/></svg>
+                </span>
+                <strong class="kosong__judul">Belum ada pengawas</strong>
+                <p class="kosong__teks">Tambahkan akun pengawas supaya ruang kompensasi bisa diawasi.</p>
+                <button type="button" class="btn btn--solid" data-tambah>Tambah Pengawas</button>
+            </div>
+            <div class="kosong" data-kosong-cari hidden>
+                <span class="kosong__ikon kosong__ikon--cari" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                </span>
+                <strong class="kosong__judul">Akun tidak ditemukan</strong>
+                <p class="kosong__teks">Coba kata kunci lain, atau bersihkan pencarian untuk melihat semua akun.</p>
+                <button type="button" class="btn btn--garis" data-cari-bersih>Bersihkan pencarian</button>
+            </div>
         </div>
     </div>
 </section>
+
 {{-- ===== BAGIAN 3: Popup tambah / ubah akun (satu popup untuk dosen wali dan pengawas) ===== --}}
 <dialog class="modal" id="modal-akun" aria-labelledby="modal-judul">
     {{-- Alamat dikirim lewat atribut; __TIPE__ dan __ID__ diganti oleh JS --}}
@@ -105,24 +152,27 @@
 
             <div class="field">
                 <label for="f-nama">Nama lengkap</label>
-                <input type="text" id="f-nama" name="nama" maxlength="100" autocomplete="off" autofocus>
-                <span class="galat" data-galat="nama"></span>
+                <input type="text" id="f-nama" name="nama" maxlength="100" autocomplete="off" autofocus
+                       required aria-describedby="galat-nama">
+                <span class="galat" id="galat-nama" data-galat="nama"></span>
             </div>
 
             <div class="field">
                 <label for="f-email">Email</label>
-                <input type="email" id="f-email" name="email" maxlength="50" autocomplete="off">
-                <small>Dipakai sebagai username untuk login.</small>
-                <span class="galat" data-galat="email"></span>
+                <input type="email" id="f-email" name="email" maxlength="50" autocomplete="off"
+                       spellcheck="false" required aria-describedby="bantuan-email galat-email">
+                <small id="bantuan-email">Dipakai sebagai username untuk login.</small>
+                <span class="galat" id="galat-email" data-galat="email"></span>
             </div>
 
             {{-- NIP/NIK hanya diisi admin; pemilik akun melihatnya baca-saja di profil --}}
             <div class="field">
                 <label for="f-nip">NIP/NIK</label>
                 <input type="text" id="f-nip" name="nip" inputmode="numeric" maxlength="30"
-                       placeholder="18 digit NIP atau 16 digit NIK" autocomplete="off" required>
-                <small>Wajib diisi. Satu nomor hanya untuk satu akun; dipakai juga untuk login.</small>
-                <span class="galat" data-galat="nip"></span>
+                       placeholder="18 digit NIP atau 16 digit NIK" autocomplete="off" spellcheck="false"
+                       required aria-describedby="bantuan-nip galat-nip">
+                <small id="bantuan-nip">Wajib diisi. Satu nomor hanya untuk satu akun; dipakai juga untuk login.</small>
+                <span class="galat" id="galat-nip" data-galat="nip"></span>
             </div>
 
             {{-- Hanya tampil saat tambah --}}
@@ -142,6 +192,7 @@
 {{-- ===== BAGIAN 4: Popup konfirmasi (nonaktifkan, reset password, hapus) ===== --}}
 {{-- Alamat aksi dikirim lewat atribut; __TIPE__ dan __ID__ diganti oleh JS --}}
 <dialog class="modal modal--konfirmasi" id="modal-konfirmasi" aria-labelledby="konf-judul"
+        aria-describedby="konf-teks"
         data-password-awal="{{ config('sipkom.password_awal') }}"
         data-url-toggle="{{ route('admin.akun.toggle', ['tipe' => '__TIPE__', 'id' => '__ID__']) }}"
         data-url-reset="{{ route('admin.akun.reset', ['tipe' => '__TIPE__', 'id' => '__ID__']) }}"
@@ -152,7 +203,7 @@
             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
         </span>
         <h2 id="konf-judul">Konfirmasi</h2>
-        <p data-konf-teks></p>
+        <p id="konf-teks" data-konf-teks></p>
 
         {{-- Alasan penolakan dari server (mis. hapus ditolak karena masih punya kelas) --}}
         <div class="galat-umum" data-konf-galat role="alert" hidden></div>

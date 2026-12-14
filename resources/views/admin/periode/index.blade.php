@@ -14,10 +14,10 @@
 @endphp
 
 {{-- ===== BAGIAN: Kepala halaman dan ringkasan ===== --}}
-<section class="kelola-kepala">
+<section class="kelola-kepala kelola--periode">
     <div class="kontainer">
         <h1>Kelola Periode</h1>
-        <p>Periode akademik untuk data kompensasi. Hanya satu periode yang aktif; Beranda dan import memakai periode itu.</p>
+        <p>Daftar periode akademik SIPKOM. Periode aktif menjadi acuan Beranda, data kompensasi, dan import; dosen wali ikut tersalin saat berpindah periode.</p>
         <div class="ringkas">
             <div class="ringkas__item">
                 <span class="ringkas__angka" data-ringkas="total">{{ $periode->count() }}</span>
@@ -32,7 +32,7 @@
 </section>
 
 {{-- ===== BAGIAN: Pencarian, tombol tambah, dan daftar ===== --}}
-<section class="kontainer kelola">
+<section class="kontainer kelola kelola--periode">
     <div class="panel">
         <div class="panel__bar">
             <div class="panel__alat">
@@ -47,7 +47,8 @@
             </button>
         </div>
 
-        <ul class="daftar daftar--master daftar--periode" data-daftar="periode" data-url="{{ route('admin.periode.index') }}">
+        <ul class="daftar daftar--master daftar--periode" data-daftar="periode" data-url="{{ route('admin.periode.index') }}"
+            aria-label="Daftar periode">
             @foreach($periode as $item)
                 @include('admin.periode._baris', ['item' => $item, 'nomor' => $loop->iteration, 'jumlah' => $jumlah[$item->id] ?? 0])
             @endforeach

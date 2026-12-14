@@ -15,6 +15,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => \App\Http\Middleware\CekRole::class,
         ]);
+
+        // Header keamanan dipasang untuk semua respons (HTML, unduhan, API).
+        $middleware->append(\App\Http\Middleware\HeaderKeamanan::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Password dari form halaman tidak boleh ikut ter-flash ke sesi saat validasi gagal.

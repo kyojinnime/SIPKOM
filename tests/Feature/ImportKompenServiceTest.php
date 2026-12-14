@@ -68,8 +68,11 @@ class ImportKompenServiceTest extends TestCase
 
         $r = $layanan->simpan($hasil, $periode, $admin, 'uji.pdf', 'hash1');   // file yang sama
 
-        $this->assertSame(10, $r['total']['tidak_berubah']);
+        // File identik yang sudah diterapkan tidak diproses ulang.
+        $this->assertSame(['sudah_diimpor', 'sudah_diimpor'], array_column($r['blok'], 'status'));
+        $this->assertSame(0, $r['total']['disimpan']);
         $this->assertSame(0, $r['total']['akun_baru']);
+        $this->assertSame(2, RiwayatImpor::count());
         $this->assertSame(10, Mahasiswa::count());
         $this->assertSame(10, User::where('role', 'mahasiswa')->count());
         $this->assertFalse((bool) $akun->fresh()->must_change_password);        // tidak direset

@@ -3,44 +3,251 @@
    Melengkapi .kelola-kepala, .panel, .tab, dan .status-akun dari kelola-akun.css.
    ===================================================================== */
 
+.pesan-panel [hidden],
+.pesan-daftar[hidden],
+.pesan-halaman[hidden] { display: none !important; }
+
+.pesan-hero {
+    padding-bottom: 68px;
+    /* Sedikit lebih gelap dari kepala halaman lain agar teks putih lolos kontras 4.5:1. */
+    background: linear-gradient(110deg, #1f6b4a 0%, #2f7d5b 60%, #357f61 100%);
+}
+.pesan-hero p { max-width: 620px; opacity: 1; }
+
+/* ===== Bilah alat: tab, pencarian, tandai semua ===== */
+.pesan-alat { align-items: flex-start; }
+/* Pencarian dan tombol tetap satu baris; di HP keduanya ditumpuk oleh aturan 720px. */
+.pesan-alat .panel__alat { flex-wrap: nowrap; }
+.pesan-alat .panel__alat .btn { flex-shrink: 0; white-space: nowrap; }
+.pesan-cari { flex: 0 0 270px; width: auto; max-width: 100%; }
+.pesan-cari input { width: 100%; }
+/* Tombol hapus bawaan kolom pencarian mengikuti palet, bukan abu-abu browser. */
+.pesan-cari input[type="search"]::-webkit-search-cancel-button { cursor: pointer; }
+
+.pesan-hasil {
+    margin: 12px 8px 0;
+    font-size: .82rem;
+    color: var(--teks-redup);
+}
+.pesan-hasil strong { color: var(--teks); font-weight: 600; }
+
+/* Angka total memakai nada netral agar tidak bersaing dengan angka belum dibaca. */
+.tab__jumlah--netral { background: #e6eee9; color: var(--teks-redup); }
+
+/* ===== Daftar pesan ===== */
 .pesan-daftar { list-style: none; margin: 0; padding: 0; }
 
 .pesan-baris {
-    padding: 16px 8px;
-    border-bottom: 1px solid #eef3f0;
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 14px;
+    padding: 16px 10px;
+    border-bottom: 1px solid #edf3ef;
     border-radius: 12px;
-    transition: background .15s;
+    transition: background-color .18s ease, opacity .18s ease, transform .18s ease;
 }
 .pesan-baris:last-child { border-bottom: 0; }
 .pesan-baris:hover { background: #f7fbf9; }
 
-/* Pesan yang belum dibaca: latar lembut dan garis kiri */
-.pesan-baris--baru { background: #f3fbf6; box-shadow: inset 3px 0 0 var(--hijau-terang); }
-
-.pesan-kepala { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.pesan-titik {
-    width: 9px; height: 9px; flex: 0 0 9px; border-radius: 50%;
-    background: transparent;
+/* Belum dibaca: seluruh kartu diberi tint, bukan garis samping. */
+.pesan-baris--baru {
+    background: #f3fbf6;
+    border-bottom-color: transparent;
 }
-.pesan-baris--baru .pesan-titik { background: var(--hijau-terang); }
+.pesan-baris--baru:hover { background: #eef9f2; }
 
-.pesan-email { font-weight: 600; color: var(--hijau-tua); text-decoration: none; word-break: break-all; }
-.pesan-email:hover { text-decoration: underline; }
-.pesan-waktu { margin-left: auto; font-size: .76rem; color: var(--teks-redup); }
+/* Baris yang baru ditandai dibaca dan dikeluarkan dari filter "belum dibaca". */
+.pesan-baris--keluar { opacity: 0; transform: translateX(8px); }
+
+.pesan-baris:focus-visible {
+    outline: 2px solid var(--hijau-terang);
+    outline-offset: -2px;
+}
+
+.pesan-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--hijau-pucat);
+    color: var(--hijau-tua);
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1;
+    text-transform: uppercase;
+    transition: background-color .18s ease, color .18s ease;
+}
+.pesan-baris--baru .pesan-avatar {
+    background: var(--hijau-terang);
+    color: #04301d;
+}
+
+.pesan-utama { min-width: 0; }
+
+.pesan-kepala {
+    display: flex;
+    align-items: center;
+    gap: 8px 10px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.pesan-email {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    font-weight: 600;
+    color: var(--hijau-tua);
+    text-decoration: none;
+}
+.pesan-email:hover { text-decoration: underline; text-underline-offset: 2px; }
+
+/* Status "Sudah dibaca": kelas ini dipakai juga di halaman master data,
+   tetapi berkas itu tidak dimuat di kotak masuk. */
+.pesan-baris .status-akun--netral { background: #eef1ef; color: var(--teks-redup); }
+.pesan-baris .status-akun { transition: background-color .18s ease, color .18s ease; }
+
+.pesan-waktu {
+    margin-left: auto;
+    font-size: .76rem;
+    color: var(--teks-redup);
+    white-space: nowrap;
+}
 
 .pesan-isi {
     margin: 10px 0 12px;
     font-size: .88rem;
     line-height: 1.7;
-    white-space: pre-line;   /* pertanyaan dari formulir boleh berbaris */
+    white-space: pre-line;      /* pertanyaan dari formulir boleh berbaris */
+    overflow-wrap: anywhere;    /* email/URL panjang tidak melebarkan halaman */
     color: var(--teks);
 }
 
 .pesan-kaki { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.pesan-balas { font-size: .8rem; font-weight: 500; color: var(--hijau); text-decoration: none; }
-.pesan-balas:hover { text-decoration: underline; }
 
+.pesan-balas {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    font-size: .8rem;
+    font-weight: 500;
+    color: var(--hijau);
+    text-decoration: none;
+}
+.pesan-balas:hover { text-decoration: underline; text-underline-offset: 2px; }
+.pesan-balas svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* ===== Keadaan kosong ===== */
+.pesan-kosong {
+    padding: 44px 20px 36px;
+    text-align: center;
+    color: var(--teks-redup);
+}
+.pesan-kosong:focus-visible {
+    outline: 2px solid var(--hijau-terang);
+    outline-offset: -4px;
+    border-radius: 12px;
+}
+.pesan-kosong__ikon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 54px;
+    height: 54px;
+    margin: 0 auto 14px;
+    border-radius: 50%;
+    background: var(--hijau-pucat);
+    color: var(--hijau);
+}
+.pesan-kosong__ikon svg {
+    width: 25px;
+    height: 25px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.pesan-kosong h2 {
+    margin: 0 0 6px;
+    font-size: 1.05rem;
+    color: var(--teks);
+}
+.pesan-kosong p {
+    max-width: 46ch;
+    margin: 0 auto 16px;
+    font-size: .86rem;
+    line-height: 1.6;
+}
+.pesan-kosong .btn { text-decoration: none; }
+
+.pesan-halaman { padding: 2px 8px 6px; }
+
+/* ===== Tombol sedang memproses ===== */
+.btn--memuat {
+    position: relative;
+    color: transparent !important;
+    pointer-events: none;
+}
+.btn--memuat::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 14px;
+    height: 14px;
+    margin: -7px 0 0 -7px;
+    border: 2px solid var(--hijau-tua);
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: pesan-putar .6s linear infinite;
+}
+@keyframes pesan-putar { to { transform: rotate(360deg); } }
+
+/* ===== Tablet dan smartphone ===== */
 @media (max-width: 720px) {
-    .pesan-waktu { width: 100%; margin-left: 19px; }
-    .pesan-kaki .btn { flex: 1; }
+    .pesan-alat { align-items: stretch; }
+    .pesan-alat .panel__alat { width: 100%; }
+    .pesan-cari { width: 100%; flex-basis: auto; }
+    .pesan-baris {
+        grid-template-columns: 36px minmax(0, 1fr);
+        gap: 10px;
+        padding: 14px 6px;
+    }
+    .pesan-avatar { width: 36px; height: 36px; font-size: .9rem; }
+    .pesan-waktu { flex-basis: 100%; margin-left: 0; }
+    .pesan-kaki .btn { flex: 1 1 auto; }
+    .pesan-balas { margin-left: 0; }
+}
+
+@media (max-width: 480px) {
+    .pesan-baris { grid-template-columns: 32px minmax(0, 1fr); }
+    .pesan-avatar { width: 32px; height: 32px; font-size: .82rem; }
+    .pesan-hero { padding-bottom: 62px; }
+    /* Label tab muat satu baris di 360px tanpa memotong jumlah. */
+    .pesan-alat .tab { width: 100%; }
+    .pesan-alat .tab__btn { padding: 8px 8px; font-size: .82rem; gap: 6px; white-space: nowrap; }
+    .pesan-alat .tab__jumlah { min-width: 20px; padding: 1px 5px; }
+}
+
+/* Hormati pengaturan "kurangi gerakan". */
+@media (prefers-reduced-motion: reduce) {
+    .pesan-baris,
+    .pesan-avatar,
+    .pesan-baris .status-akun,
+    .tab__btn,
+    .pesan-email,
+    .pesan-balas { transition: none; }
+    .btn--memuat::after { animation: none; }
 }

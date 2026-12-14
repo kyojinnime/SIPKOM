@@ -32,6 +32,16 @@
 .panel__kepala .lencana-kompen {
     flex-shrink: 0;
 }
+/* Titik "menunggu tanggapan" berdenyut pelan agar mudah tertangkap mata.
+   Hanya lencana di kepala panel, bukan semua status "Berjalan" di daftar. */
+.pemantauan .panel__kepala .lencana-kompen--berjalan::before {
+    animation: pm-denyut 2.4s ease-in-out infinite;
+}
+@keyframes pm-denyut {
+    50% {
+        opacity: .3;
+    }
+}
 
 /* ===== BAGIAN: Keadaan kosong ===== */
 .kosong-panel {
@@ -75,6 +85,75 @@
     max-width: 380px;
     font-size: .84rem;
     line-height: 1.55;
+}
+.kosong-panel__teks {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+.kosong-panel__teks > span {
+    font-size: .82rem;
+    line-height: 1.55;
+}
+/* Keadaan kosong ringkas: satu baris, tidak mengambil tinggi panel. */
+.kosong-panel--ringkas {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 12px;
+    margin: 14px 0 2px;
+    padding: 14px 16px;
+    text-align: left;
+}
+.kosong-panel--ringkas .kosong-panel__ikon {
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+    margin: 0;
+}
+.kosong-panel--ringkas .kosong-panel__ikon svg {
+    width: 19px;
+    height: 19px;
+}
+
+/* ===== BAGIAN: Daftar mahasiswa ===== */
+/* Kolom: nomor, identitas, kelas, progres, status, aksi. */
+.kompen-tabel--pemantauan {
+    --kolom: 36px minmax(0, 2.2fr) minmax(0, 1.25fr) minmax(0, 1.55fr) 120px 44px;
+}
+.daftar--pemantauan .baris {
+    grid-template-columns: var(--kolom);
+    grid-template-areas: "nomor identitas kelas progres status tindakan";
+}
+.pemantauan .kol-kelas strong {
+    display: block;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+/* Satu klik pada pil status; jaraknya hanya dari kepala panel. */
+.pemantauan .panel__kepala + .tab {
+    margin: 14px 0 2px;
+}
+.pemantauan .panel__catatan {
+    margin: 10px 0 0;
+    font-size: .75rem;
+    color: var(--teks-redup);
+    text-align: right;
+}
+/* Penanda pengajuan aktif di bawah NIM: informasi tanpa menambah kolom. */
+.penanda-pengajuan {
+    display: inline-flex;
+    align-self: flex-start;
+    margin-top: 3px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: #fbf0cf;
+    color: #7a5b0c;
+    font-size: .68rem;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
 }
 
 /* ===== BAGIAN: Panel saring ===== */
@@ -125,8 +204,12 @@
         margin: 10px 0 12px;
         padding: 26px 16px;
     }
+    .kosong-panel--ringkas {
+        margin: 10px 0 2px;
+        padding: 12px 14px;
+    }
 
-    /* Tombol saring: dua kolom, tombol pratinjau satu baris penuh */
+    /* Tombol saring: dua kolom, Reset tidak menumpuk di baris sendiri */
     .pemantauan .filter-pengawas__aksi {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -135,8 +218,10 @@
     .pemantauan .filter-pengawas__aksi .btn {
         padding: 9px 12px;
     }
-    .pemantauan .filter-pengawas__aksi .btn:nth-child(3) {
-        grid-column: 1 / -1;
+
+    /* Kartu mahasiswa: kelas memakai satu baris penuh karena tidak ada kolom jam */
+    .pemantauan .daftar--kompen .kol-kelas {
+        flex: 1 1 100%;
     }
 }
 
@@ -148,5 +233,11 @@
     /* Lima kartu ringkasan: dua kolom agar label tetap utuh */
     .ringkas {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pemantauan .panel__kepala .lencana-kompen--berjalan::before {
+        animation: none;
     }
 }

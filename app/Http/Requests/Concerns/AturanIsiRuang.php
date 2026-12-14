@@ -69,7 +69,10 @@ trait AturanIsiRuang
             // Kuota = batas pengajuan aktif; admin boleh mengosongkannya
             'kuota' => [$kuotaWajib ? 'required' : 'nullable', 'integer', 'min:1', 'max:10000'],
 
-            'foto' => ['nullable', 'image', 'mimes:jpeg,png', 'max:3072'],
+            // Batas dimensi mencegah gambar raksasa (decompression bomb) lolos
+            // walau ukuran berkasnya di bawah 3 MB.
+            'foto' => ['nullable', 'image', 'mimes:jpeg,png', 'max:3072',
+                       'dimensions:max_width=6000,max_height=6000'],
         ];
     }
 
@@ -88,6 +91,7 @@ trait AturanIsiRuang
             'foto.image'                 => 'File harus berupa gambar.',
             'foto.mimes'                 => 'Foto harus berformat JPG atau PNG.',
             'foto.max'                   => 'Foto maksimal 3 MB.',
+            'foto.dimensions'            => 'Foto maksimal 6000 x 6000 piksel.',
         ];
     }
 }

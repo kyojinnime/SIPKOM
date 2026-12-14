@@ -1,19 +1,23 @@
 {{-- Satu baris kelas.
-     Variabel: $item (Kelas; sudah punya prodi, mahasiswa_count, semester_aktif, sudah_lulus, dosen_aktif), $nomor --}}
+     Variabel: $item (Kelas; sudah punya prodi, mahasiswa_count, semester_aktif, status_periode,
+     sudah_lulus, belum_mulai, dosen_aktif), $nomor --}}
 @php
-    $semester  = $item->semester_aktif;                  // null bila belum ada periode aktif
-    $nama      = ($semester ?? '') . $item->nama_kelas;  // mis. "4C"
-    $dosen     = $item->dosen_aktif;                     // dosen wali di periode aktif, bisa null
-    $lulus     = (bool) $item->sudah_lulus;
+    $semester  = $item->semester_aktif;                   // null bila belum ada periode aktif
+    $nama      = ($semester ?? '') . $item->nama_kelas;   // mis. "4C"
+    $dosen     = $item->dosen_aktif;                      // dosen wali di periode aktif, bisa null
+    $status    = $item->status_periode ?? 'aktif';        // aktif | lulus | belum
+    $lulus     = $status === 'lulus';
+    $belum     = $status === 'belum';
     $prodi     = $item->prodi?->nama_prodi ?? '-';
     $jumlahMhs = $item->mahasiswa_count ?? 0;
 @endphp
 
-{{-- Baris kelas lulus disembunyikan dari awal; JS menampilkannya saat tab Lulus dipilih --}}
-<li class="baris {{ $lulus ? 'baris--nonaktif' : '' }}" data-baris @if($lulus) hidden @endif
+{{-- Hanya kelas aktif yang tampil di tab awal; JS menampilkan tab lain saat dipilih --}}
+<li class="baris {{ $lulus ? 'baris--nonaktif' : '' }} {{ $belum ? 'baris--belum' : '' }}" data-baris
+    @if($lulus || $belum) hidden @endif
     data-id="{{ $item->id }}" data-prodi-id="{{ $item->prodi_id }}" data-angkatan="{{ $item->angkatan }}"
     data-nama-kelas="{{ $item->nama_kelas }}" data-dosen-id="{{ $dosen?->id }}"
-    data-mahasiswa="{{ $jumlahMhs }}" data-lulus="{{ $lulus ? '1' : '0' }}"
+    data-mahasiswa="{{ $jumlahMhs }}" data-status="{{ $status }}" data-semester="{{ $semester ?? '' }}"
     data-tanpa-dosen="{{ $dosen ? '0' : '1' }}" data-nama="{{ $nama }}"
     data-cari="{{ mb_strtolower($nama . ' ' . $prodi . ' ' . $item->angkatan . ' ' . ($dosen?->nama_dosen ?? '')) }}">
 
@@ -37,13 +41,21 @@
                 <span class="lencana-besar">Akun nonaktif, ganti segera</span>
             @endif
         @else
-            <span class="meta--kosong">Belum ada dosen wali</span>
+            <span class="wali-kosong">Tanpa dosen wali</span>
         @endif
         <small class="meta__sub">{{ $jumlahMhs }} mahasiswa</small>
     </div>
 
-    {{-- Lencana status --}}
-    <span class="status-akun {{ $lulus ? 'status-akun--netral' : 'status-akun--aktif' }}">{{ $lulus ? 'Lulus' : 'Aktif' }}</span>
+    {{-- Status: semester berjalan lebih berguna daripada lencana "Aktif" yang selalu sama --}}
+    @if($lulus)
+        <span class="status-akun status-akun--netral">Lulus</span>
+    @elseif($belum)
+        <span class="status-akun status-akun--belum">Belum mulai</span>
+    @elseif($semester)
+        <span class="status-akun status-akun--semester">Semester {{ $semester }}</span>
+    @else
+        <span class="status-akun status-akun--netral">Tanpa periode</span>
+    @endif
 
     {{-- Tombol aksi --}}
     <div class="tindakan">

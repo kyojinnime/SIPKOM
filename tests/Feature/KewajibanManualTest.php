@@ -22,16 +22,16 @@ class KewajibanManualTest extends TestCase
 
         $this->postJson(route('kompen.kewajiban.simpan'), [
             'mahasiswa_id' => $mhs->id,
-            'periode_id'   => $periode->id,
-            'jumlah_jam'   => 16,
-            'keterangan'   => 'SP II',
+            'periode_id' => $periode->id,
+            'jumlah_jam' => 16,
+            'keterangan' => 'SP II',
         ])->assertCreated();
 
         $this->assertDatabaseHas('jumlah_kompen', [
             'mahasiswa_id' => $mhs->id,
-            'periode_id'   => $periode->id,
-            'jumlah_jam'   => 16,
-            'keterangan'   => 'SP II',
+            'periode_id' => $periode->id,
+            'jumlah_jam' => 16,
+            'keterangan' => 'SP II',
         ]);
     }
 
@@ -46,8 +46,8 @@ class KewajibanManualTest extends TestCase
 
         $this->postJson(route('kompen.kewajiban.simpan'), [
             'mahasiswa_id' => $mhs->id,
-            'periode_id'   => $periode->id,
-            'jumlah_jam'   => 16,
+            'periode_id' => $periode->id,
+            'jumlah_jam' => 16,
         ])->assertStatus(422)->assertJsonValidationErrors('mahasiswa_id');
     }
 
@@ -61,9 +61,30 @@ class KewajibanManualTest extends TestCase
 
         $this->postJson(route('kompen.kewajiban.simpan'), [
             'mahasiswa_id' => $mhs->id,
-            'periode_id'   => $periode->id,
-            'jumlah_jam'   => 16,
+            'periode_id' => $periode->id,
+            'jumlah_jam' => 16,
         ])->assertStatus(422)->assertJsonValidationErrors('mahasiswa_id');
+    }
+
+    public function test_nim_yang_sudah_dipakai_akun_lain_ditolak(): void
+    {
+        $periode = $this->buatPeriode();
+        $admin = $this->buatAkun('admin', 'admin_nim');
+        $kelas = $this->buatKelas($periode, null);
+
+        // Username akun non-mahasiswa tidak boleh bentrok dengan NIM mahasiswa baru
+        $this->buatAkun('dosen_wali', '6304240009');
+
+        $this->actingAs($admin)->postJson(route('kompen.kewajiban.simpan'), [
+            'mahasiswa_id' => '',
+            'nim' => '6304240009',
+            'nama_mahasiswa' => 'Mahasiswa Baru',
+            'kelas_id' => $kelas->id,
+            'periode_id' => $periode->id,
+            'jumlah_jam' => 8,
+        ])->assertStatus(422)->assertJsonValidationErrors('nim');
+
+        $this->assertDatabaseMissing('mahasiswa', ['nim' => '6304240009']);
     }
 
     public function test_kewajiban_yang_dibatalkan_diaktifkan_kembali(): void
@@ -78,8 +99,8 @@ class KewajibanManualTest extends TestCase
 
         $this->postJson(route('kompen.kewajiban.simpan'), [
             'mahasiswa_id' => $mhs->id,
-            'periode_id'   => $periode->id,
-            'jumlah_jam'   => 16,
+            'periode_id' => $periode->id,
+            'jumlah_jam' => 16,
         ])->assertOk();
 
         $baris->refresh();
@@ -129,8 +150,8 @@ class KewajibanManualTest extends TestCase
 
         $this->postJson(route('kompen.kewajiban.simpan'), [
             'mahasiswa_id' => $mhs->id,
-            'periode_id'   => $periode->id,
-            'jumlah_jam'   => 32,
+            'periode_id' => $periode->id,
+            'jumlah_jam' => 32,
         ])->assertCreated();
     }
 
@@ -180,8 +201,8 @@ class KewajibanManualTest extends TestCase
         $this->actingAs($pengawas->user)
             ->postJson(route('kompen.kewajiban.simpan'), [
                 'mahasiswa_id' => $mhs->id,
-                'periode_id'   => $periode->id,
-                'jumlah_jam'   => 16,
+                'periode_id' => $periode->id,
+                'jumlah_jam' => 16,
             ])->assertForbidden();
 
         $mahasiswa = $this->buatAkun('mahasiswa', '6304249999');

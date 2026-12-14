@@ -1,0 +1,561 @@
+/* =====================================================================
+   lokasi-kompen.css - halaman aksi mahasiswa (Ajukan Kompensasi)
+   Melengkapi lokasi-kompensasi.css yang dipakai bersama halaman publik.
+   ===================================================================== */
+
+/* ===== BAGIAN: Pesan hasil aksi ===== */
+.aksi-pesan {
+    margin-bottom: 14px;
+    padding: 13px 16px;
+    border: 1px solid transparent;
+    border-left-width: 4px;
+    border-radius: 12px;
+    font-size: 0.85rem;
+    line-height: 1.55;
+    background: var(--putih);
+    box-shadow: 0 8px 22px rgba(15, 80, 50, 0.07);
+}
+
+.aksi-pesan strong {
+    font-weight: 700;
+}
+
+.aksi-pesan--sukses {
+    border-color: #b7e6ca;
+    border-left-color: var(--hijau);
+    background: #eaf9f0;
+    color: #145c3c;
+}
+
+.aksi-pesan--galat {
+    border-color: #efc7cc;
+    border-left-color: #b3343f;
+    background: #fcedee;
+    color: #8f2f3a;
+}
+
+/* ===== BAGIAN: Panel ===== */
+.aksi-panel {
+    padding: 18px;
+    border: 1px solid #e3efe8;
+    border-radius: 16px;
+    background: var(--putih);
+    box-shadow: 0 10px 30px rgba(15, 80, 50, 0.1);
+}
+
+.aksi-panel + .aksi-panel,
+.aksi-panel + .aksi-semua {
+    margin-top: 16px;
+}
+
+.aksi-panel__kepala {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px 16px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid #eef4f0;
+}
+
+.aksi-panel__kepala > .aksi-badge {
+    margin-left: auto;
+}
+
+.aksi-panel__kepala h2 {
+    margin: 0;
+    color: var(--hijau-tua);
+    font-size: 1.08rem;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.aksi-panel__ket {
+    margin: 3px 0 0;
+    color: var(--teks-redup);
+    font-size: 0.76rem;
+    line-height: 1.55;
+}
+
+.aksi-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 26px;
+    padding: 3px 11px;
+    border-radius: 999px;
+    background: #e8f3ed;
+    color: var(--hijau-tua);
+    font-size: 0.7rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.aksi-panel .lokasi-kosong {
+    padding: 30px 12px 22px;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+/* ===== BAGIAN: Pengajuan aktif ===== */
+.aksi-ajuan {
+    display: grid;
+    gap: 9px;
+    margin: 14px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.aksi-ajuan__item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 13px;
+    padding: 12px 13px;
+    border: 1px solid #e5f0e9;
+    border-radius: 12px;
+    background: #f8fcfa;
+}
+
+.aksi-ajuan__ikon {
+    display: inline-flex;
+    flex: 0 0 38px;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: var(--hijau-pucat);
+    color: var(--hijau);
+}
+
+.aksi-ajuan__ikon svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.aksi-ajuan__info {
+    flex: 1 1 200px;
+    min-width: 0;
+}
+
+.aksi-ajuan__info strong {
+    display: block;
+    overflow: hidden;
+    color: var(--hijau-tua);
+    font-size: 0.87rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.aksi-ajuan__info p {
+    margin: 2px 0 0;
+    color: var(--teks-redup);
+    font-size: 0.72rem;
+    line-height: 1.45;
+}
+
+.aksi-ajuan__info p.aksi-ajuan__catatan {
+    margin-top: 5px;
+    color: #4f665a;
+    font-style: italic;
+    overflow-wrap: anywhere;
+}
+
+.aksi-ajuan__aksi {
+    margin: 0 0 0 auto;
+}
+
+.aksi-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+.aksi-status::before {
+    content: '';
+    flex: 0 0 auto;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.aksi-status--tersedia,
+.aksi-status--diterima {
+    background: #ddf5e7;
+    color: #0b6b40;
+}
+
+.aksi-status--penuh,
+.aksi-status--menunggu {
+    background: #fdf1d3;
+    color: #7a4a00;
+}
+
+.aksi-status--tutup {
+    background: #edf2ef;
+    color: #5b6b63;
+}
+
+/* ===== BAGIAN: Form ajuan di dalam kartu ===== */
+.aksi-kartu__kaki {
+    display: block;
+}
+
+/* Di halaman aksi, meter kuota menempel pada tag; ruang kosong diletakkan
+   sebelum area aksi di bawah agar kartu sejajar tanpa celah di tengah isi. */
+.aksi-isi .lokasi-kartu__ketersediaan {
+    margin-top: 0;
+}
+
+.aksi-isi .lokasi-kartu__kaki {
+    margin-top: auto;
+}
+
+.aksi-kartu__kaki .aksi-form {
+    width: 100%;
+}
+
+.aksi-form {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    margin: 2px 0 0;
+}
+
+.aksi-field label {
+    display: block;
+    margin-bottom: 4px;
+    color: #40564a;
+    font-size: 0.74rem;
+    font-weight: 600;
+}
+
+.aksi-field label small {
+    color: var(--teks-redup);
+    font-weight: 400;
+}
+
+.aksi-field textarea {
+    display: block;
+    width: 100%;
+    min-height: 62px;
+    padding: 9px 11px;
+    border: 1px solid #cfd9d4;
+    border-radius: 9px;
+    background: var(--putih);
+    color: var(--teks);
+    font: inherit;
+    font-size: 0.82rem;
+    line-height: 1.5;
+    resize: vertical;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.aksi-field textarea::placeholder {
+    color: var(--teks-redup);
+}
+
+.aksi-field textarea:focus {
+    outline: none;
+    border-color: var(--hijau-terang);
+    box-shadow: 0 0 0 3px rgba(18, 176, 95, 0.16);
+}
+
+.aksi-form .btn {
+    width: 100%;
+    min-height: 40px;
+}
+
+/* Tombol garis dipakai untuk aksi batal di panel, bukan di halaman lain. */
+.lokasi-isi .btn--garis {
+    border: 1px solid var(--hijau-kartu);
+    background: var(--putih);
+    color: var(--hijau-tua);
+}
+
+.lokasi-isi .btn--garis:hover {
+    background: var(--hijau-pucat);
+}
+
+/* ===== BAGIAN: Daftar semua ruang (details) ===== */
+.aksi-semua {
+    margin-top: 16px;
+    overflow: hidden;
+    border: 1px solid #e3efe8;
+    border-radius: 16px;
+    background: var(--putih);
+    box-shadow: 0 10px 30px rgba(15, 80, 50, 0.1);
+}
+
+.aksi-semua summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 16px 18px;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+}
+
+.aksi-semua summary::-webkit-details-marker {
+    display: none;
+}
+
+.aksi-semua summary:focus-visible {
+    outline: 2px solid var(--hijau-terang);
+    outline-offset: -3px;
+}
+
+.aksi-semua summary::after {
+    content: '+';
+    display: inline-flex;
+    flex: 0 0 26px;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--hijau-pucat);
+    color: var(--hijau-tua);
+    font-size: 1.1rem;
+    font-weight: 500;
+    line-height: 1;
+}
+
+.aksi-semua[open] summary::after {
+    content: '−';
+}
+
+.aksi-semua__judul {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+}
+
+.aksi-semua__judul strong {
+    color: var(--hijau-tua);
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.aksi-semua__judul small {
+    margin-top: 2px;
+    color: var(--teks-redup);
+    font-size: 0.72rem;
+    line-height: 1.5;
+}
+
+.aksi-semua__petunjuk {
+    margin-left: auto;
+    color: var(--teks-redup);
+    font-size: 0.72rem;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.aksi-semua__isi {
+    padding: 0 18px 18px;
+    border-top: 1px solid #eef4f0;
+}
+
+.aksi-tabel-bungkus {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.aksi-tabel {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.79rem;
+}
+
+.aksi-tabel th {
+    padding: 9px 10px;
+    background: #f1f8f4;
+    color: var(--hijau-tua);
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.aksi-tabel td {
+    padding: 10px;
+    border-top: 1px solid #eef4f0;
+    color: var(--teks);
+    vertical-align: top;
+}
+
+.aksi-tabel td strong {
+    color: var(--hijau-tua);
+}
+
+.aksi-redup {
+    display: block;
+    margin-top: 2px;
+    color: var(--teks-redup);
+    font-size: 0.7rem;
+}
+
+.aksi-catatan {
+    margin: 12px 0 0;
+    color: var(--teks-redup);
+    font-size: 0.75rem;
+    line-height: 1.6;
+}
+
+/* ===== BAGIAN: Animasi ===== */
+@keyframes aksiNaik {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* ===== BAGIAN: Responsif ===== */
+@media (min-width: 721px) {
+    /* Tiga kartu ruang terbuka lebih nyaman sejajar di laptop 1366/1440 px. */
+    .lokasi-isi .lokasi-grid {
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+    }
+}
+
+@media (max-width: 720px) {
+    .aksi-panel {
+        padding: 14px;
+        border-radius: 15px;
+    }
+
+    .aksi-panel__kepala {
+        padding-bottom: 12px;
+    }
+
+    .aksi-panel__kepala h2 {
+        font-size: 1.02rem;
+    }
+
+    .aksi-ajuan__item {
+        align-items: flex-start;
+    }
+
+    .aksi-ajuan__info {
+        flex-basis: calc(100% - 54px);
+    }
+
+    .aksi-ajuan__aksi {
+        width: 100%;
+        margin-left: 51px;
+    }
+
+    .aksi-ajuan__aksi .btn {
+        width: auto;
+    }
+
+    .aksi-semua summary {
+        padding: 14px;
+    }
+
+    .aksi-semua__petunjuk {
+        display: none;
+    }
+
+    .aksi-semua__isi {
+        padding: 0 14px 14px;
+    }
+
+    .aksi-tabel thead {
+        display: none;
+    }
+
+    .aksi-tabel,
+    .aksi-tabel tbody,
+    .aksi-tabel tr,
+    .aksi-tabel td {
+        display: block;
+        width: 100%;
+    }
+
+    .aksi-tabel tr {
+        padding: 10px 0;
+        border-top: 1px solid #eef4f0;
+    }
+
+    .aksi-tabel tr:first-child {
+        border-top: 0;
+    }
+
+    .aksi-tabel td {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 4px 2px;
+        border: 0;
+        text-align: right;
+    }
+
+    .aksi-tabel td::before {
+        content: attr(data-label);
+        flex: 0 0 auto;
+        max-width: 42%;
+        color: var(--teks-redup);
+        font-weight: 600;
+        text-align: left;
+    }
+
+    .aksi-tabel td > * {
+        min-width: 0;
+    }
+
+    .aksi-tabel td:empty {
+        display: none;
+    }
+}
+
+@media (max-width: 420px) {
+    .aksi-status {
+        order: 3;
+    }
+
+    .aksi-ajuan__aksi {
+        order: 4;
+        width: 100%;
+        margin-left: 0;
+    }
+
+    .aksi-badge {
+        padding: 3px 9px;
+    }
+}
+
+/* Hormati pengguna yang memilih gerak minimal. */
+@media (prefers-reduced-motion: reduce) {
+    .aksi-panel,
+    .aksi-semua,
+    .aksi-ajuan__item {
+        animation: none !important;
+    }
+
+    .aksi-field textarea,
+    .aksi-semua summary::after {
+        transition: none !important;
+    }
+}

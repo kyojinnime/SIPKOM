@@ -36,5 +36,11 @@ return [
         'logo'      => 'images/logo-polbeng.png',   // relatif terhadap folder public
         'jurusan'   => 'JURUSAN TEKNIK INFORMATIKA',
         'institusi' => 'POLITEKNIK NEGERI BENGKALIS',
+
+        // Nama dan NIP Ketua Program Studi pada tanda tangan Form Kompensasi.
+        // Kosongkan bila belum ditetapkan; form akan mencetak titik-titik.
+        // Bisa diisi lewat .env tanpa mengubah kode.
+        'ketua_prodi'     => env('SIPKOM_KETUA_PRODI', ''),
+        'nip_ketua_prodi' => env('SIPKOM_NIP_KETUA_PRODI', ''),
     ],
 ];

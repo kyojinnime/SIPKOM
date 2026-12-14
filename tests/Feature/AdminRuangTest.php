@@ -127,6 +127,30 @@ class AdminRuangTest extends TestCase
         Storage::disk('public')->assertExists('images/ruang-contoh.png');
     }
 
+    public function test_admin_bisa_menghapus_foto_ruang(): void
+    {
+        Storage::fake('public');
+        $pengawas = $this->buatPengawas('Pengawas Satu', 'p1');
+        $ruang = $this->buatRuang($pengawas, null, [
+            'nama_ruang' => 'Lab Berfoto',
+            'foto'       => 'ruang/lama.png',
+        ]);
+        Storage::disk('public')->put('ruang/lama.png', 'lama');
+        $this->actingAs($this->admin());
+
+        $this->post(route('admin.ruang.update', $ruang->id), [
+            '_method'     => 'PUT',
+            'nama_ruang'  => $ruang->nama_ruang,
+            'pengawas_id' => $pengawas->id,
+            'hapus_foto'  => '1',
+        ], ['Accept' => 'application/json'])->assertOk();
+
+        $ruang->refresh();
+        $this->assertNull($ruang->foto);
+        Storage::disk('public')->assertMissing('ruang/lama.png');
+        $this->assertSame('ruang/lama.png', LogAktivitas::where('aksi', 'ruang_ubah')->latest('id')->value('nilai_lama')['foto']);
+    }
+
     public function test_detail_ruang_divalidasi(): void
     {
         Storage::fake('public');
@@ -141,6 +165,21 @@ class AdminRuangTest extends TestCase
         ], ['Accept' => 'application/json'])
             ->assertStatus(422)
             ->assertJsonValidationErrors(['jenis_pekerjaan.0', 'foto']);
+    }
+
+    public function test_foto_terlalu_besar_ditolak(): void
+    {
+        Storage::fake('public');
+        $pengawas = $this->buatPengawas('Pengawas Satu', 'p1');
+        $this->actingAs($this->admin());
+
+        $this->post(route('admin.ruang.store'), [
+            'nama_ruang'  => 'Lab Foto Raksasa',
+            'pengawas_id' => $pengawas->id,
+            'foto'        => UploadedFile::fake()->image('raksasa.png', 6001, 10),
+        ], ['Accept' => 'application/json'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('foto');
     }
 
     public function test_halaman_kelola_ruang_menampilkan_field_detail_dan_foto(): void
@@ -162,7 +201,12 @@ class AdminRuangTest extends TestCase
             ->assertSee('Jenis Pekerjaan', false)
             ->assertSee('Kuota Bawaan', false)
             ->assertSee('avatar--foto', false)
-            ->assertSee('data-deskripsi="Deskripsi uji"', false);
+            ->assertSee('data-deskripsi="Deskripsi uji"', false)
+            ->assertSee('data-status="tutup"', false)
+            ->assertSee('data-tab="buka"', false)
+            ->assertSee('Tanpa Kuota', false)
+            ->assertSee('Hapus foto saat ini', false)
+            ->assertSee('Operasional', false);
     }
 
     public function test_admin_tidak_bisa_memakai_nama_ruang_yang_sudah_ada(): void

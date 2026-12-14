@@ -46,6 +46,27 @@ class SesiAkunTest extends TestCase
         $this->assertNull($akun->fresh()->remember_token);
         $this->assertDatabaseMissing('sessions', ['id' => 'sesi-lama']);
         $this->assertTrue(Hash::check(config('sipkom.password_awal'), $akun->fresh()->password));
+        $this->assertTrue($akun->fresh()->must_change_password);
+    }
+
+    public function test_nonaktif_memutus_sesi_dan_remember_token(): void
+    {
+        config(['session.driver' => 'database']);
+
+        $admin = $this->buatAkun('admin', 'admin_uji');
+        $pengawas = $this->buatPengawas('Pengawas', 'p1');
+        $akun = $pengawas->user;
+
+        $akun->forceFill(['remember_token' => 'token-lama'])->save();
+        $this->masukkanSesi($akun, 'sesi-pengawas');
+
+        $this->actingAs($admin)
+            ->patchJson(route('admin.akun.toggle', ['tipe' => 'pengawas', 'id' => $pengawas->id]))
+            ->assertOk();
+
+        $this->assertFalse($akun->fresh()->is_active);
+        $this->assertNull($akun->fresh()->remember_token);
+        $this->assertDatabaseMissing('sessions', ['id' => 'sesi-pengawas']);
     }
 
     public function test_ganti_password_sendiri_memutus_sesi_lain_dan_remember_token(): void

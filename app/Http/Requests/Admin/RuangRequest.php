@@ -46,6 +46,8 @@ class RuangRequest extends FormRequest
         return array_merge([
             'nama_ruang' => ['required', 'string', 'max:100',
                              Rule::unique('ruang', 'nama_ruang')->ignore($lama?->id)],
+            // Kotak centang di dialog: buang foto lama tanpa mengunggah berkas baru
+            'hapus_foto' => ['sometimes', 'boolean'],
             // bail: berhenti di aturan pertama yang gagal, closure hanya jalan bila id ada
             'pengawas_id' => ['bail', 'required', 'integer', Rule::exists('pengawas', 'id'),
                               $this->cekPengawasAktif($lama?->pengawas_id)],
@@ -62,6 +64,7 @@ class RuangRequest extends FormRequest
             'nama_ruang.required'          => 'Nama ruang wajib diisi.',
             'nama_ruang.max'               => 'Nama ruang maksimal 100 karakter.',
             'nama_ruang.unique'            => 'Ruang dengan nama ini sudah ada.',
+            'hapus_foto.boolean'           => 'Permintaan hapus foto tidak valid.',
             'pengawas_id.required'         => 'Pengawas utama wajib dipilih.',
             'pengawas_id.exists'           => 'Pengawas yang dipilih tidak valid.',
             'pengawas_kedua_id.exists'     => 'Pengawas kedua yang dipilih tidak valid.',

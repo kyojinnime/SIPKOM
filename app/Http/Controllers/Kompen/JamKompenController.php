@@ -7,6 +7,7 @@ use App\Http\Requests\Kompen\BatalkanKompenRequest;
 use App\Http\Requests\Kompen\UbahJamRequest;
 use App\Models\JumlahKompen;
 use App\Models\LogAktivitas;
+use App\Services\FormKompensasiArsipService;
 use App\Services\KompenHitung;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -14,6 +15,10 @@ use Illuminate\Support\Facades\DB;
 /** Aksi pada satu kewajiban kompensasi: ubah jam kompensasi dan batalkan. Balasan JSON untuk popup. */
 class JamKompenController extends Controller
 {
+    public function __construct(private FormKompensasiArsipService $arsip)
+    {
+    }
+
     /** Ubah jam kompensasi. Tidak boleh di bawah jam yang sudah terlaksana. */
     public function ubah(UbahJamRequest $request, JumlahKompen $jumlahKompen): JsonResponse
     {
@@ -41,6 +46,11 @@ class JamKompenController extends Controller
                 return response()->json(['pesan' => 'Jam Kompensasi tidak berubah.']);
             }
 
+            // Perubahan jam pada baris yang sudah selesai tidak boleh menghapus form yang sah.
+            if (KompenHitung::ringkasan((int) $baris->mahasiswa_id)['status'] === KompenHitung::SELESAI) {
+                $this->arsip->simpanJikaSelesai($baris->mahasiswa, $request->user(), 'sebelum ubah jam');
+            }
+
             $baris->update(['jumlah_jam' => $jam]);
             LogAktivitas::catat('ubah_jam', $baris, ['jumlah_jam' => $lama], ['jumlah_jam' => $jam, 'alasan' => $alasan]);
 
@@ -55,7 +65,7 @@ class JamKompenController extends Controller
     {
         $alasan = trim($request->validated('alasan'));
 
-        return DB::transaction(function () use ($jumlahKompen, $alasan) {
+        return DB::transaction(function () use ($request, $jumlahKompen, $alasan) {
             $baris = JumlahKompen::with('mahasiswa')->whereKey($jumlahKompen->id)->lockForUpdate()->firstOrFail();
 
             if ($baris->dibatalkan_pada !== null) {
@@ -64,6 +74,9 @@ class JamKompenController extends Controller
 
             // Jam terlaksana dicatat di log sebagai bahan audit (realisasi tidak ikut terhapus)
             $terlaksana = KompenHitung::ringkasan((int) $baris->mahasiswa_id)['terlaksana'];
+
+            // Form yang sudah sah disimpan dulu supaya pembatalan tidak menghapus riwayatnya.
+            $this->arsip->simpanJikaSelesai($baris->mahasiswa, $request->user(), 'sebelum pembatalan');
 
             $baris->update(['dibatalkan_pada' => now(), 'alasan_batal' => $alasan]);
             LogAktivitas::catat(

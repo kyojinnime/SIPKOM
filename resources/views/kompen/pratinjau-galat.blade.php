@@ -12,7 +12,7 @@
 <section class="kelola-kepala">
     <div class="kontainer">
         <a href="{{ $kembaliUrl }}" class="kembali">&lsaquo; Kembali ke Ringkasan Import</a>
-        <h1>Pratinjau Daftar Galat</h1>
+        <h1>Pratinjau Daftar </h1>
         <p>
             {{ count($galat) }} baris tidak disimpan{{ $periode_label ? ' pada periode '.$periode_label : '' }}.
             Berkas CSV diunduh dengan isi yang sama.

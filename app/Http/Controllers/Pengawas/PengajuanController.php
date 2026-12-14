@@ -28,12 +28,10 @@ class PengajuanController extends Controller
         $layanan->kedaluwarsakan();
 
         $user = $request->user();
-        $ruangIds = CakupanRuang::ruang($user)->pluck('id');
 
+        // Satu query untuk cakupan ruang, dipakai daftar maupun filter.
         $daftarRuang = CakupanRuang::ruang($user)->orderBy('nama_ruang')->get();
-        $daftarSesi = SesiRuang::with('ruang')
-            ->whereIn('ruang_id', $ruangIds)
-            ->orderByDesc('dibuka_pada')->limit(50)->get();
+        $ruangIds = $daftarRuang->pluck('id');
 
         $status = in_array($request->query('status'), self::STATUS, true)
             ? $request->query('status') : 'menunggu';
@@ -41,17 +39,42 @@ class PengajuanController extends Controller
         $ruangId = (int) $request->query('ruang');
         $ruangId = $daftarRuang->contains('id', $ruangId) ? $ruangId : 0;
 
-        $sesiId = (int) $request->query('sesi');
-        $sesiId = $daftarSesi->contains('id', $sesiId) ? $sesiId : 0;
+        // Pilihan sesi mengikuti ruang yang dipilih agar filter tidak
+        // menampilkan sesi ruang lain lalu menghasilkan daftar kosong.
+        $daftarSesi = SesiRuang::with('ruang')
+            ->whereIn('ruang_id', $ruangIds)
+            ->when($ruangId, fn ($qr) => $qr->where('ruang_id', $ruangId))
+            ->orderByDesc('dibuka_pada')->limit(50)->get();
 
-        $q = trim(mb_substr((string) $request->query('q', ''), 0, 50));
+        $sesiId = (int) $request->query('sesi');
+        $sesiTerpilih = $sesiId > 0
+            ? SesiRuang::with('ruang')->whereIn('ruang_id', $ruangIds)->find($sesiId)
+            : null;
+
+        // Sesi harus ada di cakupan dan cocok dengan ruang yang dipilih.
+        if ($sesiTerpilih && $ruangId && (int) $sesiTerpilih->ruang_id !== $ruangId) {
+            $sesiTerpilih = null;
+        }
+
+        // Sesi lama yang tidak masuk 50 terbaru tetap bisa dibuka lewat tautan.
+        if ($sesiTerpilih && !$daftarSesi->contains('id', $sesiTerpilih->id)) {
+            $daftarSesi->push($sesiTerpilih);
+        }
+
+        $sesiId = $sesiTerpilih?->id ?? 0;
+
+        // Hanya string yang dipakai; ?q[]=... tidak boleh memicu peringatan PHP.
+        $qMentah = $request->query('q');
+        $q = is_string($qMentah) ? trim(mb_substr($qMentah, 0, 50)) : '';
 
         $dasar = PengajuanKompen::with(['mahasiswa.kelas', 'ruang', 'sesi'])
             ->whereIn('ruang_id', $ruangIds)
             ->when($ruangId, fn ($qr) => $qr->where('ruang_id', $ruangId))
             ->when($sesiId, fn ($qr) => $qr->where('sesi_ruang_id', $sesiId))
             ->when($q !== '', fn ($qr) => $qr->whereHas('mahasiswa', fn ($m) => $m
-                ->where('nama_mahasiswa', 'like', "%{$q}%")->orWhere('nim', 'like', "%{$q}%")));
+                ->where(fn ($cari) => $cari
+                    ->where('nama_mahasiswa', 'like', "%{$q}%")
+                    ->orWhere('nim', 'like', "%{$q}%"))));
 
         // Hitungan pil status memakai filter ruang/sesi/pencarian, bukan filter status
         $hitung = (clone $dasar)->selectRaw('status, COUNT(*) as jumlah')
@@ -68,7 +91,7 @@ class PengajuanController extends Controller
             'ruangId'      => $ruangId,
             'sesiId'       => $sesiId,
             'status'       => $status,
-            'q'            => $request->query('q', ''),
+            'q'            => $q,
             'hitung'       => $hitung,
             'total'        => (int) $hitung->sum(),
         ]);

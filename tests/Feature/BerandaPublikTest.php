@@ -54,28 +54,25 @@ class BerandaPublikTest extends TestCase
             ->assertSee(route('konsultasi.kirim'));
     }
 
-    public function test_label_semester_statistik_mengikuti_bulan_berjalan(): void
+    public function test_label_semester_statistik_mengikuti_periode_aktif(): void
     {
-        $this->buatPeriode('2026/2027', 'ganjil');
+        $periode = $this->buatPeriode('2026/2027', 'ganjil');
 
-        // November 2026 -> Ganjil 2026 (tahun kalender, bukan 2026/2027)
+        // Bulan berubah, label tetap karena periode aktif belum berubah.
         $this->travelTo(Carbon::create(2026, 11, 15));
-
         $this->get(route('beranda'))->assertOk()
-            ->assertSee('(Semester Ganjil 2026)')
-            ->assertDontSee('2026/2027');
+            ->assertSee('(Semester Ganjil 2026/2027)');
 
-        // Maret 2027 -> Genap 2027
         $this->travelTo(Carbon::create(2027, 3, 10));
+        $this->get(route('beranda'))->assertOk()
+            ->assertSee('(Semester Ganjil 2026/2027)');
+
+        // Ganti periode aktif -> label ikut berubah.
+        $periode->update(['aktif' => false]);
+        $this->buatPeriode('2026/2027', 'genap');
 
         $this->get(route('beranda'))->assertOk()
-            ->assertSee('(Semester Genap 2027)');
-
-        // Januari masih semester ganjil
-        $this->travelTo(Carbon::create(2027, 1, 5));
-
-        $this->get(route('beranda'))->assertOk()
-            ->assertSee('(Semester Ganjil 2027)');
+            ->assertSee('(Semester Genap 2026/2027)');
     }
 
     public function test_form_cek_jam_mengarah_ke_data_kompensasi(): void
@@ -117,7 +114,8 @@ class BerandaPublikTest extends TestCase
     public function test_dropdown_kelas_beranda_tidak_tampil_tanpa_periode_aktif(): void
     {
         $this->get(route('beranda'))->assertOk()
-            ->assertDontSee('name="kelas"', false);
+            ->assertDontSee('name="kelas"', false)
+            ->assertSee('(Periode kompensasi belum diatur)');
     }
 
     public function test_parameter_q_berupa_array_tidak_menyebabkan_error_di_beranda(): void
@@ -210,7 +208,12 @@ class BerandaPublikTest extends TestCase
         $res->assertSee(route('galeri.bukti', $bukti->id), false);
 
         // Rutenya hanya melayani sesi tervalidasi
-        $this->get(route('galeri.bukti', $bukti->id))->assertOk();
+        $unduh = $this->get(route('galeri.bukti', $bukti->id))->assertOk();
+
+        // Nama unduhan netral (tanpa nama asli unggahan) dan berkas tidak disalahartikan browser
+        $this->assertStringContainsString('bukti-kompen-'.$bukti->id, $unduh->headers->get('Content-Disposition'));
+        $this->assertStringNotContainsString('foto.jpg', $unduh->headers->get('Content-Disposition'));
+        $this->assertSame('nosniff', $unduh->headers->get('X-Content-Type-Options'));
     }
 
     public function test_foto_galeri_ditolak_bila_sesi_tidak_tervalidasi(): void
@@ -311,5 +314,52 @@ class BerandaPublikTest extends TestCase
             ->assertSessionHasErrors('email');
 
         $this->assertSame(0, PesanKonsultasi::count());
+    }
+
+    /**
+     * Animasi statistik memakai data-statistik, bukan data-hitung.
+     * data-hitung dipakai hitung mundur popup password; kalau bentrok,
+     * beranda.js menghapus isi popup dan menyisakan angka 0.
+     */
+    public function test_atribut_animasi_statistik_tidak_bentrok_dengan_popup_password(): void
+    {
+        $periode = $this->buatPeriode();
+        $kelas = $this->buatKelas($periode, null);
+        $mhs = $this->buatMahasiswa($kelas, '6304240001', 'Mahasiswa Satu', $periode, 16, true);
+        $mhs->user->forceFill(['must_change_password' => true])->save();
+
+        $html = $this->actingAs($mhs->user)->get(route('beranda'))->assertOk()->getContent();
+
+        // Tiga angka statistik memakai atribut baru; popup password tetap satu-satunya data-hitung.
+        $this->assertSame(3, substr_count($html, 'data-statistik="'));
+        $this->assertSame(1, substr_count($html, 'data-hitung'));
+    }
+
+    /** Tombol lokasi di kartu Beranda mengikuti peran, bukan selalu meminta login. */
+    public function test_tombol_ajukan_lokasi_mengikuti_peran(): void
+    {
+        $periode = $this->buatPeriode();
+        $kelas = $this->buatKelas($periode, null);
+        $pengawas = $this->buatPengawas('Pengawas', 'p1');
+        $ruang = $this->buatRuang($pengawas, null, ['nama_ruang' => 'Lab Beranda', 'kuota' => 3]);
+        $this->buatSesi($ruang, $pengawas->user, 3);
+        $ruang->update(['status_tersedia' => true]);
+
+        // Tamu: diarahkan login, bukan ke halaman pengajuan mahasiswa.
+        $this->get(route('beranda'))->assertOk()
+            ->assertSee('Login untuk mengajukan')
+            ->assertDontSee('href="'.route('mahasiswa.lokasi').'"', false);
+
+        // Mahasiswa: tombol langsung membuka halaman pengajuan.
+        $mhs = $this->buatMahasiswa($kelas, '6304240001', 'Mahasiswa Satu', $periode, 16, true);
+        $this->actingAs($mhs->user)->get(route('beranda'))->assertOk()
+            ->assertSee('href="'.route('mahasiswa.lokasi').'"', false)
+            ->assertSee('Lokasi Kompensasi');
+
+        // Peran lain hanya melihat keterangan, tanpa tautan pengajuan.
+        $dosen = $this->buatDosen('Dosen', 'dosen_uji');
+        $this->actingAs($dosen->user)->get(route('beranda'))->assertOk()
+            ->assertSee('Pengajuan dilakukan mahasiswa')
+            ->assertDontSee('href="'.route('mahasiswa.lokasi').'"', false);
     }
 }

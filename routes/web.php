@@ -18,7 +18,6 @@ use App\Http\Controllers\Pengawas\PengawasanController;
 use App\Http\Controllers\Pengawas\RealisasiController;
 use App\Http\Controllers\Mahasiswa\DataKompenMahasiswaController;
 use App\Http\Controllers\Mahasiswa\FormKompensasiController;
-use App\Http\Controllers\Mahasiswa\LaporanMahasiswaController;
 use App\Http\Controllers\Mahasiswa\LokasiKompenController;
 use App\Http\Controllers\Mahasiswa\PengajuanMahasiswaController;
 use App\Http\Controllers\Kompen\DataKompenController;
@@ -39,8 +38,12 @@ Route::get('/tentang-sipkom', [BerandaController::class, 'tentang'])->name('tent
 // aksinya tetap dibatasi route ber-middleware auth yang terpisah.
 Route::get('/data-kompensasi', [HalamanPublikController::class, 'data'])
     ->middleware('throttle:60,1')->name('publik.data');
-Route::get('/lokasi-kompensasi', [HalamanPublikController::class, 'lokasi'])->name('publik.lokasi');
-Route::get('/galeri-kompensasi', [HalamanPublikController::class, 'galeri'])->name('publik.galeri');
+Route::get('/lokasi-kompensasi', [HalamanPublikController::class, 'lokasi'])
+    ->middleware('throttle:60,1')->name('publik.lokasi');
+Route::get('/lokasi-kompensasi/foto/{ruang}', [HalamanPublikController::class, 'fotoRuang'])
+    ->whereNumber('ruang')->middleware('throttle:120,1')->name('publik.lokasi.foto');
+Route::get('/galeri-kompensasi', [HalamanPublikController::class, 'galeri'])
+    ->middleware('throttle:60,1')->name('publik.galeri');
 
 // Form Kompensasi publik: siapa pun boleh mengunduh selama mahasiswa itu selesai (permintaan klien:
 // tanpa batas unduhan untuk pemakaian wajar; lonjakan dibatasi 30/menit per IP).
@@ -49,6 +52,11 @@ Route::get('/form-kompensasi/{mahasiswa}', [FormKompensasiController::class, 'pu
     ->whereNumber('mahasiswa')->middleware('throttle:30,1')->name('publik.form');
 Route::get('/form-kompensasi/{mahasiswa}/pratinjau', [\App\Http\Controllers\PratinjauController::class, 'formPublik'])
     ->whereNumber('mahasiswa')->middleware('throttle:30,1')->name('publik.form.pratinjau');
+
+// Salinan form arsip: hanya pemilik, admin, atau dosen wali dalam cakupan.
+Route::middleware(['auth', 'role:admin,dosen_wali,mahasiswa', 'throttle:30,1'])
+    ->get('/form-kompensasi/arsip/{arsip}', [FormKompensasiController::class, 'arsip'])
+    ->whereNumber('arsip')->name('form.arsip');
 
 // Foto galeri publik: hanya untuk pencatatan yang sudah selesai dan divalidasi.
 // Berkas aslinya ada di disk privat, jadi tanpa rute ini foto tidak bisa tampil di Beranda.
@@ -132,16 +140,18 @@ Route::middleware(['auth', 'role:pengawas,admin'])->name('pengawas.')->group(fun
     Route::post('/pengawasan/realisasi', [RealisasiController::class, 'catat'])
         ->middleware('throttle:20,1')->name('realisasi.catat');
     Route::put('/pengawasan/realisasi/{kelompok}', [RealisasiController::class, 'ubah'])
+        ->where('kelompok', '[A-Za-z0-9\-]{1,64}')
         ->middleware('throttle:20,1')->name('realisasi.ubah');
     Route::delete('/pengawasan/realisasi/{kelompok}', [RealisasiController::class, 'hapus'])
-        ->name('realisasi.hapus');
+        ->where('kelompok', '[A-Za-z0-9\-]{1,64}')
+        ->middleware('throttle:20,1')->name('realisasi.hapus');
 
     // W3 Pengajuan masuk: terima atau tolak
     Route::get('/pengajuan', [PengajuanController::class, 'index'])->name('pengajuan');
     Route::patch('/pengajuan/{pengajuan}/terima', [PengajuanController::class, 'terima'])
-        ->whereNumber('pengajuan')->name('pengajuan.terima');
+        ->whereNumber('pengajuan')->middleware('throttle:60,1')->name('pengajuan.terima');
     Route::patch('/pengajuan/{pengajuan}/tolak', [PengajuanController::class, 'tolak'])
-        ->whereNumber('pengajuan')->name('pengajuan.tolak');
+        ->whereNumber('pengajuan')->middleware('throttle:60,1')->name('pengajuan.tolak');
     // Selesaikan + opsional catat jam terakhir (multipart)
     Route::post('/pengajuan/{pengajuan}/selesaikan', [PengajuanController::class, 'selesaikan'])
         ->whereNumber('pengajuan')->middleware('throttle:20,1')->name('pengajuan.selesaikan');
@@ -173,20 +183,13 @@ Route::middleware(['auth', 'role:mahasiswa'])->group(function () {
 
     // M4 Batalkan pengajuan selama masih menunggu
     Route::patch('/pengajuan/{pengajuan}/batal', [PengajuanMahasiswaController::class, 'batalkan'])
-        ->whereNumber('pengajuan')->name('mahasiswa.batal');
+        ->whereNumber('pengajuan')->middleware('throttle:30,1')->name('mahasiswa.batal');
 
     // M5 Form Kompensasi PDF (aktif bila sisa jam 0); tanpa throttle, sama seperti versi publik
     Route::get('/form-kompensasi', [FormKompensasiController::class, 'sendiri'])
         ->name('mahasiswa.form');
     Route::get('/form-kompensasi/pratinjau', [\App\Http\Controllers\PratinjauController::class, 'formSendiri'])
         ->name('mahasiswa.form.pratinjau');
-
-    // M6 Laporan riwayat kompensasi milik sendiri (lintas ruang), selalu bisa diunduh
-    Route::get('/laporan-saya', [LaporanMahasiswaController::class, 'index'])->name('mahasiswa.laporan');
-    Route::get('/laporan-saya/pdf', [LaporanMahasiswaController::class, 'pdf'])
-        ->middleware('throttle:10,1')->name('mahasiswa.laporan.pdf');
-    Route::get('/laporan-saya/pratinjau', [\App\Http\Controllers\PratinjauController::class, 'laporanMahasiswa'])
-        ->name('mahasiswa.laporan.pratinjau');
 });
 
 // ===== Sprint 3: tampil foto bukti (S3-F16) =====
@@ -224,15 +227,13 @@ Route::middleware(['auth', 'role:dosen_wali,admin'])->prefix('data-kompen')->nam
     Route::get('mahasiswa/{mahasiswa}', [ProgresMahasiswaController::class, 'tampil'])
         ->whereNumber('mahasiswa')->name('mahasiswa');
 
+    // Pratinjau Form Pelaksanaan Kompensasi dari halaman detail (unduh ada di halaman pratinjau)
+    Route::get('mahasiswa/{mahasiswa}/form/pratinjau', [\App\Http\Controllers\PratinjauController::class, 'formPerwalian'])
+        ->whereNumber('mahasiswa')->name('form.pratinjau');
+
     // Pemantauan: progres dan pengajuan aktif mahasiswa perwalian (dosen wali dan admin)
     Route::get('pemantauan', [\App\Http\Controllers\Kompen\PemantauanController::class, 'index'])
         ->name('pemantauan');
-
-    // Unduh Excel pemantauan, mengikuti periode/status/pencarian yang aktif
-    Route::get('pemantauan/ekspor', [\App\Http\Controllers\Kompen\PemantauanController::class, 'ekspor'])
-        ->middleware('throttle:10,1')->name('pemantauan.ekspor');
-    Route::get('pemantauan/pratinjau', [\App\Http\Controllers\Kompen\PemantauanController::class, 'pratinjau'])
-        ->name('pemantauan.pratinjau');
 
     // Reset password mahasiswa ke password awal (dosen wali: kelasnya, admin: semua); dibatasi 10 permintaan per menit
     Route::patch('mahasiswa/{mahasiswa}/reset-password', ResetPasswordMahasiswaController::class)
@@ -281,17 +282,20 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('kelola-akun', [KelolaAkunController::class, 'index'])->name('akun');
 
     // [BARU] Simpan dan ubah akun dari popup. {tipe} hanya boleh dosen / pengawas.
-    Route::post('kelola-akun/{tipe}', [KelolaAkunController::class, 'simpan'])
-        ->whereIn('tipe', ['dosen', 'pengawas'])->name('akun.simpan');
-    Route::put('kelola-akun/{tipe}/{id}', [KelolaAkunController::class, 'perbarui'])
-        ->whereIn('tipe', ['dosen', 'pengawas'])->whereNumber('id')->name('akun.ubah');
-    // [BARU] Aksi pada baris: aktif/nonaktif, reset password, hapus
-    Route::patch('kelola-akun/{tipe}/{id}/toggle', [KelolaAkunController::class, 'toggle'])
-        ->whereIn('tipe', ['dosen', 'pengawas'])->whereNumber('id')->name('akun.toggle');
-    Route::patch('kelola-akun/{tipe}/{id}/reset', [KelolaAkunController::class, 'reset'])
-        ->whereIn('tipe', ['dosen', 'pengawas'])->whereNumber('id')->name('akun.reset');
-    Route::delete('kelola-akun/{tipe}/{id}', [KelolaAkunController::class, 'hapus'])
-        ->whereIn('tipe', ['dosen', 'pengawas'])->whereNumber('id')->name('akun.hapus');
+    // Aksi tulis dibatasi 30 permintaan/menit agar tidak bisa dijalankan berulang tanpa kendali.
+    Route::middleware('throttle:30,1')->group(function () {
+        Route::post('kelola-akun/{tipe}', [KelolaAkunController::class, 'simpan'])
+            ->whereIn('tipe', ['dosen', 'pengawas'])->name('akun.simpan');
+        Route::put('kelola-akun/{tipe}/{id}', [KelolaAkunController::class, 'perbarui'])
+            ->whereIn('tipe', ['dosen', 'pengawas'])->whereNumber('id')->name('akun.ubah');
+        // [BARU] Aksi pada baris: aktif/nonaktif, reset password, hapus
+        Route::patch('kelola-akun/{tipe}/{id}/toggle', [KelolaAkunController::class, 'toggle'])
+            ->whereIn('tipe', ['dosen', 'pengawas'])->whereNumber('id')->name('akun.toggle');
+        Route::patch('kelola-akun/{tipe}/{id}/reset', [KelolaAkunController::class, 'reset'])
+            ->whereIn('tipe', ['dosen', 'pengawas'])->whereNumber('id')->name('akun.reset');
+        Route::delete('kelola-akun/{tipe}/{id}', [KelolaAkunController::class, 'hapus'])
+            ->whereIn('tipe', ['dosen', 'pengawas'])->whereNumber('id')->name('akun.hapus');
+    });
 
     // Routes for Master Data (Kelola Data)
 // [UBAH] Prodi hanya butuh index, store, update, destroy (form lewat dialog, bukan halaman terpisah)

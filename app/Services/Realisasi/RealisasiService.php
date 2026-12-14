@@ -11,6 +11,7 @@ use App\Models\PenugasanDosenWali;
 use App\Models\Ruang;
 use App\Models\User;
 use App\Services\CakupanRuang;
+use App\Services\FormKompensasiArsipService;
 use App\Services\KompenHitung;
 use App\Services\NotifikasiService;
 use App\Services\Pengajuan\PengajuanService;
@@ -31,6 +32,7 @@ class RealisasiService
         private BuktiService $bukti,
         private NotifikasiService $notifikasi,
         private PengajuanService $pengajuan,
+        private FormKompensasiArsipService $arsip,
     ) {
     }
 
@@ -97,9 +99,10 @@ class RealisasiService
 
             $this->kirimNotifikasiCatat($mahasiswa, $ruang, $jam);
 
-            // Sisa 0 berarti kerja di ruang ini tuntas; kuota mahasiswa dilepas
-            // otomatis tanpa perlu menunggu tombol Selesaikan.
+            // Sisa 0 berarti kerja di ruang ini tuntas; simpan form sebagai arsip
+            // lebih dulu, lalu lepas kuota mahasiswa tanpa menunggu tombol Selesaikan.
             if (KompenHitung::ringkasan($mahasiswa)['sisa'] === 0) {
+                $this->arsip->simpanJikaSelesai($mahasiswa, $pelaku, 'selesai');
                 $this->pengajuan->tutupKarenaSisaNol($mahasiswa, $pelaku);
             }
 
@@ -187,6 +190,7 @@ class RealisasiService
 
             // Koreksi jam yang membuat sisa 0 juga menutup pengajuan yang masih aktif.
             if (KompenHitung::ringkasan($mahasiswa)['sisa'] === 0) {
+                $this->arsip->simpanJikaSelesai($mahasiswa, $pelaku, 'selesai');
                 $this->pengajuan->tutupKarenaSisaNol($mahasiswa, $pelaku);
             }
 
@@ -212,6 +216,11 @@ class RealisasiService
 
             $nilaiLama = $this->ringkasKelompok($rows);
             $barisPertama = $rows->first();
+
+            // Realisasi yang membuat selesai disimpan sebagai arsip sebelum dihapus.
+            if (KompenHitung::ringkasan($mahasiswa)['status'] === KompenHitung::SELESAI) {
+                $this->arsip->simpanJikaSelesai($mahasiswa, $pelaku, 'sebelum hapus realisasi');
+            }
 
             Kompen::where('kelompok_id', $kelompokId)->delete();
 

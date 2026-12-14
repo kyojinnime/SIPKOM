@@ -6,6 +6,7 @@
     {{-- viewport wajib agar tampilan menyesuaikan lebar layar smartphone --}}
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="description" content="@yield('deskripsi', 'SIPKOM - Sistem Pengelolaan Kompensasi Mahasiswa Jurusan Teknik Informatika Politeknik Negeri Bengkalis.')">
     <title>@yield('judul', 'SIPKOM') - Sistem Pengelolaan Kompensasi Mahasiswa</title>
 
     {{-- Font Poppins; bila offline, browser memakai font sans-serif bawaan --}}

@@ -34,14 +34,14 @@ class NavigasiHeaderTest extends TestCase
         $this->actingAs($mhs->user)->get(route('kompen-saya'))
             ->assertOk()
             ->assertSee('Kompensasi Saya')
-            ->assertSee('Ajukan Kompensasi')
-            ->assertSee(route('mahasiswa.laporan'))
+            ->assertSee('Lokasi Kompensasi')
             // Menu umum sekarang juga tampil untuk mahasiswa (hanya melihat).
             ->assertSee('Data Kompensasi')
             ->assertSee('Informasi')
-            ->assertSee('Lokasi Kompensasi')
             ->assertSee('Galeri Kompensasi')
             ->assertSee('Tentang Sipkom')
+            // Lokasi publik tidak diulang; mahasiswa memakai menu Lokasi Kompensasi.
+            ->assertDontSee('href="'.route('publik.lokasi').'"', false)
             ->assertDontSee('Ruang Saya')
             ->assertDontSee('Data Diawasi')
             ->assertDontSee('Pengajuan Masuk');
@@ -105,6 +105,22 @@ class NavigasiHeaderTest extends TestCase
             ->assertOk()
             ->assertSee('nav__link--dropdown nav__link--aktif', false)
             ->assertSee('nav-dropdown__item--aktif', false);
+    }
+
+    /** Pola "admin.ruang.*" juga cocok dengan Operasional Ruang; hanya satu anak yang boleh menyala. */
+    public function test_hanya_satu_menu_ruang_yang_menyala(): void
+    {
+        $admin = $this->buatAkun('admin', 'admin_uji');
+
+        $operasional = $this->actingAs($admin)->get(route('admin.ruang.operasional'))->assertOk()->getContent();
+        $this->assertSame(1, substr_count($operasional, 'nav-dropdown__item--aktif'));
+        preg_match('/nav-dropdown__item nav-dropdown__item--aktif">\s*([^<]+)\s*</', $operasional, $cocok);
+        $this->assertSame('Operasional Ruang', trim($cocok[1] ?? ''));
+
+        $kelola = $this->actingAs($admin)->get(route('admin.ruang.index'))->assertOk()->getContent();
+        $this->assertSame(1, substr_count($kelola, 'nav-dropdown__item--aktif'));
+        preg_match('/nav-dropdown__item nav-dropdown__item--aktif">\s*([^<]+)\s*</', $kelola, $cocok);
+        $this->assertSame('Ruang Kompensasi', trim($cocok[1] ?? ''));
     }
 
     public function test_admin_dashboard_menaut_ke_kelola_ruang_bukan_lokasi_saya(): void
@@ -195,18 +211,18 @@ class NavigasiHeaderTest extends TestCase
     /** Urutan menu mengikuti permintaan klien: menu umum dekat Beranda/Dashboard. */
     public function test_urutan_menu_sesuai_permintaan_klien(): void
     {
-        // Dosen: Beranda, Informasi, Data Kompensasi, Pemantauan.
+        // Dosen: Beranda, Data Kompensasi, Pemantauan, Informasi.
         $dosen = $this->buatDosen('Dosen', 'dosen_uji');
         $this->actingAs($dosen->user)->get(route('kompen.index'))
             ->assertOk()
             ->assertSeeInOrder([
                 'href="'.route('beranda').'"',
-                'Informasi',
                 'href="'.route('kompen.index').'"',
                 'href="'.route('kompen.pemantauan').'"',
+                'Informasi',
             ], false);
 
-        // Pengawas: Beranda, Dashboard, Data Kompensasi, Informasi, Ruang Saya, Pengawasan.
+        // Pengawas: Beranda, Dashboard, Data Kompensasi, Ruang Saya, Pengawasan, Informasi.
         $pengawas = $this->buatPengawas('Pengawas', 'p1');
         $this->actingAs($pengawas->user)->get(route('pengawas.lokasi'))
             ->assertOk()
@@ -214,12 +230,13 @@ class NavigasiHeaderTest extends TestCase
                 'href="'.route('beranda').'"',
                 'href="'.route('pengawas.dashboard').'"',
                 'href="'.route('publik.data').'"',
-                'Informasi',
                 'href="'.route('pengawas.lokasi').'"',
-                'href="'.route('pengawas.pengawasan').'"',
+                'Pengawasan',
+                'Informasi',
             ], false);
 
-        // Mahasiswa: Beranda, Kompensasi Saya, Data Kompensasi, Informasi, Ajukan, Laporan.
+        // Mahasiswa: Beranda, Kompensasi Saya, Data Kompensasi, Lokasi,
+        // lalu Informasi paling kanan (pola yang sama dengan peran lain).
         $periode = $this->buatPeriode();
         $kelas = $this->buatKelas($periode, null);
         $mhs = $this->buatMahasiswa($kelas, '6304240001', 'Mahasiswa Satu', $periode, 16, true);
@@ -229,9 +246,8 @@ class NavigasiHeaderTest extends TestCase
                 'href="'.route('beranda').'"',
                 'href="'.route('kompen-saya').'"',
                 'href="'.route('publik.data').'"',
-                'Informasi',
                 'href="'.route('mahasiswa.lokasi').'"',
-                'href="'.route('mahasiswa.laporan').'"',
+                'Informasi',
             ], false);
     }
 }

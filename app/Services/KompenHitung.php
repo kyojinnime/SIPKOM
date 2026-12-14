@@ -4,7 +4,9 @@ namespace App\Services;
 
 use App\Models\JumlahKompen;
 use App\Models\Kompen;
+use App\Models\KoreksiKompen;
 use App\Models\Mahasiswa;
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -113,6 +115,20 @@ class KompenHitung
             ->get()
             ->keyBy('mahasiswa_id');
 
+        // Query 1b: koreksi/penyesuaian (boleh negatif), mis. PDF kumulatif lebih kecil dari sistem.
+        $koreksi = KoreksiKompen::whereIn('mahasiswa_id', $mahasiswaIds)
+            ->selectRaw('mahasiswa_id, SUM(jumlah_jam) AS koreksi')
+            ->groupBy('mahasiswa_id')
+            ->pluck('koreksi', 'mahasiswa_id');
+
+        $koreksiPeriode = $periodeId === null
+            ? collect()
+            : KoreksiKompen::whereIn('mahasiswa_id', $mahasiswaIds)
+                ->where('periode_id', $periodeId)
+                ->selectRaw('mahasiswa_id, SUM(jumlah_jam) AS koreksi')
+                ->groupBy('mahasiswa_id')
+                ->pluck('koreksi', 'mahasiswa_id');
+
         // Query 2: jam terlaksana per mahasiswa (selesai + tervalidasi, soft delete otomatis dikecualikan).
         // Realisasi sebelum baris kewajiban diaktifkan kembali (mulai_dihitung_id) tidak dihitung.
         $terlaksana = Kompen::tervalidasi()
@@ -130,8 +146,8 @@ class KompenHitung
         foreach ($mahasiswaIds as $id) {
             $w = $wajib->get($id);
 
-            $jamWajib = (int) ($w->wajib ?? 0);
-            $jamPeriode = (int) ($w->wajib_periode ?? 0);
+            $jamWajib = max(0, (int) ($w->wajib ?? 0) + (int) ($koreksi[$id] ?? 0));
+            $jamPeriode = max(0, (int) ($w->wajib_periode ?? 0) + (int) ($koreksiPeriode[$id] ?? 0));
             $jamLaksana = (int) ($terlaksana[$id] ?? 0);
             $status = self::tentukanStatus(
                 $jamWajib, $jamLaksana, (int) ($w->baris_aktif ?? 0), (int) ($w->baris_batal ?? 0)
@@ -156,6 +172,39 @@ class KompenHitung
         $id = $mahasiswa instanceof Mahasiswa ? $mahasiswa->id : $mahasiswa;
 
         return self::ringkasanBanyak([$id], $periodeId)[$id];
+    }
+
+    /**
+     * Jam terlaksana sampai tanggal tertentu (dipakai sebagai baseline PDF kumulatif).
+     * Aturan sama dengan ringkasanBanyak: hanya realisasi tervalidasi dan menghormati
+     * mulai_dihitung_id saat baris kewajiban diaktifkan kembali.
+     *
+     * @param  int[]  $mahasiswaIds
+     * @return array<int,int> mahasiswa_id => jam
+     */
+    public static function terlaksanaSampai(array $mahasiswaIds, ?Carbon $tanggal): array
+    {
+        $mahasiswaIds = array_values(array_unique(array_map('intval', $mahasiswaIds)));
+        if (empty($mahasiswaIds)) {
+            return [];
+        }
+
+        $jam = Kompen::tervalidasi()
+            ->join('jumlah_kompen', 'jumlah_kompen.id', '=', 'kompen.jumlah_kompen_id')
+            ->whereIn('kompen.mahasiswa_id', $mahasiswaIds)
+            ->when($tanggal, fn ($q) => $q->where('kompen.divalidasi_pada', '<=', $tanggal->copy()->endOfDay()))
+            ->where(fn ($q) => $q
+                ->whereNull('jumlah_kompen.mulai_dihitung_id')
+                ->orWhereColumn('kompen.id', '>', 'jumlah_kompen.mulai_dihitung_id'))
+            ->selectRaw('kompen.mahasiswa_id, SUM(kompen.jumlah_jam_pelaksanaan) AS jam')
+            ->groupBy('kompen.mahasiswa_id')
+            ->pluck('jam', 'kompen.mahasiswa_id')
+            ->map(fn ($nilai) => (int) $nilai)
+            ->all();
+
+        // Semua mahasiswa harus punya nilai. 0 berarti tidak ada realisasi yang masuk hitungan;
+        // tanpa ini pemanggil bisa keliru memakai total realisasi saat ini sebagai baseline PDF.
+        return array_replace(array_fill_keys($mahasiswaIds, 0), $jam);
     }
 
     /**

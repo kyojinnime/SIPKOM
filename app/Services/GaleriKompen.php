@@ -4,7 +4,9 @@ namespace App\Services;
 
 use App\Models\Kompen;
 use App\Models\KompenBukti;
+use App\Models\Ruang;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 
 /**
  * Sumber data Galeri Kompensasi.
@@ -27,8 +29,9 @@ class GaleriKompen
      * Kartu galeri, terbaru lebih dulu.
      *
      * @param  int|null  $batas  jumlah kartu tanpa halaman (untuk cuplikan Beranda)
+     * @param  int|null  $ruangId  saring satu ruang saja
      */
-    public static function ambil(?int $batas = null, ?int $halaman = null): LengthAwarePaginator
+    public static function ambil(?int $batas = null, ?int $halaman = null, ?int $ruangId = null): LengthAwarePaginator
     {
         $perHalaman = $batas ?? self::PER_HALAMAN;
         $halaman = $batas !== null ? 1 : max(1, (int) ($halaman ?? LengthAwarePaginator::resolveCurrentPage()));
@@ -38,6 +41,7 @@ class GaleriKompen
         $kelompok = Kompen::tervalidasi()
             ->whereNotNull('kelompok_id')
             ->whereHas('bukti')
+            ->when($ruangId, fn ($q) => $q->where('ruang_id', $ruangId))
             ->selectRaw('kelompok_id, MIN(id) AS baris_id, MAX(tgl_kompen) AS tanggal, SUM(jumlah_jam_pelaksanaan) AS jam')
             ->groupBy('kelompok_id')
             ->orderByDesc('tanggal')
@@ -75,5 +79,63 @@ class GaleriKompen
                     ->all(),
             ];
         });
+    }
+
+    /**
+     * Ringkasan galeri untuk hero: jumlah pencatatan, ruang, jam, dan foto.
+     *
+     * @param  int|null  $ruangId  saring satu ruang saja
+     * @return array{dokumentasi:int, ruang:int, jam:int, foto:int}
+     */
+    public static function ringkasan(?int $ruangId = null): array
+    {
+        $kelompok = Kompen::tervalidasi()
+            ->whereNotNull('kelompok_id')
+            ->whereHas('bukti')
+            ->when($ruangId, fn ($q) => $q->where('ruang_id', $ruangId));
+
+        $baris = (clone $kelompok)
+            ->selectRaw('COUNT(DISTINCT kelompok_id) AS dokumentasi, COUNT(DISTINCT ruang_id) AS ruang, COALESCE(SUM(jumlah_jam_pelaksanaan), 0) AS jam')
+            ->first();
+
+        return [
+            'dokumentasi' => (int) ($baris->dokumentasi ?? 0),
+            'ruang' => (int) ($baris->ruang ?? 0),
+            'jam' => (int) round($baris->jam ?? 0),
+            'foto' => (int) KompenBukti::query()
+                ->whereIn('kelompok_id', (clone $kelompok)->select('kelompok_id'))
+                ->count(),
+        ];
+    }
+
+    /**
+     * Ruang yang punya dokumentasi tervalidasi, untuk pilihan saringan.
+     *
+     * @return Collection<int, Ruang>
+     */
+    public static function ruang(): Collection
+    {
+        $ruang = Ruang::query()
+            ->whereIn('id', Kompen::tervalidasi()
+                ->whereNotNull('kelompok_id')
+                ->whereHas('bukti')
+                ->select('ruang_id'))
+            ->orderBy('nama_ruang')
+            ->get();
+
+        if ($ruang->isEmpty()) {
+            return $ruang;
+        }
+
+        // Jumlah dokumentasi per ruang, agar chip/dropdown tetap informatif.
+        $jumlah = Kompen::tervalidasi()
+            ->whereNotNull('kelompok_id')
+            ->whereHas('bukti')
+            ->whereIn('ruang_id', $ruang->pluck('id'))
+            ->selectRaw('ruang_id, COUNT(DISTINCT kelompok_id) AS jumlah')
+            ->groupBy('ruang_id')
+            ->pluck('jumlah', 'ruang_id');
+
+        return $ruang->each(fn (Ruang $r) => $r->setAttribute('jumlah', (int) ($jumlah[$r->id] ?? 0)));
     }
 }

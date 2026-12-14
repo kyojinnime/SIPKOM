@@ -9,7 +9,7 @@
 
 @section('konten')
 {{-- ===== BAGIAN: Kepala halaman dan ringkasan ===== --}}
-<section class="kelola-kepala">
+<section class="kelola-kepala kelola--prodi">
     <div class="kontainer">
         <h1>Kelola Program Studi</h1>
         <p>Daftar program studi yang tersedia di SIPKOM. Dipakai saat membuat kelas dan membaca data import.</p>
@@ -18,18 +18,22 @@
                 <span class="ringkas__angka" data-ringkas="total">{{ $prodi->count() }}</span>
                 <span class="ringkas__label">Total Program Studi</span>
             </div>
+            <div class="ringkas__item">
+                <span class="ringkas__angka">{{ $totalKelas }}</span>
+                <span class="ringkas__label">Total Kelas</span>
+            </div>
         </div>
     </div>
 </section>
 
 {{-- ===== BAGIAN: Pencarian, tombol tambah, dan daftar ===== --}}
-<section class="kontainer kelola">
+<section class="kontainer kelola kelola--prodi">
     <div class="panel">
         <div class="panel__bar">
             <div class="panel__alat">
                 <label class="cari">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                    <input type="search" placeholder="Cari program studi..." data-cari-input aria-label="Cari program studi">
+                    <input type="search" id="cari-prodi" placeholder="Cari program studi..." data-cari-input aria-label="Cari program studi">
                 </label>
             </div>
             <button type="button" class="btn btn--solid btn--tambah" data-tambah>
@@ -39,7 +43,7 @@
         </div>
 
         {{-- data-url dipakai JS sebagai alamat dasar; tidak ada alamat yang ditulis manual di JS --}}
-        <ul class="daftar daftar--master daftar--ringkas" data-daftar="prodi" data-url="{{ route('admin.prodi.index') }}">
+        <ul class="daftar daftar--master daftar--ringkas" data-daftar="prodi" data-url="{{ route('admin.prodi.index') }}" aria-label="Daftar program studi">
             @foreach($prodi as $item)
                 @include('admin.prodi._baris', ['item' => $item, 'nomor' => $loop->iteration])
             @endforeach

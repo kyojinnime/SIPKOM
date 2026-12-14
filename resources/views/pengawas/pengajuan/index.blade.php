@@ -9,11 +9,12 @@
 @endpush
 
 @section('konten')
-    <section class="kelola-kepala">
+    <section class="kelola-kepala pengajuan-hero">
         <div class="kontainer">
             <span class="mode-halaman">Operasional pengajuan</span>
             <h1>Pengajuan Kompensasi</h1>
-            <p>Terima atau tolak pengajuan mahasiswa di ruang yang dipegang, atau seluruh ruang untuk admin.</p>
+            <p>Terima atau tolak pengajuan mahasiswa di ruang yang dipegang, atau seluruh ruang untuk admin.
+                Pengajuan yang diterima bisa dilanjutkan ke pencatatan jam dan penyelesaian.</p>
             <div class="ringkas">
                 <div class="ringkas__item">
                     <span class="ringkas__angka">{{ $hitung['menunggu'] ?? 0 }}</span>
@@ -31,7 +32,7 @@
         </div>
     </section>
 
-    <section class="kontainer kelola pengawas">
+    <section class="kontainer kelola pengawas pengajuan-admin">
 
 
         @if (session('sukses'))
@@ -55,8 +56,8 @@
                 <label for="p-sesi">Sesi</label>
                 <select id="p-sesi" name="sesi">
                     <option value="">Semua sesi</option>
-                    @foreach ($daftarSesi as $s)
-                        <option value="{{ $s->id }}" @selected($sesiId === $s->id)>
+                    @foreach ($daftarSesi->sortByDesc('dibuka_pada') as $s)
+                        <option value="{{ $s->id }}" data-ruang="{{ $s->ruang_id }}" @selected($sesiId === $s->id)>
                             {{ $s->ruang?->nama_ruang }} - {{ $s->dibuka_pada?->format('d/m/Y H:i') }}
                         </option>
                     @endforeach
@@ -64,7 +65,7 @@
             </div>
             <div class="field field--cari">
                 <label for="p-cari">Cari</label>
-                <input type="search" id="p-cari" name="q" value="{{ $q }}" placeholder="Nama atau NIM">
+                <input type="search" id="p-cari" name="q" value="{{ $q }}" maxlength="50" placeholder="Nama atau NIM">
             </div>
             <input type="hidden" name="status" value="{{ $status }}">
             <div class="filter-pengawas__aksi">
@@ -76,43 +77,51 @@
         <div class="panel">
             <div class="panel__kepala">
                 <h2>Daftar pengajuan</h2>
-                <div class="tab">
+                <nav class="tab" aria-label="Filter status pengajuan">
                     @foreach (['menunggu' => 'Menunggu', 'diterima' => 'Diterima', 'selesai' => 'Selesai', 'ditolak' => 'Ditolak', 'dibatalkan' => 'Dibatalkan', 'kedaluwarsa' => 'Kedaluwarsa'] as $kode => $label)
                         <a class="tab__btn {{ $status === $kode ? 'tab__btn--aktif' : '' }}"
+                           @if ($status === $kode) aria-current="page" @endif
                            href="{{ route('pengawas.pengajuan', array_merge(request()->except(['status', 'page']), ['status' => $kode])) }}">
                             {{ $label }}
-                            <span class="tab__jumlah">{{ $hitung[$kode] ?? 0 }}</span>
+                            <span class="tab__jumlah {{ $kode === 'menunggu' && ($hitung[$kode] ?? 0) > 0 ? 'tab__jumlah--menunggu' : '' }}">{{ $hitung[$kode] ?? 0 }}</span>
                         </a>
                     @endforeach
-                </div>
+                </nav>
             </div>
 
             @if ($daftar->isEmpty())
-                <p class="kosong">
-                    Tidak ada pengajuan dengan filter ini.
-                    @if ($hitung->isEmpty())
-                        Pengajuan baru muncul setelah mahasiswa mengajukan di
-                        <strong>Lokasi Kompensasi</strong> mereka dan ruang sedang dibuka di
-                        <a href="{{ route('pengawas.lokasi') }}">Ruang Saya</a>.
-                    @endif
-                </p>
+                <div class="kosong kosong--pengajuan">
+                    <span class="kosong__ikon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M4 13h4l2 2h4l2-2h4"/></svg>
+                    </span>
+                    <p>
+                        @if ($total === 0)
+                            Belum ada pengajuan pada filter ini. Pengajuan baru muncul setelah mahasiswa mengajukan di
+                            <strong>Lokasi Kompensasi</strong> mereka dan ruang sedang dibuka di
+                            <a href="{{ route('pengawas.lokasi') }}">Ruang Saya</a>.
+                        @else
+                            Tidak ada pengajuan berstatus <strong>{{ ucfirst($status) }}</strong> saat ini.
+                            Ada {{ $total }} pengajuan pada filter ruang, sesi, dan pencarian ini.
+                        @endif
+                    </p>
+                </div>
             @else
                 <div class="rel-bungkus">
                     <table class="rel rel--kartu">
                         <thead>
                             <tr>
-                                <th>Mahasiswa</th>
-                                <th>Ruang / Sesi</th>
-                                <th>Diajukan</th>
-                                <th>Batas</th>
-                                <th>Catatan</th>
-                                <th>Status</th>
-                                <th>Aksi</th>
+                                <th scope="col">Mahasiswa</th>
+                                <th scope="col">Ruang / Sesi</th>
+                                <th scope="col">Diajukan</th>
+                                <th scope="col">Batas</th>
+                                <th scope="col">Catatan</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach ($daftar as $p)
-                                <tr>
+                                <tr class="baris-masuk" style="--i: {{ min($loop->index, 8) }}">
                                     <td data-label="Mahasiswa">
                                         <strong>{{ $p->mahasiswa?->nama_mahasiswa ?? '-' }}</strong>
                                         <small class="sel-redup">{{ $p->mahasiswa?->nim }} | {{ $p->mahasiswa?->kelas?->label ?? '-' }}</small>
@@ -136,7 +145,9 @@
                                         @can('proses', $p)
                                             @if ($p->status === 'menunggu')
                                                 <div class="tindakan tindakan--tumpuk">
-                                                    <form method="POST" action="{{ route('pengawas.pengajuan.terima', $p->id) }}">
+                                                    <form method="POST" action="{{ route('pengawas.pengajuan.terima', $p->id) }}"
+                                                          data-konfirmasi="Terima pengajuan {{ $p->mahasiswa?->nama_mahasiswa ?? 'mahasiswa' }} di {{ $p->ruang?->nama_ruang ?? 'ruang ini' }}?"
+                                                          data-konfirmasi-ok="Ya, terima">
                                                         @csrf
                                                         @method('PATCH')
                                                         <button type="submit" class="btn btn--solid btn--kecil">Terima</button>
@@ -152,10 +163,19 @@
                                                         </form>
                                                     </details>
                                                 </div>
+                                            @elseif ($p->status === 'diterima')
+                                                <div class="tindakan tindakan--tumpuk">
+                                                    <span class="sel-redup">Diterima {{ $p->diproses_pada?->format('d/m/Y H:i') ?? '-' }}</span>
+                                                    <a class="btn btn--garis btn--kecil"
+                                                       href="{{ route('pengawas.pengawasan', ['ruang' => $p->ruang_id, 'q' => $p->mahasiswa?->nim]) }}"
+                                                       title="Buka pengawasan untuk mencatat jam dan menyelesaikan">
+                                                        Catat &amp; selesaikan
+                                                    </a>
+                                                </div>
                                             @elseif ($p->status === 'selesai')
                                                 <span class="sel-redup">Selesai {{ $p->selesai_pada?->format('d/m/Y H:i') ?? '-' }}</span>
                                             @else
-                                                <span class="sel-redup">{{ $p->diproses_pada?->format('d/m/Y H:i') ?? '-' }}</span>
+                                                <span class="sel-redup">Diproses {{ $p->diproses_pada?->format('d/m/Y H:i') ?? '-' }}</span>
                                             @endif
                                         @else
                                             <span class="sel-redup">
@@ -174,3 +194,7 @@
         </div>
     </section>
 @endsection
+
+@push('js')
+    <script src="{{ aset('js/pengajuan.js') }}"></script>
+@endpush

@@ -14,7 +14,7 @@
 @endpush
 
 @section('konten')
-<section class="kelola-kepala">
+<section class="kelola-kepala kelola-kepala--kompen">
     <div class="kontainer">
         @if ($adaPencarian)
             <a href="{{ route('beranda') }}#cek-jam" class="kembali">&lsaquo; Kembali ke Beranda</a>
@@ -40,6 +40,11 @@
                 <div class="ringkas__item"><span class="ringkas__angka">{{ $kartu['belum'] }}</span><span class="ringkas__label">Belum selesai</span></div>
                 <div class="ringkas__item"><span class="ringkas__angka">{{ $kartu['sisa'] }}</span><span class="ringkas__label">Total sisa jam</span></div>
             </div>
+
+            @include('kompen.partials.meter', [
+                'persen' => $kartu['total'] > 0 ? (int) round($kartu['selesai'] / $kartu['total'] * 100) : 0,
+                'teks' => $kartu['selesai'].' dari '.$kartu['total'].' mahasiswa sudah selesai',
+            ])
         @endif
     </div>
 </section>
@@ -87,7 +92,7 @@
                 @else
                     <div class="kompen-tabel kompen-tabel--publik" id="daftar">
                         <div class="daftar-kepala" aria-hidden="true">
-                            <span>No</span><span>Nama Mahasiswa</span><span>Kelas</span><span>Jam Kompensasi</span><span>Progres</span><span>Status</span><span>Form</span>
+                            <span>No</span><span>Nama Mahasiswa</span><span>Kelas</span><span>Total kewajiban</span><span>Progres</span><span>Status</span><span>Form</span>
                         </div>
 
                         <ul class="daftar daftar--kompen">
@@ -110,15 +115,15 @@
                                     </div>
 
                                     <div class="kol-jam">
-                                        <span class="lbl">Jam Kompensasi</span>
+                                        <span class="lbl">Total kewajiban</span>
                                         <strong>{{ $i['wajib'] }} jam</strong>
                                     </div>
 
-                                    @php $persen = $i['wajib'] > 0 ? min(100, (int) round($i['terlaksana'] / $i['wajib'] * 100)) : 0; @endphp
+                                    @php $persen = $i['persen']; @endphp
                                     <div class="kol-progres">
                                         <div class="progres" role="progressbar" aria-valuemin="0" aria-valuemax="100"
                                              aria-valuenow="{{ $persen }}" aria-label="Progres kompensasi {{ $i['nama'] }}">
-                                            <span class="progres__isi {{ $i['status'] === 'selesai' ? 'progres__isi--selesai' : '' }}"
+                                            <span class="progres__isi {{ in_array($i['status'], ['selesai', 'selesai_tanpa_form'], true) ? 'progres__isi--selesai' : '' }}"
                                                   style="width: {{ $persen }}%"></span>
                                         </div>
                                         <small>{{ $i['terlaksana'] }} dari {{ $i['wajib'] }} jam, sisa {{ $i['sisa'] }}</small>
@@ -136,6 +141,8 @@
                                                 'ikon' => 'dokumen',
                                                 'teks' => 'Form',
                                             ])
+                                        @elseif ($i['status_form'] === 'tanpa_form')
+                                            <span class="form-mati" title="Tidak ada realisasi yang tercatat">Selesai tanpa form</span>
                                         @else
                                             <span class="form-mati">Belum selesai</span>
                                         @endif

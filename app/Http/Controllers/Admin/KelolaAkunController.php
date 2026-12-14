@@ -7,6 +7,7 @@ use App\Models\DosenWali;
 use App\Models\LogAktivitas;
 use App\Models\Pengawas;
 use App\Models\Periode;
+use App\Models\RiwayatImpor;
 use App\Models\User;
 use App\Services\PenugasanAkun;
 use App\Services\SesiAkun;
@@ -198,6 +199,12 @@ class KelolaAkunController extends Controller
             $item->user->update(['is_active' => ! $item->user->is_active]);
             $aktifSekarang = $item->user->is_active;
 
+            // Nonaktif harus langsung memutus akses, termasuk sesi dan cookie "ingat saya",
+            // tanpa menunggu pengguna membuka halaman ber-middleware role lagi.
+            if (! $aktifSekarang) {
+                SesiAkun::putuskan($item->user);
+            }
+
             // Dosen wali: kelas pada periode aktif dilepas saat nonaktif dan dipulihkan saat aktif lagi.
             // Dengan begitu kelas tidak "tersandera" akun nonaktif dan muncul di dashboard admin.
             $jumlahPenugasan = 0;
@@ -276,9 +283,11 @@ class KelolaAkunController extends Controller
 
         // Cek relasi aktif sebelum menghapus
         if ($tipe === 'dosen') {
-            // Riwayat penugasan di periode mana pun menahan penghapusan agar riwayat dosen wali aman
-            $tertahan = $item->penugasan()->exists();
-            $alasan = 'Tidak bisa dihapus: dosen wali punya riwayat penugasan kelas. Gunakan Nonaktifkan.';
+            // Riwayat penugasan dan riwayat import menahan penghapusan agar jejak data aman.
+            $punyaPenugasan = $item->penugasan()->exists();
+            $punyaImpor = RiwayatImpor::where('user_id', $item->user_id)->exists();
+            $tertahan = $punyaPenugasan || $punyaImpor;
+            $alasan = 'Tidak bisa dihapus: dosen wali punya riwayat penugasan atau import. Gunakan Nonaktifkan.';
         } else {
             // Tabel kompen mungkin belum dimigrasi; cek hanya bila tabelnya ada
             $tertahan = $item->ruang()->exists() || $item->ruangKedua()->exists()

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\LogAktivitas;
 use App\Models\Periode;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -32,7 +33,9 @@ class PeriodeController extends Controller
     /** Jumlah mahasiswa berkompensasi per periode (satu query), hasil: [periode_id => jumlah]. */
     private function hitungJumlah()
     {
+        // Kewajiban yang dibatalkan bukan mahasiswa berkompensasi; samakan dengan kartu lain.
         return DB::table('jumlah_kompen')
+            ->whereNull('dibatalkan_pada')
             ->select('periode_id', DB::raw('COUNT(*) as n'))
             ->groupBy('periode_id')
             ->pluck('n', 'periode_id');
@@ -142,31 +145,42 @@ class PeriodeController extends Controller
         $valid = $request->validate($this->aturan($request), $this->pesan());
 
         $disalin = 0; // jumlah penugasan yang disalin dari periode aktif sebelumnya
-        $periode = DB::transaction(function () use ($valid, $request, &$disalin) {
-            $this->kunciSemua();
-            $lama = Periode::where('aktif', true)->first();
-            $aktif = $request->boolean('aktif') || !$lama;
-            if ($aktif) {
-                Periode::where('aktif', true)->update(['aktif' => false]); // hanya satu yang aktif
+        try {
+            $periode = DB::transaction(function () use ($valid, $request, &$disalin) {
+                $this->kunciSemua();
+                $lama = Periode::where('aktif', true)->first();
+                $aktif = $request->boolean('aktif') || !$lama;
+                if ($aktif) {
+                    Periode::where('aktif', true)->update(['aktif' => false]); // hanya satu yang aktif
+                }
+
+                $baru = Periode::create([
+                    'tahun_ajaran' => $valid['tahun_ajaran'],
+                    'semester'     => $valid['semester'],
+                    'aktif'        => $aktif,
+                ]);
+                if ($aktif) {
+                    $disalin = $this->salinPenugasan($lama, $baru);
+                }
+
+                LogAktivitas::catat('periode_tambah', $baru, null, [
+                    'tahun_ajaran' => $baru->tahun_ajaran,
+                    'semester'     => $baru->semester,
+                    'aktif'        => $baru->aktif,
+                ]);
+
+                return $baru;
+            });
+        } catch (QueryException $e) {
+            // Dua admin menambah periode yang sama bersamaan: kunci unik database menang.
+            if ((string) $e->getCode() === '23000') {
+                return response()->json([
+                    'message' => 'Periode ini baru saja ditambahkan. Muat ulang halaman.',
+                    'errors'  => ['semester' => ['Periode ini baru saja ditambahkan. Muat ulang halaman.']],
+                ], 422);
             }
-
-            $baru = Periode::create([
-                'tahun_ajaran' => $valid['tahun_ajaran'],
-                'semester'     => $valid['semester'],
-                'aktif'        => $aktif,
-            ]);
-            if ($aktif) {
-                $disalin = $this->salinPenugasan($lama, $baru);
-            }
-
-            LogAktivitas::catat('periode_tambah', $baru, null, [
-                'tahun_ajaran' => $baru->tahun_ajaran,
-                'semester'     => $baru->semester,
-                'aktif'        => $baru->aktif,
-            ]);
-
-            return $baru;
-        });
+            throw $e;
+        }
 
         return $this->balasan($periode, 'Periode ditambahkan.' . $this->teksSalin($disalin), 201);
     }
@@ -258,6 +272,14 @@ class PeriodeController extends Controller
         if ($dataKompen > 0) {
             return response()->json([
                 'pesan' => "Tidak bisa dihapus: sudah ada data kompensasi {$dataKompen} mahasiswa di periode ini.",
+            ], 409);
+        }
+
+        // Riwayat import juga menahan penghapusan (FK restrict pada riwayat_impor.periode_id).
+        $riwayatImpor = DB::table('riwayat_impor')->where('periode_id', $id)->count();
+        if ($riwayatImpor > 0) {
+            return response()->json([
+                'pesan' => "Tidak bisa dihapus: sudah ada {$riwayatImpor} riwayat import di periode ini.",
             ], 409);
         }
 

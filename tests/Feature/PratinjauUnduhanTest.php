@@ -107,22 +107,4 @@ class PratinjauUnduhanTest extends TestCase
         $this->actingAs($this->admin)->get('/data-kompen/rekap-sisa/pratinjau')->assertNotFound();
     }
 
-    public function test_pemantauan_dibuka_lewat_pratinjau_excel(): void
-    {
-        $html = $this->actingAs($this->admin)
-            ->get(route('kompen.pemantauan', ['periode' => $this->periode->id]))
-            ->assertOk()
-            ->assertSee(route('kompen.pemantauan.pratinjau', ['periode' => $this->periode->id]), false)
-            ->getContent();
-
-        // Tombol lama langsung mengunduh sudah tidak ada di halaman
-        $this->assertStringNotContainsString(route('kompen.pemantauan.ekspor', ['periode' => $this->periode->id]), $html);
-
-        $this->actingAs($this->admin)
-            ->get(route('kompen.pemantauan.pratinjau', ['periode' => $this->periode->id]))
-            ->assertOk()
-            ->assertSee('Pratinjau Pemantauan Mahasiswa')
-            ->assertSee('ARSYAH KHAIRIZAL')
-            ->assertSee(route('kompen.pemantauan.ekspor', ['periode' => $this->periode->id]), false);
-    }
 }

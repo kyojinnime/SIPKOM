@@ -12,7 +12,7 @@ class RiwayatImpor extends Model
 
     protected $fillable = [
         'user_id', 'kelas_id', 'periode_id', 'nama_berkas',
-        'hash_berkas', 'dicetak_pada', 'ringkasan',
+        'hash_berkas', 'dicetak_pada', 'mode', 'status', 'ringkasan',
     ];
 
     /** dicetak_pada menjadi tanggal, ringkasan (JSON) menjadi array. */
@@ -46,6 +46,7 @@ class RiwayatImpor extends Model
     {
         return static::where('kelas_id', $kelasId)
             ->where('periode_id', $periodeId)
+            ->where('mode', '!=', 'rekap')
             ->orderByDesc('dicetak_pada')
             ->orderByDesc('id')   // bila tanggal cetak sama, ambil yang paling akhir dibuat
             ->first();

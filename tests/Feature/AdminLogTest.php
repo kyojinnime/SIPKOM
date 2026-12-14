@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\DosenWali;
 use App\Models\Kelas;
 use App\Models\LogAktivitas;
 use App\Models\Periode;
@@ -91,7 +92,7 @@ class AdminLogTest extends TestCase
             'nama' => 'Dosen Baru', 'email' => 'dosen.baru@uji.test', 'nip' => '12345678',
         ])->assertStatus(201);
 
-        $dosen = \App\Models\DosenWali::firstOrFail();
+        $dosen = DosenWali::firstOrFail();
         $this->assertDatabaseHas('log_aktivitas', [
             'aksi' => 'akun_tambah', 'subjek_id' => $dosen->id, 'user_id' => $admin->id,
         ]);
@@ -137,7 +138,8 @@ class AdminLogTest extends TestCase
         $this->get(route('admin.log'))
             ->assertOk()
             ->assertSee('Log Aktivitas')
-            ->assertSee('prodi_tambah');
+            ->assertSee('prodi_tambah')
+            ->assertSee('Hari ini');
 
         $this->get(route('admin.log', ['aksi' => 'prodi_tambah']))
             ->assertOk()
@@ -145,5 +147,84 @@ class AdminLogTest extends TestCase
 
         $dosen = $this->buatAkun('dosen_wali', 'dosen_uji');
         $this->actingAs($dosen)->get(route('admin.log'))->assertForbidden();
+    }
+
+    public function test_filter_tanggal_memakai_rentang_dan_dibalik_bila_terbalik(): void
+    {
+        $admin = $this->admin();
+        $this->actingAs($admin);
+
+        $lama = LogAktivitas::catat('prodi_tambah', null, null, ['nama_prodi' => 'TokenLamaUji']);
+        $lama->forceFill(['created_at' => '2026-12-01 08:00:00'])->save();
+
+        $baru = LogAktivitas::catat('prodi_tambah', null, null, ['nama_prodi' => 'TokenBaruUji']);
+        $baru->forceFill(['created_at' => '2026-12-10 09:00:00'])->save();
+
+        $this->get(route('admin.log', ['dari' => '2026-12-05', 'sampai' => '2026-12-11']))
+            ->assertOk()
+            ->assertSee('TokenBaruUji')
+            ->assertDontSee('TokenLamaUji');
+
+        // Rentang terbalik dibalik otomatis, bukan menghasilkan halaman kosong.
+        $this->get(route('admin.log', ['dari' => '2026-12-11', 'sampai' => '2026-12-05']))
+            ->assertOk()
+            ->assertSee('TokenBaruUji')
+            ->assertDontSee('TokenLamaUji');
+
+        // Tanggal yang tidak ada (31 Februari) diabaikan; data lama tetap tampil.
+        $this->get(route('admin.log', ['dari' => '2026-02-31']))
+            ->assertOk()
+            ->assertSee('TokenLamaUji');
+
+        // Parameter berbentuk array tidak boleh memicu warning atau mengubah filter.
+        $this->get(route('admin.log', ['aksi' => ['x'], 'user' => ['1'], 'dari' => ['2026-12-01']]))
+            ->assertOk()
+            ->assertSee('TokenLamaUji');
+    }
+
+    public function test_label_dan_nama_referensi_pada_perubahan_lengkap(): void
+    {
+        $admin = $this->admin();
+        $this->actingAs($admin);
+
+        $periode = $this->buatPeriode('2026/2027', 'ganjil');
+        $kelasLama = $this->buatKelas($periode, null, 'A', 2024);
+        $kelasBaru = $this->buatKelas($periode, null, 'B', 2024);
+        $mhs = $this->buatMahasiswa($kelasLama, '11111111', 'Mahasiswa Uji');
+
+        LogAktivitas::catat('impor_pindah_kelas', $mhs,
+            ['kelas_id' => $kelasLama->id], ['kelas_id' => $kelasBaru->id]);
+        LogAktivitas::catat('periode_aktif', $periode, null, [
+            'periode_id' => $periode->id, 'semester' => 'ganjil', 'tahun_ajaran' => '2026/2027',
+        ]);
+        LogAktivitas::catat('impor_koreksi_jam', $mhs, ['sisa' => 5], ['koreksi' => -2, 'total_pdf' => 3]);
+
+        $this->get(route('admin.log'))
+            ->assertOk()
+            ->assertSee('A (2024)')
+            ->assertSee('B (2024)')
+            ->assertSee('Ganjil 2026/2027')
+            ->assertSee('Import: koreksi jam')
+            ->assertSee('Total PDF')
+            ->assertSee('Periode diaktifkan')
+            ->assertDontSee('Kelas Id')
+            ->assertDontSee('Total Pdf');
+    }
+
+    public function test_nilai_panjang_tetap_utuh_di_rincian_perubahan(): void
+    {
+        $admin = $this->admin();
+        $this->actingAs($admin);
+
+        $prodi = Prodi::create(['nama_prodi' => 'D3 Uji Panjang']);
+        $panjang = str_repeat('Nama program studi yang sangat panjang ', 6);
+
+        LogAktivitas::catat('prodi_ubah', $prodi, ['nama_prodi' => 'Lama'], ['nama_prodi' => $panjang]);
+
+        $this->get(route('admin.log'))
+            ->assertOk()
+            ->assertSee('1 perubahan')
+            ->assertSee('Rincian perubahan')
+            ->assertSee($panjang);
     }
 }

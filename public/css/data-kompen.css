@@ -13,7 +13,7 @@
     letter-spacing: .06em; text-transform: uppercase;
 }
 .catatan-halaman {
-    margin: 0 0 16px; padding: 10px 14px; border-left: 4px solid var(--hijau);
+    margin: 0 0 16px; padding: 10px 14px; border: 1px solid #cfeed9;
     border-radius: 8px; background: var(--hijau-pucat); color: var(--hijau-tua); font-size: .82rem;
 }
 
@@ -79,10 +79,10 @@
 .lencana-kompen { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font-size: .75rem; font-weight: 600; white-space: nowrap; }
 .lencana-kompen::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .lencana-kompen--belum_mulai { background: #eef1ef; color: var(--teks-redup); }
-.lencana-kompen--berjalan { background: var(--hijau-pucat); color: var(--hijau); }
+.lencana-kompen--berjalan { background: var(--hijau-pucat); color: var(--hijau-tua); }
 .lencana-kompen--selesai { background: #cfeed9; color: var(--hijau-tua); }
 .lencana-kompen--dibatalkan { background: var(--merah-pucat); color: #a33a46; }
-.lencana-kompen--tidak_ada { background: #eef1ef; color: var(--abu); }
+.lencana-kompen--tidak_ada { background: #eef1ef; color: var(--teks-redup); }
 
 /* ===== BAGIAN: Keadaan kosong dengan tombol ===== */
 .kosong .btn { margin-top: 6px; }
@@ -219,7 +219,7 @@
 .batal-info { margin: 0 0 14px; font-size: .84rem; color: var(--teks-redup); }
 
 /* Kotak peringatan kuning di popup (warna lokal, bukan token desain) */
-.catatan-kuning { margin: 0 0 12px; padding: 10px 14px; border-left: 4px solid #d9a21b; border-radius: 8px; background: #fbf0cf; color: #7a5b0c; font-size: .83rem; }
+.catatan-kuning { margin: 0 0 12px; padding: 10px 14px; border: 1px solid #e6c25a; border-radius: 8px; background: #fbf0cf; color: #7a5b0c; font-size: .83rem; }
 
 /* ===== Halaman detail ===== */
 /* .kembali memakai komponen bersama di kelola-akun.css */
@@ -252,3 +252,238 @@
 .akun-baris { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; padding: 14px 8px; }
 .akun-baris__info { display: flex; flex-direction: column; min-width: 0; font-size: .86rem; }
 .akun-baris__info span { color: var(--teks-redup); }
+/* =====================================================================
+   Papan progres: kepala halaman kompensasi, meter ringkas, dan gerak.
+   Scoped ke halaman Data Kompensasi agar halaman lain tidak berubah.
+   ===================================================================== */
+
+/* Halaman kompensasi memakai gradien kepala yang sama dengan halaman
+   lain (kelola-akun.css). Meter ringkas tetap menjadi penanda khas. */
+
+/* Angka ringkasan memakai lebar digit tetap agar tidak bergeser saat berubah */
+.ringkas__angka { font-variant-numeric: tabular-nums; }
+
+/* Meter satu baris: bagian mahasiswa yang sudah selesai */
+.ringkas__progres {
+    position: relative;
+    height: 8px;
+    margin-top: 18px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .2);
+    overflow: hidden;
+}
+.ringkas__progres-isi {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: #d8f5e4;
+    transform-origin: left center;
+    animation: kompen-meter .8s cubic-bezier(.23, 1, .32, 1) .08s both;
+}
+.ringkas__progres-teks {
+    margin: 6px 0 0;
+    font-size: .78rem;
+    color: #eafaf1;
+    opacity: .92;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Batang progres per mahasiswa tumbuh dari kiri saat halaman dimuat.
+   Hanya transform yang dianimasikan; lebar tetap dari atribut style. */
+.progres__isi {
+    transform-origin: left center;
+    animation: kompen-progres .65s cubic-bezier(.23, 1, .32, 1) both;
+}
+@keyframes kompen-progres { from { transform: scaleX(0); } }
+@keyframes kompen-meter { from { transform: scaleX(0); } }
+
+/* Tombol Cari di bilah filter: memberi jalan untuk layar sentuh,
+   karena Enter pada papan ketik ponsel tidak selalu jelas. */
+.saring__cari { flex: 0 0 auto; border-radius: 999px; padding: 9px 20px; }
+@media (max-width: 720px) {
+    .saring__cari { width: auto; flex: 0 0 auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .progres__isi,
+    .ringkas__progres-isi { animation: none; }
+}
+
+/* Di layar sempit, tombol hapus terpilih melayang di bawah supaya tetap
+   terjangkau saat daftar sudah digulir. Hanya muncul setelah ada centang. */
+@media (max-width: 720px) {
+    .panel__alat .btn--bahaya[data-hapus-terpilih]:not([hidden]) {
+        position: fixed;
+        right: 72px;
+        bottom: 16px;
+        left: 16px;
+        z-index: 45;
+        justify-content: center;
+        box-shadow: 0 10px 24px rgba(10, 50, 32, .28);
+    }
+    .kelola { padding-bottom: 84px; }
+}
+
+/* Kartu baris di layar sempit: flexbox agar nama tidak terpotong oleh
+   lencana status. Nama boleh turun ke baris kedua. */
+@media (max-width: 720px) {
+    .daftar--kompen .baris {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 10px;
+        padding: 14px 6px;
+    }
+    .daftar--kompen .kol-pilih { flex: 0 0 20px; }
+    .daftar--kompen .nomor { flex: 0 0 32px; }
+    .daftar--kompen .identitas { flex: 1 1 160px; }
+    .daftar--kompen .lencana-kompen { margin-left: auto; }
+    .daftar--kompen .kol-kelas,
+    .daftar--kompen .kol-jam { flex: 1 1 calc(50% - 5px); min-width: 120px; }
+    .daftar--kompen .kol-progres,
+    .daftar--kompen .tindakan { flex: 1 1 100%; }
+    .identitas__nama { white-space: normal; overflow: visible; }
+}
+
+/* Pil status di layar sempit: dua per baris agar tidak melebarkan halaman. */
+@media (max-width: 720px) {
+    .tab { display: flex; flex-wrap: wrap; gap: 4px; }
+    .tab__btn { flex: 1 1 calc(50% - 4px); min-width: 0; padding: 8px 8px; font-size: .8rem; gap: 4px; }
+    .panel__bar { min-width: 0; }
+}
+
+/* Catatan kewajiban (mis. SP I/SP II): tampil sebagai pil kecil di daftar
+   dan halaman detail agar tidak tertukar dengan jam kompensasi. */
+.ket-kewajiban {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 2px 8px;
+    margin-left: 4px;
+    border-radius: 999px;
+    background: var(--hijau-pucat);
+    color: var(--hijau-tua);
+    font-size: .7rem;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+.periode-baris__info .ket-kewajiban { color: var(--hijau-tua); }
+
+/* Status khusus: selesai karena tidak ada di PDF, form tidak dicetak. */
+.lencana-kompen--selesai_tanpa_form { background: #eef1ef; color: var(--teks-redup); }
+
+/* =====================================================================
+   Penyempurnaan halaman Data Kompensasi
+   Bagian ini sengaja ditaruh paling akhir agar menang atas aturan lama
+   tanpa mengubah halaman lain yang memakai data-kompen.css.
+   ===================================================================== */
+
+/* Kepala sedikit lebih ringkas; panel tetap menimpa gradien. */
+.kelola-kepala--kompen { padding: 30px 0 66px; }
+
+/* Kartu ringkasan dan meter berbagi satu baris bila ruang cukup.
+   Meter yang tadinya memakan satu baris penuh kini mengisi ruang kanan. */
+.ringkas--kompen { display: flex; flex-wrap: wrap; align-items: stretch; gap: 12px; margin-top: 18px; }
+.ringkas--kompen .ringkas__item { flex: 1 1 150px; min-width: 0; }
+.ringkas__meter {
+    display: flex;
+    flex: 1 1 260px;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    padding: 10px 18px;
+    border: 1px solid rgba(255, 255, 255, .28);
+    border-radius: var(--radius);
+    background: rgba(255, 255, 255, .16);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+}
+.ringkas__meter .ringkas__progres { margin-top: 8px; }
+.ringkas__meter .ringkas__progres-teks { margin-top: 6px; }
+
+/* Bilah alat di laptop lebar: tab status dan tombol aksi satu baris. */
+@media (min-width: 1200px) {
+    .panel__bar { flex-wrap: nowrap; }
+    .panel__bar .tab { flex-shrink: 0; }
+    .panel__bar .tab__btn { padding: 8px 14px; }
+    .panel__alat { flex-wrap: nowrap; gap: 8px; }
+    .panel__bar .btn--tambah { padding: 9px 14px; font-size: .85rem; gap: 6px; white-space: nowrap; }
+}
+
+/* Judul kolom menempel di bawah header situs saat daftar digulir. */
+@media (min-width: 1101px) {
+    .kompen-tabel .daftar-kepala {
+        position: sticky;
+        top: var(--tinggi-header);
+        z-index: 4;
+        background: var(--putih);
+    }
+}
+
+/* Status dan tindakan dibungkus agar di kartu bisa berbagi satu baris.
+   Di tabel (layar lebar) pembungkus ini tidak membuat kotak sendiri. */
+.baris__kaki { display: contents; }
+
+/* Tablet dan ponsel: baris menjadi kartu. Dua kartu per baris bila muat,
+   sehingga nama dan NIM tetap terbaca di layar 768-1100px. */
+@media (max-width: 1100px) {
+    .kompen-tabel--kelola .daftar-kepala { display: none; }
+    .kompen-tabel--kelola .daftar {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+        gap: 10px;
+        padding-top: 6px;
+    }
+    .kompen-tabel--kelola .daftar--kompen .baris {
+        display: grid;
+        grid-template-columns: 22px minmax(0, 1fr) minmax(124px, .55fr);
+        grid-template-areas:
+            "pilih identitas identitas"
+            "pilih kelas     jam"
+            "pilih progres   progres"
+            "kaki  kaki      kaki";
+        gap: 8px 10px;
+        padding: 12px;
+        border: 1px solid #e8f1ec;
+        border-radius: 12px;
+        background: var(--putih);
+    }
+    .kompen-tabel--kelola .daftar--kompen .baris:hover { background: #f7fbf9; }
+    .kompen-tabel--kelola .nomor { display: none; }
+    .kompen-tabel--kelola .kol-pilih { align-self: start; padding-top: 10px; }
+    .kompen-tabel--kelola .kol-pilih input { width: 20px; height: 20px; }
+    .kompen-tabel--kelola .lbl { display: block; }
+    .kompen-tabel--kelola .kol-kelas,
+    .kompen-tabel--kelola .kol-jam { min-width: 0; }
+    .kompen-tabel--kelola .kol-jam { justify-self: end; text-align: right; }
+    .kompen-tabel--kelola .baris__kaki {
+        display: flex;
+        grid-area: kaki;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px 10px;
+    }
+    .kompen-tabel--kelola .lencana-kompen { margin-left: 0; }
+    .kompen-tabel--kelola .tindakan { flex: 0 0 auto; margin-left: auto; justify-content: flex-end; gap: 2px; }
+    .kompen-tabel--kelola .aksi-ikon { flex: 0 0 40px; width: 40px; height: 40px; }
+    .kompen-tabel--kelola .identitas__nama { white-space: normal; }
+}
+
+/* Ponsel: periode satu baris penuh, kelas dan dosen berbagi baris. */
+@media (max-width: 720px) {
+    .saring { gap: 8px; }
+    .saring .pilih { flex: 1 1 calc(50% - 4px); }
+    .saring .pilih:first-of-type { flex: 1 1 100%; }
+    .ringkas--kompen { gap: 8px; }
+    .ringkas__meter { padding: 8px 10px; }
+}
+
+/* Progres tumbuh berurutan mengikuti baris, bukan serentak. */
+.progres__isi { animation-delay: var(--tunda, 0ms); }
+
+/* ===== Rekap PDF: NIM dan prodi di bawah nama/kelas agar kolom tidak melebar ===== */
+.rekap-sub { display: block; margin-top: 2px; color: var(--teks-redup); font-size: .78rem; font-weight: 400; line-height: 1.35; }

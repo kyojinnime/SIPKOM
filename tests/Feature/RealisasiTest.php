@@ -373,4 +373,16 @@ class RealisasiTest extends TestCase
         $lain = $this->buatPengawas('Lain', 'lain');
         $this->actingAs($lain->user)->get(route('pengawas.bukti', $bukti->id))->assertForbidden();
     }
+
+    /** Input array tidak boleh masuk ke policy bertipe Ruang dan memicu 500. */
+    public function test_ruang_id_array_ditolak_422_bukan_500(): void
+    {
+        [$mhs, $pengawas, $ruang] = $this->siapkan();
+        $data = $this->dataRealisasi($mhs, $ruang, 2);
+        $data['ruang_id'] = [$ruang->id];
+
+        $this->actingAs($pengawas->user)
+            ->postJson(route('pengawas.realisasi.catat'), $data)
+            ->assertStatus(422);
+    }
 }

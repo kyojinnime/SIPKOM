@@ -32,9 +32,14 @@ class GaleriController extends Controller
         $disk = Storage::disk(BuktiService::DISK);
         abort_unless($disk->exists($bukti->jalur), 404);
 
-        return $disk->response($bukti->jalur, $bukti->nama_asli, [
+        // Nama unduhan netral: nama asli unggahan bisa memuat nama mahasiswa (aturan B32).
+        $ekstensi = strtolower(pathinfo($bukti->jalur, PATHINFO_EXTENSION));
+        $nama = 'bukti-kompen-' . $bukti->id . '.' . (in_array($ekstensi, ['jpg', 'jpeg', 'png'], true) ? $ekstensi : 'jpg');
+
+        return $disk->response($bukti->jalur, $nama, [
             // Boleh di-cache browser: isi berkas tidak berubah setelah diunggah
             'Cache-Control' => 'public, max-age=86400',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 }

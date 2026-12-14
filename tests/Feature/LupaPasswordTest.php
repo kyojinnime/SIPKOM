@@ -31,6 +31,21 @@ class LupaPasswordTest extends TestCase
         $this->assertDatabaseHas('password_reset_tokens', ['email' => $dosen->user->email]);
     }
 
+    public function test_dosen_wali_bisa_meminta_reset_dengan_nip(): void
+    {
+        Notification::fake();
+
+        $dosen = $this->buatDosen('Dosen Uji', 'dosen_uji');
+        $dosen->update(['nip' => '198701234567890123']);
+
+        $this->from(route('password.request'))
+            ->post(route('password.email'), ['email' => '1987.0123-4567 8901 23'])
+            ->assertRedirect(route('password.request'))
+            ->assertSessionHas('status');
+
+        Notification::assertSentTo($dosen->user, ResetPasswordSipkom::class);
+    }
+
     public function test_mahasiswa_tidak_menerima_email_dan_diarahkan_ke_dosen_wali(): void
     {
         Notification::fake();

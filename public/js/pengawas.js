@@ -19,13 +19,24 @@
     }
 
     /** Popup konfirmasi sederhana (tanpa library admin). Hasil: Promise<boolean>. */
+    var nomorKonfirmasi = 0;
+
     function konfirmasi({ judul, pesan, teksOk, bahaya }) {
+        var id = 'konf-' + (++nomorKonfirmasi);
+        var ikon = bahaya
+            ? '<path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 9v4M12 17h.01"/>'
+            : '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>';
+
         var d = document.createElement('dialog');
         d.className = 'modal modal--konfirmasi';
+        d.setAttribute('aria-labelledby', id + '-judul');
+        d.setAttribute('aria-describedby', id + '-pesan');
         d.innerHTML =
             '<div class="konf">' +
-            '<div class="konf__ikon ' + (bahaya ? 'konf__ikon--bahaya' : 'konf__ikon--info') + '"></div>' +
-            '<h2></h2><p></p>' +
+            '<div class="konf__ikon ' + (bahaya ? 'konf__ikon--bahaya' : 'konf__ikon--info') + '">' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true">' + ikon + '</svg>' +
+            '</div>' +
+            '<h2 id="' + id + '-judul"></h2><p id="' + id + '-pesan"></p>' +
             '<div class="konf__aksi">' +
             '<button type="button" class="btn btn--garis" data-batal>Batal</button>' +
             '<button type="button" class="btn ' + (bahaya ? 'btn--bahaya' : 'btn--solid') + '" data-ok></button>' +
@@ -46,6 +57,9 @@
                 selesai(hasil);
             });
             d.showModal();
+
+            // Aksi berbahaya fokus ke Batal agar tidak tertekan tanpa sengaja.
+            d.querySelector(bahaya ? '[data-batal]' : '[data-ok]').focus();
         });
     }
 
@@ -332,6 +346,7 @@
 
         var tombol = form.querySelector('[data-simpan]');
         var teks = tombol ? tombol.textContent : '';
+        form.setAttribute('aria-busy', 'true');
         if (tombol) { tombol.disabled = true; tombol.textContent = 'Menyimpan...'; }
 
         try {
@@ -361,6 +376,7 @@
             if (gagal) { gagal.textContent = 'Tidak dapat terhubung ke server.'; gagal.hidden = false; }
             return false;
         } finally {
+            form.removeAttribute('aria-busy');
             if (tombol) { tombol.disabled = false; tombol.textContent = teks; }
         }
     }
@@ -388,6 +404,18 @@
         var subCatat = formCatat.querySelector('[data-catat-sub]');
         var tombolSimpan = formCatat.querySelector('[data-simpan]');
         var timerCari = null;
+        var cariController = null;
+        var indeksAktif = -1;
+
+        /** Buka/tutup daftar hasil pencarian beserta status ARIA-nya. */
+        function aturHasil(terbuka) {
+            hasilCari.hidden = !terbuka;
+            inputCari.setAttribute('aria-expanded', terbuka ? 'true' : 'false');
+            if (!terbuka) {
+                inputCari.removeAttribute('aria-activedescendant');
+                indeksAktif = -1;
+            }
+        }
 
         /** Mode tutup tanpa realisasi: sembunyikan dan nonaktifkan isian jam. */
         function aturTanpaCatat(tanpa) {
@@ -405,6 +433,8 @@
             bersihForm(formCatat);
             formCatat.reset();
             formCatat.setAttribute('action', urlCatat);
+            clearTimeout(timerCari);
+            if (cariController) { cariController.abort(); cariController = null; }
             inputId.value = '';
             if (inputPengajuan) { inputPengajuan.value = ''; }
             if (pilihRuang) { pilihRuang.disabled = false; }
@@ -412,7 +442,7 @@
             if (bagianTanpa) { bagianTanpa.hidden = true; }
             if (cekTanpa) { cekTanpa.checked = false; cekTanpa.disabled = false; }
             terpilih.hidden = true;
-            hasilCari.hidden = true;
+            aturHasil(false);
             hasilCari.innerHTML = '';
             inputCari.value = '';
             if (sisaTeks) { sisaTeks.textContent = '-'; }
@@ -483,31 +513,86 @@
             });
         }
 
+        /** Pilih satu hasil pencarian. */
+        function pilihHasil(li) {
+            inputId.value = li.dataset.id;
+            if (inputPengajuan) { inputPengajuan.value = li.dataset.pengajuan || ''; }
+            if (pilihRuang && li.dataset.ruang) { pilihRuang.value = li.dataset.ruang; }
+            terpilih.hidden = false;
+            terpilih.querySelector('[data-terpilih-nama]').textContent = li.querySelector('strong').textContent;
+            terpilih.querySelector('[data-terpilih-info]').textContent = li.querySelector('span').textContent;
+            if (sisaTeks) { sisaTeks.textContent = li.dataset.sisa; }
+            if (jam) { jam.max = li.dataset.sisa; }
+
+            aturHasil(false);
+            hasilCari.innerHTML = '';
+            inputCari.value = '';
+            jam.focus();
+        }
+
+        /** Tampilkan status singkat di dalam daftar hasil. */
+        function tampilStatusHasil(pesan) {
+            var li = document.createElement('li');
+            li.className = 'cari-hasil__info';
+            li.setAttribute('role', 'status');
+            li.textContent = pesan;
+            hasilCari.appendChild(li);
+            aturHasil(true);
+        }
+
         /** Cari mahasiswa setelah berhenti mengetik 300 ms. */
         inputCari.addEventListener('input', function () {
             clearTimeout(timerCari);
+            if (cariController) { cariController.abort(); cariController = null; }
+            indeksAktif = -1;
+            inputCari.removeAttribute('aria-activedescendant');
+
+            // Mengetik lagi berarti memilih ulang; jangan tinggalkan pilihan lama.
+            // Backspace pada kolom kosong tidak dianggap memilih ulang.
+            if (inputId.value && inputCari.value.trim() !== '') {
+                inputId.value = '';
+                if (inputPengajuan) { inputPengajuan.value = ''; }
+                terpilih.hidden = true;
+                if (sisaTeks) { sisaTeks.textContent = '-'; }
+                if (jam) { jam.removeAttribute('max'); }
+            }
+
             var q = inputCari.value.trim();
-            if (q.length < 3) { hasilCari.hidden = true; hasilCari.innerHTML = ''; return; }
+            if (q.length < 3) {
+                hasilCari.innerHTML = '';
+                aturHasil(false);
+                return;
+            }
+
+            hasilCari.innerHTML = '';
+            tampilStatusHasil('Mencari…');
 
             timerCari = setTimeout(async function () {
+                var controller = new AbortController();
+                cariController = controller;
+
                 try {
                     var res = await fetch(inputCari.dataset.url + '?q=' + encodeURIComponent(q), {
-                        headers: { 'Accept': 'application/json' }
+                        headers: { 'Accept': 'application/json' },
+                        signal: controller.signal
                     });
+                    if (!res.ok) { throw new Error('HTTP ' + res.status); }
+
                     var json = await res.json();
+                    if (controller.signal.aborted) { return; }
+
                     hasilCari.innerHTML = '';
 
                     if (!json.hasil || json.hasil.length === 0) {
-                        var kosong = document.createElement('li');
-                        kosong.textContent = json.pesan || 'Tidak ada mahasiswa dengan sisa jam.';
-                        hasilCari.appendChild(kosong);
-                        hasilCari.hidden = false;
+                        tampilStatusHasil(json.pesan || 'Tidak ada mahasiswa dengan sisa jam.');
                         return;
                     }
 
-                    json.hasil.forEach(function (m) {
+                    json.hasil.forEach(function (m, i) {
                         var li = document.createElement('li');
+                        li.id = 'catat-opsi-' + i;
                         li.setAttribute('role', 'option');
+                        li.setAttribute('aria-selected', 'false');
                         li.dataset.id = m.mahasiswa_id;
                         li.dataset.pengajuan = m.pengajuan_id;
                         li.dataset.ruang = m.ruang_id;
@@ -523,35 +608,70 @@
                         hasilCari.appendChild(li);
                     });
 
-                    hasilCari.hidden = false;
+                    aturHasil(true);
                 } catch (err) {
-                    hasilCari.hidden = true;
+                    if (err.name === 'AbortError') { return; }
+                    hasilCari.innerHTML = '';
+                    tampilStatusHasil('Tidak dapat mencari. Coba lagi.');
+                } finally {
+                    if (cariController === controller) { cariController = null; }
                 }
             }, 300);
         });
 
-        // Pilih satu hasil
+        // Panah atas/bawah memilih hasil, Enter membuka, Escape menutup.
+        inputCari.addEventListener('keydown', function (e) {
+            var opsi = Array.prototype.slice.call(hasilCari.querySelectorAll('li[data-id]'));
+            if (hasilCari.hidden || opsi.length === 0) {
+                if (e.key === 'Escape') { aturHasil(false); }
+                return;
+            }
+
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                indeksAktif = e.key === 'ArrowDown'
+                    ? (indeksAktif + 1) % opsi.length
+                    : (indeksAktif <= 0 ? opsi.length - 1 : indeksAktif - 1);
+
+                opsi.forEach(function (li, i) {
+                    li.setAttribute('aria-selected', i === indeksAktif ? 'true' : 'false');
+                });
+
+                var aktif = opsi[indeksAktif];
+                inputCari.setAttribute('aria-activedescendant', aktif.id);
+                aktif.scrollIntoView({ block: 'nearest' });
+            } else if (e.key === 'Enter') {
+                // Enter tanpa panah memilih hasil teratas, bukan mengirim form kosong.
+                e.preventDefault();
+                pilihHasil(opsi[indeksAktif >= 0 ? indeksAktif : 0]);
+            } else if (e.key === 'Escape') {
+                e.preventDefault();
+                aturHasil(false);
+            }
+        });
+
+        // Klik satu hasil
         hasilCari.addEventListener('click', function (e) {
             var li = e.target.closest('li[data-id]');
-            if (!li) { return; }
-
-            inputId.value = li.dataset.id;
-            if (inputPengajuan) { inputPengajuan.value = li.dataset.pengajuan || ''; }
-            if (pilihRuang && li.dataset.ruang) { pilihRuang.value = li.dataset.ruang; }
-            terpilih.hidden = false;
-            terpilih.querySelector('[data-terpilih-nama]').textContent = li.querySelector('strong').textContent;
-            terpilih.querySelector('[data-terpilih-info]').textContent = li.querySelector('span').textContent;
-            if (sisaTeks) { sisaTeks.textContent = li.dataset.sisa; }
-            if (jam) { jam.max = li.dataset.sisa; }
-
-            hasilCari.hidden = true;
-            hasilCari.innerHTML = '';
-            inputCari.value = '';
-            jam.focus();
+            if (li) { pilihHasil(li); }
         });
 
         formCatat.addEventListener('submit', function (e) {
             e.preventDefault();
+
+            // Form Catat Jam tidak punya kolom mahasiswa yang terlihat;
+            // pilihan dari daftar pencarian wajib ada sebelum dikirim.
+            if (!inputId.value) {
+                bersihForm(formCatat);
+                var umum = formCatat.querySelector('[data-galat-umum]');
+                if (umum) {
+                    umum.textContent = 'Pilih mahasiswa dari hasil pencarian dulu.';
+                    umum.hidden = false;
+                }
+                inputCari.focus();
+                return;
+            }
+
             kirimForm(formCatat, 'POST', formCatat.getAttribute('action'));
         });
     }

@@ -111,17 +111,23 @@
         var lewat = kotak.length - terpilih;
 
         if (info) {
-            info.textContent = terpilih + ' dari ' + kotak.length + ' baris akan disimpan (' + jam + ' jam)'
-                + (lewat > 0 ? ', ' + lewat + ' baris dilewati.' : '.');
+            var teksInfo = terpilih + ' dari ' + kotak.length + ' baris akan disimpan';
+            if (form.getAttribute('data-mode') === 'rekap') {
+                if (lewat > 0) { teksInfo += ', ' + lewat + ' baris dilewati.'; }
+            } else {
+                teksInfo += ' (' + jam + ' jam)' + (lewat > 0 ? ', ' + lewat + ' baris dilewati.' : '.');
+            }
+            info.textContent = teksInfo;
         }
         if (angkaSiap) { angkaSiap.textContent = terpilih; }
         if (angkaJam) { angkaJam.textContent = jam; }
         if (angkaLewat) { angkaLewat.textContent = lewat; }
 
         tombol.disabled = terpilih === 0 && !adaNolkan();
+        var awalan = form.getAttribute('data-mode') === 'rekap' ? 'Simpan Rekap ' : 'Simpan ';
         tombol.textContent = terpilih === 0
             ? (adaNolkan() ? 'Simpan Perubahan Jam' : 'Tidak Ada Baris Dipilih')
-            : 'Simpan ' + terpilih + ' Baris';
+            : awalan + terpilih + ' Baris';
     }
 
     kotak.forEach(function (k) { k.addEventListener('change', hitung); });
@@ -158,6 +164,23 @@
     form.addEventListener('submit', function (e) {
         // Klik kedua atau tombol memang nonaktif: jangan kirim
         if (tombol.disabled) { e.preventDefault(); return; }
+
+        // Penurunan kewajiban hanya diterapkan setelah pengimpor menyetujui.
+        var adaTurun = Array.prototype.some.call(kotak, function (k) {
+            if (!k.checked) { return false; }
+            var baris = k.closest('[data-status]');
+            return baris && baris.getAttribute('data-turun') === '1';
+        });
+        if (adaTurun && !window.confirm(
+            'Ada penurunan kewajiban karena total PDF lebih kecil dari sisa SIPKOM. ' +
+            'Pastikan kompensasi yang belum tercatat sudah diperiksa. Terapkan penurunan?'
+        )) {
+            e.preventDefault();
+            return;
+        }
+        var inputKonfirmasi = form.querySelector('[data-konfirmasi-turun]');
+        if (inputKonfirmasi && adaTurun) { inputKonfirmasi.value = '1'; }
+
         tombol.disabled = true;
         tombol.textContent = 'Menyimpan...';
     });

@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Mahasiswa;
 
 use App\Http\Controllers\Controller;
+use App\Models\FormKompensasiArsip;
 use App\Models\JumlahKompen;
 use App\Models\Kompen;
 use App\Models\KompenBukti;
 use App\Models\Mahasiswa;
 use App\Models\PengajuanKompen;
 use App\Services\KompenHitung;
+use App\Services\Kompen\TampilanKumulatif;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -36,13 +38,13 @@ class DataKompenMahasiswaController extends Controller
                 'riwayat'   => collect(),
                 'pengajuanAktif' => collect(),
                 'riwayatPengajuan' => collect(),
+                'arsip' => collect(),
             ]);
         }
 
         $ring = KompenHitung::ringkasan($mahasiswa);
-        $persen = $ring['wajib'] > 0
-            ? min(100, (int) round($ring['terlaksana'] / $ring['wajib'] * 100))
-            : 0;
+        $tampilan = TampilanKumulatif::untuk($mahasiswa, $ring);
+        $persen = $tampilan['persen'];
 
         // Jam terlaksana per kewajiban, satu query
         $perKewajiban = KompenHitung::terlaksanaPerKewajiban([$mahasiswa->id]);
@@ -55,10 +57,12 @@ class DataKompenMahasiswaController extends Controller
             ->map(fn (JumlahKompen $b) => [
                 'periode'    => ucfirst($b->periode->semester) . ' ' . $b->periode->tahun_ajaran,
                 'jam'        => (int) $b->jumlah_jam,
+                'kumulatif'  => $b->jumlah_kumulatif,
                 'terlaksana' => (int) ($perKewajiban[$b->id] ?? 0),
                 'sisa'       => max(0, (int) $b->jumlah_jam - (int) ($perKewajiban[$b->id] ?? 0)),
                 'batal'      => $b->dibatalkan_pada !== null,
                 'alasan'     => $b->alasan_batal,
+                'ket'        => $b->keterangan,
             ]);
 
         // Riwayat dikelompokkan per pencatatan; pencatatan lama tanpa kelompok_id tampil per baris
@@ -90,14 +94,19 @@ class DataKompenMahasiswaController extends Controller
             ->where('mahasiswa_id', $mahasiswa->id)
             ->orderByDesc('id')->limit(30)->get();
 
+        $arsip = FormKompensasiArsip::where('mahasiswa_id', $mahasiswa->id)
+            ->orderByDesc('id')->get();
+
         return view('mahasiswa.data-kompen', [
             'mahasiswa' => $mahasiswa,
             'ring'      => $ring,
+            'tampilan'  => $tampilan,
             'persen'    => $persen,
             'kewajiban' => $kewajiban,
             'riwayat'   => $riwayat,
             'pengajuanAktif' => $pengajuan->whereIn('status', PengajuanKompen::STATUS_AKTIF)->values(),
             'riwayatPengajuan' => $pengajuan,
+            'arsip' => $arsip,
         ]);
     }
 }

@@ -520,4 +520,87 @@ class PengajuanTest extends TestCase
         $this->assertSame($admin->id, (int) $pengajuan->diproses_oleh);
         $this->assertDatabaseHas('log_aktivitas', ['aksi' => 'pengajuan_terima']);
     }
+
+    public function test_filter_ruang_hanya_menampilkan_sesi_ruang_itu(): void
+    {
+        [, , , $pengawas, $ruang] = $this->siapkan();
+        $ruangLain = $this->buatRuang($pengawas, null, ['nama_ruang' => 'Lab Lain']);
+
+        $this->buatSesi($ruang, $pengawas->user, 5);
+        $this->buatSesi($ruangLain, $pengawas->user, 5);
+
+        $this->actingAs($pengawas->user)
+            ->get(route('pengawas.pengajuan', ['ruang' => $ruang->id]))
+            ->assertOk()
+            ->assertSee('data-ruang="' . $ruang->id . '"', false)
+            ->assertDontSee('data-ruang="' . $ruangLain->id . '"', false);
+    }
+
+    public function test_pengajuan_diterima_menawarkan_langkah_selesai(): void
+    {
+        [, , $mhs, , $ruang] = $this->siapkan();
+        $sesi = $this->buatSesi($ruang, $ruang->pengawas->user, 5);
+        $this->buatPengajuan($mhs, $ruang, $sesi, PengajuanKompen::DITERIMA);
+
+        $this->actingAs($ruang->pengawas->user)
+            ->get(route('pengawas.pengajuan', ['status' => 'diterima']))
+            ->assertOk()
+            ->assertSee('Catat &amp; selesaikan', false)
+            ->assertSee(route('pengawas.pengawasan', ['ruang' => $ruang->id, 'q' => $mhs->nim]));
+    }
+
+    public function test_tab_kosong_menjelaskan_status_yang_dipilih(): void
+    {
+        [, , $mhs, , $ruang] = $this->siapkan();
+        $sesi = $this->buatSesi($ruang, $ruang->pengawas->user, 5);
+        $this->buatPengajuan($mhs, $ruang, $sesi, PengajuanKompen::SELESAI);
+
+        $this->actingAs($ruang->pengawas->user)
+            ->get(route('pengawas.pengajuan'))
+            ->assertOk()
+            ->assertSee('Tidak ada pengajuan berstatus')
+            ->assertSee('<strong>Menunggu</strong>', false)
+            ->assertSee('Ada 1 pengajuan');
+    }
+
+    public function test_pencarian_tidak_menampilkan_pengajuan_saat_nim_hanya_cocok_di_luar_cakupan(): void
+    {
+        [$periode, $kelas, $mhs, $pengawas, $ruang] = $this->siapkan();
+        $sesi = $this->buatSesi($ruang, $pengawas->user, 5);
+        $this->buatPengajuan($mhs, $ruang, $sesi, PengajuanKompen::DITERIMA);
+
+        $pengawasLain = $this->buatPengawas('Pengawas Luar', 'luar');
+        $ruangLain = $this->buatRuang($pengawasLain, null, ['nama_ruang' => 'Lab Luar']);
+        $mhsLuar = $this->buatMahasiswa($kelas, '6304240098', 'Mahasiswa Luar', $periode, 16, true);
+        $this->buatPengajuan($mhsLuar, $ruangLain, null, PengajuanKompen::DITERIMA);
+
+        // NIM di luar cakupan tidak boleh membuat pengajuan dalam cakupan ikut tampil.
+        $this->actingAs($pengawas->user)
+            ->get(route('pengawas.pengajuan', ['status' => 'diterima', 'q' => $mhsLuar->nim]))
+            ->assertOk()
+            ->assertDontSee('Mahasiswa Satu')
+            ->assertViewHas('total', 0);
+    }
+
+    public function test_input_pencarian_berbentuk_array_tidak_merusak_halaman(): void
+    {
+        [, , , , $ruang] = $this->siapkan();
+
+        $this->actingAs($ruang->pengawas->user)
+            ->get(route('pengawas.pengajuan', ['q' => ['bukan-string']]))
+            ->assertOk();
+    }
+
+    public function test_role_selain_pengawas_dan_admin_tidak_bisa_membuka_pengajuan(): void
+    {
+        [, $kelas] = $this->siapkan();
+        $dosen = $this->buatDosen('Dosen Uji', 'dosen_uji');
+        $mhs = $this->buatMahasiswa($kelas, '6304240099', 'Mahasiswa Uji', null, 0, true);
+
+        $this->actingAs($dosen->user)->get(route('pengawas.pengajuan'))->assertForbidden();
+        $this->actingAs($mhs->user)->get(route('pengawas.pengajuan'))->assertForbidden();
+
+        auth()->logout();
+        $this->get(route('pengawas.pengajuan'))->assertRedirect(route('login'));
+    }
 }

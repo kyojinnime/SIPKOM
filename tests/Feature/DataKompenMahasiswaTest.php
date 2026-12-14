@@ -93,4 +93,27 @@ class DataKompenMahasiswaTest extends TestCase
             ->assertOk()
             ->assertSee('belum terdaftar');
     }
+
+    public function test_keterangan_kewajiban_tampil_di_halaman_mahasiswa(): void
+    {
+        [$mhs] = $this->mahasiswaDenganRealisasi(16, 4);
+        JumlahKompen::where('mahasiswa_id', $mhs->id)->update(['keterangan' => 'SP I']);
+
+        $this->actingAs($mhs->user)->get(route('kompen-saya'))
+            ->assertOk()
+            ->assertSee('Keterangan')
+            ->assertSee('SP I');
+    }
+
+    public function test_password_awal_hanya_pengingat_tidak_menghalangi_data(): void
+    {
+        [$mhs] = $this->mahasiswaDenganRealisasi(16, 4);
+        $mhs->user->forceFill(['must_change_password' => true])->save();
+
+        // Client ingin data tetap terbuka; pengingat cukup lewat popup dan penanda header.
+        $this->actingAs($mhs->user)->get(route('kompen-saya'))
+            ->assertOk()
+            ->assertSee('Data Kompensasi Saya')
+            ->assertSee('Password awal belum diganti');
+    }
 }

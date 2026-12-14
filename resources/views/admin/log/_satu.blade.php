@@ -9,15 +9,25 @@
         return \App\Models\LogAktivitas::nilaiTeks($nilai, $u['kunci']);
     };
 @endphp
-<li class="log-ubah">
-    <span class="log-kunci">{{ $label }}</span>
-    @if ($u['adaLama'] && $u['adaBaru'])
-        <span class="log-lama">{{ $teks($u['lama']) }}</span>
-        <span class="log-panah" aria-hidden="true">&rarr;</span>
-        <span class="log-baru">{{ $teks($u['baru']) }}</span>
-    @elseif ($u['adaBaru'])
-        <span class="log-baru">{{ $teks($u['baru']) }}</span>
-    @else
-        <span class="log-lama">{{ $teks($u['lama']) }}</span>
-    @endif
-</li>
+<div class="log-diff__baris">
+    <dt class="log-diff__kunci">{{ $label }}</dt>
+    <dd class="log-diff__nilai">
+        @if ($u['adaLama'])
+            <span class="sr-only">Sebelum: </span>
+            <span class="log-lama">{{ $teks($u['lama']) }}</span>
+        @endif
+
+        @if ($u['adaLama'] && $u['adaBaru'])
+            <span class="log-panah" aria-hidden="true">&rarr;</span>
+        @endif
+
+        @if ($u['adaBaru'])
+            <span class="sr-only">Sesudah: </span>
+            <span class="log-baru">{{ $teks($u['baru']) }}</span>
+        @endif
+
+        @if (! $u['adaLama'] && ! $u['adaBaru'])
+            <span class="log-nihil">—</span>
+        @endif
+    </dd>
+</div>

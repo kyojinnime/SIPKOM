@@ -18,14 +18,16 @@ use Illuminate\Support\Facades\DB;
  */
 class RuangController extends Controller
 {
-    /** Halaman Kelola Ruang: daftar ruang, pilihan pengawas, dan jumlah ruang yang sedang dibuka pengawas. */
+    /** Halaman Kelola Ruang: daftar ruang, pilihan pengawas, dan angka ringkasan status. */
     public function index()
     {
         $ruang = $this->semuaRuang();
         $pengawas = Pengawas::with('user')->orderBy('nama_pengawas')->get();
         $dibuka = $this->hitungDibuka($ruang);
+        $nonaktif = $ruang->where('aktif', false)->count();
+        $tanpaKuota = $ruang->whereNull('kuota')->count();
 
-        return view('admin.ruang.index', compact('ruang', 'pengawas', 'dibuka'));
+        return view('admin.ruang.index', compact('ruang', 'pengawas', 'dibuka', 'nonaktif', 'tanpaKuota'));
     }
 
     /** Semua ruang (termasuk nonaktif) urut nama; kedua pengawas dan akunnya dimuat sekaligus agar tidak N+1. */
@@ -58,6 +60,7 @@ class RuangController extends Controller
     public function store(RuangRequest $request): JsonResponse
     {
         $valid = $request->validated();
+        unset($valid['hapus_foto']);
 
         if ($request->hasFile('foto')) {
             $valid['foto'] = FotoRuang::simpan($request->file('foto'));
@@ -83,10 +86,15 @@ class RuangController extends Controller
             $lama = $this->nilaiLog($ruang);
             $valid = $request->validated();
             $fotoLama = null;
+            unset($valid['hapus_foto']);
 
             // Simpan berkas baru dulu; berkas lama baru dihapus setelah data tersimpan
             if ($request->hasFile('foto')) {
                 $valid['foto'] = FotoRuang::simpan($request->file('foto'));
+                $fotoLama = $ruang->foto;
+            } elseif ($request->boolean('hapus_foto')) {
+                // Hapus foto tanpa unggahan pengganti; ruang kembali memakai ikon bawaan
+                $valid['foto'] = null;
                 $fotoLama = $ruang->foto;
             } else {
                 unset($valid['foto']);
@@ -113,7 +121,7 @@ class RuangController extends Controller
     public function toggle(int $id): JsonResponse
     {
         $hasil = DB::transaction(function () use ($id) {
-            $ruang = Ruang::findOrFail($id);
+            $ruang = Ruang::whereKey($id)->lockForUpdate()->firstOrFail();
             $lama = ['aktif' => $ruang->aktif, 'status_tersedia' => $ruang->status_tersedia];
 
             if ($ruang->aktif) {

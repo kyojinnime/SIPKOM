@@ -1,12 +1,13 @@
 {{-- Popup tambah dan hapus kewajiban manual. Hanya dimuat di halaman Data Kompen. --}}
 
 <dialog class="modal" id="modal-tambah-kewajiban"
+        aria-labelledby="tambah-kewajiban-judul"
         data-url="{{ route('kompen.kewajiban.simpan') }}"
         data-periode="{{ $periode?->id ?? $daftarPeriode->firstWhere('aktif', true)?->id ?? $daftarPeriode->first()?->id }}">
     <form class="modal__isi" novalidate>
         <div class="modal__kepala">
             <div>
-                <h2>Tambah Data Kompensasi</h2>
+                <h2 id="tambah-kewajiban-judul">Tambah Data Kompensasi</h2>
                 <p>Untuk mahasiswa yang belum punya kewajiban pada periode tertentu.</p>
             </div>
             <button type="button" class="modal__tutup" data-tutup aria-label="Tutup">
@@ -76,6 +77,7 @@
             <div class="field">
                 <label for="tambah-keterangan">Keterangan <small>(opsional)</small></label>
                 <input type="text" id="tambah-keterangan" name="keterangan" maxlength="100" placeholder="Mis. SP II">
+                <small>Catatan kewajiban, mis. SP I atau SP II. Tampil di daftar Data Kompensasi dan detail mahasiswa.</small>
                 <span class="galat" data-galat="keterangan" role="alert"></span>
             </div>
         </div>
@@ -88,11 +90,12 @@
 </dialog>
 
 <dialog class="modal modal--konfirmasi" id="modal-hapus-kewajiban"
+        aria-labelledby="hapus-kewajiban-judul"
         data-url="{{ route('kompen.kewajiban.hapus', '__ID__') }}">
     <form class="modal__isi" novalidate>
         <div class="modal__badan">
             <p class="galat-umum" data-galat-umum role="alert" hidden></p>
-            <p data-sub></p>
+            <p id="hapus-kewajiban-judul" data-sub></p>
             <p class="batal-info">Kewajiban dihapus permanen. Bila sudah ada realisasi, sistem akan menolak; gunakan Batalkan agar riwayat tetap tersimpan.</p>
         </div>
 
@@ -105,11 +108,12 @@
 
 {{-- Konfirmasi hapus massal dari pilihan (centang) di daftar --}}
 <dialog class="modal modal--konfirmasi" id="modal-hapus-terpilih"
+        aria-labelledby="hapus-terpilih-judul"
         data-url="{{ route('kompen.kewajiban.hapus.banyak') }}">
     <form class="modal__isi" novalidate>
         <div class="modal__badan">
             <p class="galat-umum" data-galat-umum role="alert" hidden></p>
-            <p data-sub></p>
+            <p id="hapus-terpilih-judul" data-sub></p>
             <p class="batal-info">Kewajiban dihapus permanen. Baris yang sudah punya realisasi dilewati; gunakan Batalkan agar riwayat tetap tersimpan.</p>
         </div>
 

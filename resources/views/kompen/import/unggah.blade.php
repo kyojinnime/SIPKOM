@@ -36,7 +36,7 @@
                     <div class="info-password">
                         Periode dibaca otomatis dari kode semester di file. Pilih periode secara manual hanya bila kode itu tidak terbaca atau belum ada di Data Master.
                         @if ($admin)
-                            Sebagai admin, Anda bisa mengimpor file dari dosen wali mana pun dan memilih periode lain untuk data lama.
+                            <strong>Import aktif</strong> mengubah total kewajiban periode aktif. <strong>Rekap periode lama</strong> hanya menyimpan riwayat PDF dan tidak mengubah total aktif; kode semester dipakai untuk mencocokkan periode bila terbaca, tanggal cetak boleh tidak terbaca.
                         @else
                             Impor memakai periode yang sedang aktif; file untuk periode lain ditolak.
                         @endif
@@ -46,6 +46,19 @@
                     <form method="POST" action="{{ route('kompen.import.pratinjau') }}" enctype="multipart/form-data"
                           data-form-impor novalidate>
                         @csrf
+
+                        {{-- Jenis import: aktif mengubah total, rekap hanya riwayat --}}
+                        @if ($admin)
+                            <div class="field {{ $errors->has('mode') ? 'field--galat' : '' }}">
+                                <label for="mode">Jenis import</label>
+                                <select id="mode" name="mode">
+                                    <option value="aktif" @selected(old('mode', 'aktif') === 'aktif')>Import aktif — mengubah total kewajiban periode aktif</option>
+                                    <option value="rekap" @selected(old('mode') === 'rekap')>Rekap periode lama — hanya riwayat, total aktif tidak berubah</option>
+                                </select>
+                                <small>Pilih rekap untuk PDF periode lama. Bila kode semester terbaca, sistem mencocokkannya dengan periode pilihan; tanggal cetak boleh tidak terbaca.</small>
+                                <span class="galat" data-galat="mode" role="alert">@error('mode'){{ $message }}@enderror</span>
+                            </div>
+                        @endif
 
                         {{-- Pilihan periode: kosong = dibaca otomatis dari kode semester di file --}}
                         <div class="field {{ $errors->has('periode_id') ? 'field--galat' : '' }}">
@@ -84,6 +97,33 @@
                             <button type="submit" class="btn btn--solid" data-kirim>Baca File</button>
                         </div>
                     </form>
+
+                    @if ($admin && $rekapTerakhir->isNotEmpty())
+                        <h2 class="detail__judul">Rekap terakhir</h2>
+                        <div class="rel-bungkus">
+                            <table class="rel rel--kartu">
+                                <thead>
+                                    <tr><th>Periode</th><th>Kelas</th><th>Berkas</th><th>Dicetak</th><th>Baris</th><th>Diimpor</th><th></th></tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($rekapTerakhir as $r)
+                                        <tr>
+                                            <td data-label="Periode">{{ $r->periode?->label() ?? '-' }}</td>
+                                            <td data-label="Kelas">{{ $r->kelas?->nama_kelas ?? '-' }} ({{ $r->kelas?->angkatan ?? '-' }})</td>
+                                            <td data-label="Berkas">{{ $r->nama_berkas }}</td>
+                                            <td data-label="Dicetak">{{ $r->dicetak_pada?->format('d/m/Y') ?? 'tidak tercatat' }}</td>
+                                            <td data-label="Baris">{{ $r->ringkasan['disimpan'] ?? '-' }}</td>
+                                            <td data-label="Diimpor">{{ $r->created_at?->format('d/m/Y H:i') ?? '-' }}</td>
+                                            <td data-label="Aksi">
+                                                <a href="{{ route('kompen.index', ['periode' => $r->periode_id, 'tampilan' => 'rekap', 'import' => $r->id]) }}"
+                                                   class="btn btn--garis btn--kecil">Lihat</a>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
                 @endif
             </div>
         </div>

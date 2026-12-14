@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Models\DosenWali;
 use App\Models\Kompen;
+use App\Models\KompenSnapshot;
 use App\Models\Mahasiswa;
 use App\Models\PenugasanDosenWali;
 use App\Models\Periode;
@@ -26,8 +28,8 @@ class FormKompensasiData
     /**
      * @return array{
      *   mahasiswa: Mahasiswa, ring: array, semester: string, tingkat: string,
-     *   jumlah_jam: int, prodi: string, dosen_wali: string, pengawas: string,
-     *   baris: array, total_baris: int
+     *   jumlah_jam: int, prodi: string, dosen_wali: string, dosen_wali_nip: ?string,
+     *   pengawas: string, baris: array, total_baris: int
      * }
      */
     public function ambil(Mahasiswa $mahasiswa): array
@@ -47,16 +49,21 @@ class FormKompensasiData
             $labelSemester = ucfirst($periode->semester).' '.$periode->tahun_ajaran;
         }
 
-        $baris = $this->barisPelaksanaan($mahasiswa, (int) $ring['wajib']);
+        $snapshot = KompenSnapshot::terakhir($mahasiswa->id);
+        $pakaiSnapshot = $snapshot !== null && $snapshot->dicetak_pada !== null;
+        $jumlahJam = $pakaiSnapshot ? (int) $snapshot->pdf_total : (int) $ring['wajib'];
+        $baris = $this->barisPelaksanaan($mahasiswa, $jumlahJam, $pakaiSnapshot ? $snapshot : null);
+        $dosen = $this->dosenWali($mahasiswa, $periode);
 
         return [
             'mahasiswa' => $mahasiswa,
             'ring' => $ring,
             'semester' => $labelSemester,
             'tingkat' => $tingkat ?? '-',
-            'jumlah_jam' => (int) $ring['wajib'],
+            'jumlah_jam' => $jumlahJam,
             'prodi' => $mahasiswa->kelas?->prodi?->nama_prodi ?? '-',
-            'dosen_wali' => $this->namaDosenWali($mahasiswa, $periode),
+            'dosen_wali' => $dosen?->nama_dosen ?? '-',
+            'dosen_wali_nip' => $dosen?->nip,
             'pengawas' => $this->namaPengawas($mahasiswa),
             'baris' => $baris,
             'total_baris' => count($baris),
@@ -67,11 +74,13 @@ class FormKompensasiData
      * Baris tabel pelaksanaan, ditambah baris kosong sampai MIN_BARIS.
      * Sisa jam dihitung berjalan: jam wajib total dikurangi tiap pelaksanaan.
      */
-    private function barisPelaksanaan(Mahasiswa $mahasiswa, int $jamWajib): array
+    private function barisPelaksanaan(Mahasiswa $mahasiswa, int $jamWajib, ?KompenSnapshot $snapshot = null): array
     {
         $realisasi = Kompen::tervalidasi()
             ->with('ruang.pengawas')
             ->where('mahasiswa_id', $mahasiswa->id)
+            ->when($snapshot?->dicetak_pada, fn ($q) => $q
+                ->where('divalidasi_pada', '>', $snapshot->dicetak_pada->copy()->endOfDay()))
             ->orderBy('tgl_kompen')->orderBy('id')
             ->get();
 
@@ -98,11 +107,11 @@ class FormKompensasiData
         return $baris;
     }
 
-    /** Nama dosen wali pengampu kelas pada periode aktif, atau penugasan terakhir bila tidak ada. */
-    private function namaDosenWali(Mahasiswa $mahasiswa, ?Periode $periode): string
+    /** Dosen wali pengampu kelas pada periode aktif, atau penugasan terakhir bila tidak ada. */
+    private function dosenWali(Mahasiswa $mahasiswa, ?Periode $periode): ?DosenWali
     {
         if (! $mahasiswa->kelas_id) {
-            return '-';
+            return null;
         }
 
         $penugasan = PenugasanDosenWali::with('dosenWali')
@@ -115,7 +124,7 @@ class FormKompensasiData
                 ->orderByDesc('id')
                 ->first();
 
-        return $penugasan?->dosenWali?->nama_dosen ?? '-';
+        return $penugasan?->dosenWali;
     }
 
     /** Pengawas ruang tempat realisasi tervalidasi, tanpa duplikat. */

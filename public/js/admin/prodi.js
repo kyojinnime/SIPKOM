@@ -78,8 +78,13 @@
         // Ubah: isi form dengan data baris
         ubah: function (tombol, baris) { bukaForm(baris); },
 
-        // Hapus: minta konfirmasi dulu, lalu kirim DELETE
+        // Hapus: prodi yang dipakai kelas tidak mungkin dihapus, jadi jelaskan tanpa request
         hapus: function (tombol, baris) {
+            var jumlahKelas = parseInt(baris.dataset.kelas || '0', 10);
+            if (jumlahKelas > 0) {
+                M.toast('Tidak bisa dihapus: masih dipakai ' + jumlahKelas + ' kelas. Hapus atau pindahkan kelasnya dulu.', 5000);
+                return;
+            }
             M.konfirmasi({
                 judul: 'Hapus program studi?',
                 pesan: '"' + baris.dataset.nama + '" akan dihapus permanen. Prodi yang masih dipakai kelas tidak bisa dihapus.',

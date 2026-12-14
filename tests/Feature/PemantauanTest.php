@@ -123,42 +123,6 @@ class PemantauanTest extends TestCase
             ->assertSee('Mahasiswa B');
     }
 
-    public function test_dosen_bisa_mengunduh_excel_pemantauan(): void
-    {
-        $periode = $this->buatPeriode();
-        $dosen = $this->buatDosen('Dosen', 'dosen_a');
-        $kelas = $this->buatKelas($periode, $dosen);
-        $this->buatMahasiswa($kelas, '6304240001', 'Mahasiswa Satu', $periode, 8, true);
-
-        $res = $this->actingAs($dosen->user)
-            ->get(route('kompen.pemantauan.ekspor', ['periode' => $periode->id]));
-
-        $res->assertOk()->assertDownload('pemantauan-kompensasi-genap-2025.xlsx');
-        $this->assertStringStartsWith('PK', $res->streamedContent());
-    }
-
-    public function test_ekspor_kosong_kembali_dengan_pesan(): void
-    {
-        $periode = $this->buatPeriode();
-        $dosen = $this->buatDosen('Dosen', 'dosen_a');
-        $this->buatKelas($periode, $dosen);
-        $this->actingAs($dosen->user);
-
-        $this->get(route('kompen.pemantauan.ekspor', ['periode' => $periode->id, 'q' => 'tidakada']))
-            ->assertRedirect()
-            ->assertSessionHasErrors('pemantauan');
-    }
-
-    public function test_ekspor_ditolak_untuk_peran_lain(): void
-    {
-        $periode = $this->buatPeriode();
-        $pengawas = $this->buatPengawas('Pengawas', 'pengawas_uji');
-
-        $this->actingAs($pengawas->user)
-            ->get(route('kompen.pemantauan.ekspor', ['periode' => $periode->id]))
-            ->assertForbidden();
-    }
-
     public function test_menu_data_kompen_tidak_menyala_di_halaman_pemantauan(): void
     {
         $dosen = $this->buatDosen('Dosen', 'dosen_uji');
@@ -181,19 +145,63 @@ class PemantauanTest extends TestCase
         $this->assertStringContainsString('nav__link--dropdown nav__link--aktif', $html);
     }
 
-    public function test_admin_bisa_mengunduh_excel_pemantauan(): void
+    public function test_pencarian_berbentuk_array_tidak_menyebabkan_galat(): void
     {
         $periode = $this->buatPeriode();
         $dosen = $this->buatDosen('Dosen', 'dosen_a');
         $kelas = $this->buatKelas($periode, $dosen);
         $this->buatMahasiswa($kelas, '6304240001', 'Mahasiswa Satu', $periode, 8, true);
 
-        $admin = $this->buatAkun('admin', 'admin_uji');
-        $res = $this->actingAs($admin)
-            ->get(route('kompen.pemantauan.ekspor', ['periode' => $periode->id]));
+        $this->actingAs($dosen->user)
+            ->get(route('kompen.pemantauan', ['q' => ['bukan-teks']]))
+            ->assertOk()
+            ->assertViewHas('q', '');
+    }
 
-        $res->assertOk()->assertDownload('pemantauan-kompensasi-genap-2025.xlsx');
-        $this->assertStringStartsWith('PK', $res->streamedContent());
+    public function test_halaman_di_luar_jangkauan_dikembalikan_ke_halaman_terakhir(): void
+    {
+        $periode = $this->buatPeriode();
+        $dosen = $this->buatDosen('Dosen', 'dosen_a');
+        $kelas = $this->buatKelas($periode, $dosen);
+        $this->buatMahasiswa($kelas, '6304240001', 'Mahasiswa Satu', $periode, 8, true);
+
+        $this->actingAs($dosen->user)
+            ->get(route('kompen.pemantauan', ['page' => 999]))
+            ->assertOk()
+            ->assertViewHas('daftar', fn ($daftar) => $daftar->currentPage() === 1);
+    }
+
+    public function test_dosen_tanpa_data_dosen_wali_mendapat_pesan_jelas(): void
+    {
+        $periode = $this->buatPeriode();
+        $this->buatKelas($periode, null);
+        $akun = $this->buatAkun('dosen_wali', 'dosen_tanpa_profil');
+
+        $this->actingAs($akun)->get(route('kompen.pemantauan'))
+            ->assertOk()
+            ->assertSee('Data dosen wali untuk akun Anda belum terdaftar');
+    }
+
+    public function test_tanpa_periode_mendapat_pesan_jelas(): void
+    {
+        $admin = $this->buatAkun('admin', 'admin_uji');
+
+        $this->actingAs($admin)->get(route('kompen.pemantauan'))
+            ->assertOk()
+            ->assertSee('Belum ada periode');
+    }
+
+    public function test_pencarian_nol_tetap_terbawa_di_tautan_filter(): void
+    {
+        $periode = $this->buatPeriode();
+        $admin = $this->buatAkun('admin', 'admin_uji');
+        $kelas = $this->buatKelas($periode, null);
+        $this->buatMahasiswa($kelas, '6304240000', 'Mahasiswa Nol', $periode, 8, true);
+
+        $this->actingAs($admin)
+            ->get(route('kompen.pemantauan', ['periode' => $periode->id, 'q' => '0']))
+            ->assertOk()
+            ->assertSee('q=0', false);
     }
 
     public function test_pemantauan_menawarkan_ukuran_halaman_yang_sama(): void

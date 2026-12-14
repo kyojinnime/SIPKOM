@@ -1,38 +1,130 @@
 /* =====================================================================
    log-aktivitas.css - halaman Log Aktivitas admin
-   Melengkapi app.css, kelola-akun.css, dan tabel .rel.
+   Melengkapi app.css dan kelola-akun.css. Semua aturan baru diberi awalan
+   .kelola--log / .log-* agar halaman lain tidak ikut berubah.
    ===================================================================== */
+
+/* ===== BAGIAN: Ringkasan kepala halaman =====
+   Kepala memakai .kelola-kepala bersama. Kartu ringkasan dibuat lebih gelap
+   seperti halaman Data Master agar teks putih kecil tetap kontras. */
+.kelola--log .ringkas__item {
+    background: rgba(6, 43, 29, .32);
+    border-color: rgba(255, 255, 255, .32);
+}
+.kelola--log .ringkas__label { opacity: 1; }
+.kelola--log .ringkas__angka {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.02em;
+}
+
+/* ===== BAGIAN: Panel dan bilah bantu ===== */
+.kelola--log .panel {
+    padding: 18px 20px 10px;
+    border: 1px solid rgba(15, 80, 50, .07);
+    box-shadow: 0 20px 60px rgba(15, 80, 50, .16);
+}
+.log-alat {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    padding: 2px 0 15px;
+    border-bottom: 1px solid #e3ece7;
+}
+
+/* Rentang cepat: tautan biasa, jadi tetap bekerja tanpa JavaScript. */
+.log-cepat { display: flex; flex-wrap: wrap; gap: 6px; }
+.log-cepat__pil {
+    display: inline-flex;
+    align-items: center;
+    min-height: 34px;
+    padding: 6px 13px;
+    border: 1px solid #dbe8e1;
+    border-radius: 999px;
+    background: #f6faf7;
+    color: var(--teks-redup);
+    font-size: .78rem;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background .18s, border-color .18s, color .18s;
+}
+.log-cepat__pil:hover {
+    border-color: var(--hijau-kartu);
+    background: var(--putih);
+    color: var(--hijau-tua);
+    text-decoration: none;
+}
+.log-cepat__pil.is-aktif {
+    border-color: var(--hijau-tua);
+    background: var(--hijau-tua);
+    color: var(--putih);
+}
+
+.log-filter-aktif {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    margin: 0;
+    font-size: .78rem;
+    color: var(--teks-redup);
+}
+.log-filter-aktif__label { font-weight: 600; color: var(--hijau-tua); }
+.log-filter-aktif__daftar { overflow-wrap: anywhere; }
+.log-filter-aktif__hapus { color: #a33a46; font-weight: 600; }
 
 /* ===== BAGIAN: Filter ===== */
 .log-filter {
     margin-bottom: 0;
+    padding: 16px 0;
     border-bottom: 1px solid #e3ece7;
 }
-.log-filter .field {
-    flex: 1 1 180px;
-}
+.log-filter .field { flex: 1 1 175px; }
+/* Target sentuh 44px; 16px di HP agar Safari iOS tidak memperbesar halaman. */
+.log-filter input,
+.log-filter select { min-height: 44px; }
 
 /* ===== BAGIAN: Tabel ===== */
 .log-tabel {
     table-layout: fixed;
-    min-width: 860px;
+    min-width: 880px;
 }
 .log-kolom-waktu { width: 118px; }
-.log-kolom-pelaku { width: 168px; }
-.log-kolom-aksi { width: 196px; }
+.log-kolom-pelaku { width: 185px; }
+.log-kolom-aksi { width: 250px; }
 .log-kolom-subjek { width: 150px; }
 
-.log-tabel tbody tr:hover { background: #f7fbf9; }
-.log-tabel td { overflow-wrap: anywhere; }
+.log-tabel th {
+    font-size: .78rem;
+    font-weight: 500;
+    letter-spacing: .01em;
+}
+.log-tabel th:first-child { border-radius: 10px 0 0 10px; }
+.log-tabel th:last-child { border-radius: 0 10px 10px 0; }
+.log-tabel td {
+    padding: 12px 14px;
+    overflow-wrap: anywhere;
+    vertical-align: middle;
+}
+.log-tabel td.log-sel { padding: 8px 12px; }
+.log-baris { transition: background .15s, box-shadow .15s; }
+@media (hover: hover) and (min-width: 721px) {
+    .log-baris:hover,
+    .log-baris.is-buka {
+        background: #f7fbf9;
+        box-shadow: inset 3px 0 0 #8ec7a9;
+    }
+}
 
-/* Waktu dan pelaku: dua baris agar kolom tidak melebar karena nama panjang */
+/* Waktu, pelaku, dan subjek: dua baris agar kolom tidak melebar */
 .log-waktu strong,
 .log-pelaku strong,
 .log-subjek strong {
     display: block;
     font-weight: 600;
 }
-.log-waktu strong { white-space: nowrap; }
+.log-waktu time { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .log-waktu span,
 .log-pelaku span,
 .log-subjek span {
@@ -40,6 +132,7 @@
     color: var(--teks-redup);
     font-size: .76rem;
 }
+.log-subjek span { font-variant-numeric: tabular-nums; }
 
 /* ===== BAGIAN: Lencana aksi ===== */
 .log-aksi {
@@ -53,6 +146,16 @@
     line-height: 1.35;
     overflow-wrap: anywhere;
 }
+.log-aksi::before {
+    content: '';
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    vertical-align: 1px;
+}
 /* Di kartu HP setiap isi sel dibuat melebar; lencana aksi harus tetap sekecil isinya. */
 .rel--kartu td > .log-aksi { flex: 0 0 auto; }
 .log-aksi--tambah { background: #d9f2e3; color: #17603e; }
@@ -60,68 +163,232 @@
 .log-aksi--hapus  { background: var(--merah-pucat); color: #a33a46; }
 .log-aksi--lain   { background: #eef1ef; color: var(--teks-redup); }
 
-/* ===== BAGIAN: Kolom perubahan ===== */
-.log-perubahan {
+/* ===== BAGIAN: Ringkasan perubahan ===== */
+/* Kolom ini hanya memuat ringkasan satu baris. Rincian lengkap ada di baris
+   .log-detail sehingga nilai panjang tidak lagi memaksa kolom sempit melebar. */
+.log-ringkas {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    padding: 7px 9px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    font: inherit;
+    color: var(--teks);
+    text-align: left;
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
+}
+.log-ringkas:hover,
+.log-ringkas[aria-expanded="true"] {
+    border-color: #e2efe7;
+    background: #f4faf7;
+}
+.log-ringkas__teks {
     display: flex;
     flex-direction: column;
-    gap: 5px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
+    gap: 1px;
+    min-width: 0;
 }
-.log-ubah {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 6px;
-    font-size: .8rem;
-    line-height: 1.45;
-}
-.log-kunci {
-    flex: 0 0 auto;
+.log-ringkas strong { font-size: .82rem; font-weight: 600; }
+.log-ringkas__nama {
+    overflow: hidden;
     color: var(--teks-redup);
-    font-weight: 600;
+    font-size: .74rem;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
-.log-lama {
-    color: #a33a46;
-    text-decoration: line-through;
-    text-decoration-color: rgba(163, 58, 70, .55);
+.log-ringkas__ikon {
+    flex: 0 0 16px;
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: var(--teks-redup);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform .18s, stroke .18s;
 }
-.log-panah {
-    color: var(--abu);
-}
-.log-baru {
-    font-weight: 600;
-    color: var(--teks);
+.log-ringkas[aria-expanded="true"] .log-ringkas__ikon {
+    stroke: var(--hijau-tua);
+    transform: rotate(180deg);
 }
 .log-nihil {
     color: var(--teks-redup);
     font-size: .78rem;
 }
 
-/* Perubahan ke-4 dan seterusnya dilipat agar baris tetap ringkas */
-.log-lainnya { margin-top: 4px; }
-.log-lainnya > summary {
-    cursor: pointer;
-    color: var(--hijau-tua);
-    font-size: .76rem;
+/* ===== BAGIAN: Baris rincian perubahan ===== */
+.log-detail { display: none; }
+.log-detail.is-buka { display: table-row; }
+.log-detail > td {
+    padding: 0 14px 14px;
+    border-top: 0;
+    background: transparent;
+    text-align: left;
+}
+.log-detail__isi {
+    padding: 12px 16px 14px;
+    border: 1px solid #e3efe8;
+    border-radius: 10px;
+    background: #fbfdfc;
+}
+.log-detail__kepala {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 8px;
+    color: var(--teks-redup);
+    font-size: .74rem;
     font-weight: 600;
-    list-style: none;
 }
-.log-lainnya > summary::-webkit-details-marker { display: none; }
-.log-lainnya > summary::before {
-    content: '+ ';
-    font-weight: 700;
+.log-detail__kepala span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--hijau-pucat);
+    color: var(--hijau-tua);
+    font-size: .7rem;
 }
-.log-lainnya[open] > summary { margin-bottom: 5px; }
-.log-lainnya[open] > summary::before { content: '\2212\00a0'; }
+.log-diff { margin: 0; }
+.log-diff__baris {
+    display: grid;
+    grid-template-columns: 170px minmax(0, 1fr);
+    gap: 4px 18px;
+    padding: 8px 0;
+    border-top: 1px solid #edf4f0;
+}
+.log-diff__baris:first-child { padding-top: 0; border-top: 0; }
+.log-diff__baris:last-child { padding-bottom: 0; }
+.log-diff__kunci {
+    margin: 0;
+    color: var(--teks-redup);
+    font-size: .78rem;
+    font-weight: 500;
+    line-height: 1.55;
+}
+.log-diff__nilai {
+    min-width: 0;
+    margin: 0;
+    font-size: .82rem;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+/* Nilai lama dan baru diberi latar tipis: bukti perubahan mudah dipindai.
+   box-decoration-break menjaga latar tetap rapi saat nilai panjang turun baris. */
+.log-lama,
+.log-baru {
+    padding: 1px 6px;
+    border-radius: 5px;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    overflow-wrap: anywhere;
+}
+.log-lama {
+    background: #fbecee;
+    color: #8f2f3c;
+    text-decoration: line-through;
+    text-decoration-color: rgba(143, 47, 60, .5);
+}
+.log-panah { margin: 0 3px; color: #8fa49a; font-size: .78rem; }
+.log-baru {
+    background: #e6f6ed;
+    color: #145c3b;
+    font-weight: 600;
+}
+
+/* ===== BAGIAN: Keadaan kosong ===== */
+.kelola--log .kosong {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 48px 20px 54px;
+    text-align: center;
+}
+.kelola--log .kosong__ikon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 50px;
+    height: 50px;
+    margin-bottom: 12px;
+    border-radius: 15px;
+    background: var(--hijau-pucat);
+    color: var(--hijau-tua);
+}
+.kelola--log .kosong__ikon--cari { background: #f1f4f2; color: var(--teks-redup); }
+.kelola--log .kosong__ikon svg {
+    width: 23px;
+    height: 23px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.kelola--log .kosong__judul { color: var(--hijau-tua); font-size: .95rem; }
+.kelola--log .kosong__teks {
+    margin: 4px 0 0;
+    max-width: 380px;
+    font-size: .83rem;
+    color: var(--teks-redup);
+}
+.kelola--log .kosong .btn { margin-top: 16px; }
+
+/* ===== BAGIAN: Gerakan masuk yang halus ===== */
+@keyframes log-panel-masuk {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: none; }
+}
+@keyframes log-item-masuk {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: none; }
+}
+@keyframes log-rincian-masuk {
+    from { opacity: 0; transform: translateY(-3px); }
+    to   { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .kelola--log .panel { animation: log-panel-masuk .45s cubic-bezier(.22, 1, .36, 1) both; }
+    .kelola--log .ringkas__item { animation: log-item-masuk .4s cubic-bezier(.22, 1, .36, 1) both; }
+    .kelola--log .ringkas__item:nth-child(2) { animation-delay: .06s; }
+    .kelola--log .ringkas__item:nth-child(3) { animation-delay: .12s; }
+    .log-detail.is-buka .log-detail__isi { animation: log-rincian-masuk .18s ease both; }
+}
 
 /* ===== BAGIAN: Layar kecil: tabel menjadi kartu ===== */
 @media (max-width: 720px) {
-    .log-tabel { min-width: 0; }
+    .kelola--log .ringkas {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+    }
+    .kelola--log .ringkas__item { min-width: 0; padding: 8px 10px; }
+    .kelola--log .ringkas__angka { font-size: 1.2rem; }
+    .kelola--log .ringkas__label { font-size: .68rem; }
 
-    /* Filter bertumpuk: jangan biarkan flex-basis 180px menjadi tinggi tiap kolom */
+    .kelola--log .panel { padding: 12px 12px 4px; }
+    .log-alat { align-items: flex-start; }
+    .log-cepat__pil { min-height: 32px; padding: 5px 10px; font-size: .74rem; }
+    .log-filter-aktif { flex: 1 0 100%; }
+
+    /* Filter bertumpuk: jangan biarkan flex-basis 175px menjadi tinggi tiap kolom */
     .log-filter .field { flex: 0 0 auto; }
+    /* 16px mencegah Safari iOS memperbesar halaman saat kolom difokuskan */
+    .log-filter input,
+    .log-filter select { font-size: 16px; }
+
+    .log-tabel { min-width: 0; }
+    /* Kartu HP lebih rapat daripada tabel desktop. */
+    .log-tabel td { padding: 5px 2px; }
 
     /* Waktu, pelaku, dan subjek: label kiri, dua baris nilai di kanan */
     .log-tabel td.log-waktu,
@@ -149,21 +416,43 @@
     .log-tabel td.log-pelaku > span,
     .log-tabel td.log-subjek > span { grid-area: kedua; text-align: right; }
 
-    /* Perubahan: label full baris, lalu daftar perubahan rata kiri */
-    .log-tabel td.log-sel {
-        flex-wrap: wrap;
-        align-items: flex-start;
+    /* Rincian sudah terbuka di kartu; tombol ringkas dan sel ringkasnya tidak perlu. */
+    .log-tabel td.log-sel--buka { display: none; }
+    .log-ringkas { display: none; }
+
+    .log-tabel tr.log-detail {
+        display: block;
+        padding: 0;
+        border-top: 0;
+    }
+    .log-tabel tr.log-detail > td {
+        display: block;
+        padding: 0 2px 10px;
+        border: 0;
         text-align: left;
     }
-    .log-tabel td.log-sel::before {
-        flex: 0 0 100%;
-        max-width: 100%;
-        margin-bottom: 4px;
-        text-align: left;
+    .log-tabel tr.log-detail > td::before { display: none; }
+    .log-detail__isi {
+        padding: 10px 0 0;
+        border: 0;
+        border-top: 1px dashed #dfece5;
+        border-radius: 0;
+        background: transparent;
     }
-    .log-tabel td.log-sel > * {
-        flex: 1 1 100%;
-        text-align: left;
+    .log-detail__kepala { margin-bottom: 6px; }
+    .log-diff__baris {
+        grid-template-columns: 1fr;
+        gap: 2px;
+        padding: 7px 0;
     }
-    .log-ubah { justify-content: flex-start; text-align: left; }
+    .log-diff__kunci { font-size: .74rem; }
+    .log-diff__nilai { font-size: .8rem; }
+    .log-tabel td.log-sel { padding: 5px 2px; }
+}
+
+/* Hormati pengaturan "kurangi gerakan" */
+@media (prefers-reduced-motion: reduce) {
+    .kelola--log .panel,
+    .kelola--log .ringkas__item,
+    .log-detail.is-buka .log-detail__isi { animation: none !important; }
 }

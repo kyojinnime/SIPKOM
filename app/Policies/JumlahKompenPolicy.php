@@ -28,7 +28,7 @@ class JumlahKompenPolicy
     /** Boleh menghapus satu baris kewajiban. */
     public function delete(User $user, JumlahKompen $baris): bool
     {
-        return $this->dalamCakupan($user, $baris);
+        return ! $baris->selesai_tanpa_form && $this->dalamCakupan($user, $baris);
     }
 
     /** Boleh melihat satu baris (detail progres). */
@@ -37,16 +37,16 @@ class JumlahKompenPolicy
         return $this->dalamCakupan($user, $baris);
     }
 
-    /** Boleh mengubah jam wajib. */
+    /** Boleh mengubah jam wajib. Baris "selesai tanpa form" dikunci sampai import berikutnya. */
     public function update(User $user, JumlahKompen $baris): bool
     {
-        return $this->dalamCakupan($user, $baris);
+        return ! $baris->selesai_tanpa_form && $this->dalamCakupan($user, $baris);
     }
 
     /** Boleh membatalkan kewajiban. */
     public function batalkan(User $user, JumlahKompen $baris): bool
     {
-        return $this->dalamCakupan($user, $baris);
+        return ! $baris->selesai_tanpa_form && $this->dalamCakupan($user, $baris);
     }
 
     /** Pemeriksaan bersama: role berhak DAN mahasiswa baris ini ada dalam cakupan pada periode baris. */

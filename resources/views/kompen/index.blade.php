@@ -34,14 +34,22 @@
 @endphp
 
 {{-- ===== Kepala halaman + kartu ringkasan ===== --}}
-<section class="kelola-kepala">
+<section class="kelola-kepala kelola-kepala--kompen">
     <div class="kontainer">
         <h1>Data Kompensasi</h1>
         <p>
             {{ $admin ? 'Seluruh mahasiswa yang berkewajiban kompensasi' : 'Mahasiswa perwalian Anda yang berkewajiban kompensasi' }}
             {{ $periode ? 'pada periode ' . ucfirst($periode->semester) . ' ' . $periode->tahun_ajaran : 'pada semua periode' }}.
         </p>
-        <div class="ringkas">
+        @if (($adaRekap ?? false) && $periode)
+            <p class="detail__teks">
+                <a href="{{ route('kompen.index', ['periode' => $periode->id, 'tampilan' => 'rekap']) }}" class="saring__reset">
+                    Lihat rekap PDF periode ini &rsaquo;
+                </a>
+            </p>
+        @endif
+        @php $persenSelesai = $kartu['berkompen'] > 0 ? (int) round($kartu['selesai'] / $kartu['berkompen'] * 100) : 0; @endphp
+        <div class="ringkas ringkas--kompen">
             <div class="ringkas__item"><span class="ringkas__angka">{{ $kartu['berkompen'] }}</span><span class="ringkas__label">Mahasiswa berkompensasi</span></div>
             <div class="ringkas__item"><span class="ringkas__angka">{{ $kartu['selesai'] }}</span><span class="ringkas__label">Selesai</span></div>
             <div class="ringkas__item"><span class="ringkas__angka">{{ $kartu['belum'] }}</span><span class="ringkas__label">Belum selesai</span></div>
@@ -50,6 +58,17 @@
             @if ($kartu['besar'] > 0)
                 <div class="ringkas__item ringkas__item--perhatian"><span class="ringkas__angka">{{ $kartu['besar'] }}</span><span class="ringkas__label">{{ config('sipkom.ambang_merah_jam', 64) }} jam atau lebih</span></div>
             @endif
+
+            {{-- Meter ikut baris kartu saat ruang cukup, agar kepala tidak memanjang ke bawah --}}
+            <div class="ringkas__meter">
+                <span class="ringkas__label">Progres keseluruhan ({{ $persenSelesai }}%)</span>
+                @include('kompen.partials.meter', [
+                    'persen' => $persenSelesai,
+                    'teks' => $kartu['berkompen'] > 0
+                        ? $kartu['selesai'].' dari '.$kartu['berkompen'].' mahasiswa sudah selesai'
+                        : 'Belum ada mahasiswa pada filter ini',
+                ])
+            </div>
         </div>
     </div>
 </section>
@@ -81,7 +100,7 @@
                     {{-- Hapus massal: aktif setelah ada baris yang dicentang. Hanya baris tanpa realisasi bisa dipilih --}}
                     <button type="button" class="btn btn--bahaya btn--tambah" data-hapus-terpilih hidden>
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>
-                        Hapus Terpilih (<span data-jumlah-terpilih>0</span>)
+                        Hapus Terpilih (<span data-jumlah-terpilih aria-live="polite">0</span>)
                     </button>
 
                     {{-- Tambah kewajiban manual: untuk mahasiswa yang belum punya baris pada suatu periode --}}
@@ -145,7 +164,7 @@
                     <label class="pilih">
                         <span class="sr-only">Dosen wali</span>
                         <select name="dosen" data-otomatis>
-                            <option value="">Semua dosen wali</option>
+                            <option value="">Semua dosen</option>
                             @foreach ($daftarDosen as $id => $nama)
                                 <option value="{{ $id }}" @selected($dosenId === $id)>{{ $nama }}</option>
                             @endforeach
@@ -158,6 +177,8 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
                     <input type="search" name="q" value="{{ $q }}" maxlength="50" placeholder="Cari nama atau NIM" autocomplete="off">
                 </label>
+
+                <button type="submit" class="btn btn--solid btn--kecil saring__cari">Cari</button>
 
                 {{-- Reset muncul hanya bila ada filter aktif --}}
                 @if ($adaFilter)
@@ -174,9 +195,12 @@
                 </div>
             @elseif ($daftar->isEmpty())
                 {{-- Ada data, tetapi tersaring habis --}}
-                <p class="kosong kosong--cari">Tidak ada mahasiswa yang cocok dengan filter ini.</p>
+                <p class="kosong kosong--cari">
+                    Tidak ada mahasiswa yang cocok dengan filter ini.
+                    <a href="{{ route('kompen.index', ['periode' => $periode?->id ?? 'semua']) }}" class="saring__reset">Reset filter</a>
+                </p>
             @else
-                <div class="kompen-tabel" id="daftar">
+                <div class="kompen-tabel kompen-tabel--kelola" id="daftar">
                     {{-- Judul kolom (hanya di layar lebar) --}}
                     <div class="daftar-kepala">
                         <span class="kol-pilih">
@@ -204,7 +228,7 @@
                                 <div class="identitas">
                                     <span class="avatar" aria-hidden="true">{{ $i['inisial'] }}</span>
                                     <div class="identitas__teks">
-                                           <a href="{{ route('kompen.mahasiswa', $i['mahasiswa_id']) }}" class="identitas__nama identitas__tautan">{{ $i['nama'] }}</a>
+                                           <a href="{{ route('kompen.mahasiswa', $i['mahasiswa_id']) }}" class="identitas__nama identitas__tautan" title="{{ $i['nama'] }}">{{ $i['nama'] }}</a>
                                         <span class="identitas__email">{{ $i['nim'] }}</span>
                                     </div>
                                 </div>
@@ -218,7 +242,10 @@
                                 <div class="kol-jam">
                                     <span class="lbl">Jam Kompensasi</span>
                                     <strong>{{ $i['jam_wajib'] }} jam</strong>
-                                    @if ($i['ket'])<small>{{ $i['ket'] }}</small>@endif
+                                    @if ($i['tambahan'] !== null && $i['tambahan'] > 0)
+                                        <small>tambahan {{ $i['tambahan'] }} jam</small>
+                                    @endif
+                                    @if ($i['ket'])<span class="ket-kewajiban" title="{{ $i['ket'] }}">{{ $i['ket'] }}</span>@endif
                                     {{-- Mode semua periode: jam wajib adalah total beberapa periode --}}
                                     @if ($i['jumlah_periode'] > 1)<small>total {{ $i['jumlah_periode'] }} periode</small>@endif
                                     @if ($i['besar'])<span class="lencana-besar">{{ config('sipkom.ambang_merah_jam', 64) }} jam+</span>@endif
@@ -232,31 +259,34 @@
                                         <div class="progres" role="progressbar" aria-valuemin="0" aria-valuemax="100"
                                              aria-valuenow="{{ $i['persen'] }}" aria-label="Progres kompensasi {{ $i['nama'] }}">
                                             <span class="progres__isi {{ $i['status'] === 'selesai' ? 'progres__isi--selesai' : '' }}"
-                                                  style="width: {{ $i['persen'] }}%"></span>
+                                                  style="width: {{ $i['persen'] }}%; --tunda: {{ min($loop->index, 8) * 30 }}ms"></span>
                                         </div>
                                         <small>{{ $i['terlaksana'] }} dari {{ $i['wajib_total'] }} jam, sisa {{ $i['sisa'] }}</small>
                                     @endif
                                 </div>
 
-                                 <span class="lencana-kompen lencana-kompen--{{ $i['status'] }}">{{ $i['label'] }}</span>
+                                {{-- Status dan tindakan: di tabel menjadi dua kolom, di kartu menjadi satu baris --}}
+                                <div class="baris__kaki">
+                                     <span class="lencana-kompen lencana-kompen--{{ $i['status'] }}">{{ $i['label'] }}</span>
 
-                                {{-- Tindakan: detail untuk semua baris; ubah dan batalkan hanya bila ada satu kewajiban yang berlaku --}}
-                                <div class="tindakan">
-                                    <a href="{{ route('kompen.mahasiswa', $i['mahasiswa_id']) }}" class="aksi-ikon"
-                                       aria-label="Detail progres {{ $i['nama'] }}" title="Detail progres">
-                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
-                                    </a>
-                                    @if ($i['jumlah_id'])
-                                        @include('kompen._aksi', ['id' => $i['jumlah_id'], 'nama' => $i['nama'], 'nim' => $i['nim'], 'jam' => $i['jam_wajib'], 'min' => $i['jam_min'], 'terlaksana' => $i['terlaksana']])
-                                    @endif
-                                    @if ($i['bisa_hapus'])
-                                        <button type="button" class="aksi-ikon aksi-ikon--hapus" data-aksi="hapus"
-                                                data-id="{{ $i['hapus_id'] }}" data-nama="{{ $i['nama'] }}"
-                                                data-jam="{{ $i['jam_wajib'] }}"
-                                                aria-label="Hapus kewajiban {{ $i['nama'] }}" title="Hapus kewajiban (belum ada realisasi)">
-                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>
-                                        </button>
-                                    @endif
+                                    {{-- Tindakan: detail untuk semua baris; ubah dan batalkan hanya bila ada satu kewajiban yang berlaku --}}
+                                    <div class="tindakan">
+                                        <a href="{{ route('kompen.mahasiswa', $i['mahasiswa_id']) }}" class="aksi-ikon"
+                                           aria-label="Detail progres {{ $i['nama'] }}" title="Detail progres">
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+                                        </a>
+                                        @if ($i['jumlah_id'])
+                                            @include('kompen._aksi', ['id' => $i['jumlah_id'], 'nama' => $i['nama'], 'nim' => $i['nim'], 'jam' => $i['jam_edit'], 'min' => $i['jam_min'], 'terlaksana' => $i['terlaksana_ledger']])
+                                        @endif
+                                        @if ($i['bisa_hapus'])
+                                            <button type="button" class="aksi-ikon aksi-ikon--hapus" data-aksi="hapus"
+                                                    data-id="{{ $i['hapus_id'] }}" data-nama="{{ $i['nama'] }}"
+                                                    data-jam="{{ $i['jam_edit'] }}"
+                                                    aria-label="Hapus kewajiban {{ $i['nama'] }}" title="Hapus kewajiban (belum ada realisasi)">
+                                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>
+                                            </button>
+                                        @endif
+                                    </div>
                                 </div>
                             </li>
                         @endforeach
