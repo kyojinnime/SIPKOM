@@ -4,6 +4,7 @@
 **/graphify-out/
 **/tasks/
 /.commandcode/
+/docs/
 
 # Catatan di akar repo (kecuali README) bukan bagian aplikasi
 /*.md
@@ -46,6 +47,7 @@ yarn-error.log
 !/storage/framework/views/.gitignore
 /storage/logs/*
 !/storage/logs/.gitignore
+/storage/testing/
 /bootstrap/cache/*
 !/bootstrap/cache/.gitignore
 
